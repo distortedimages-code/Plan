@@ -103,7 +103,19 @@
     // étagères (cotes IKEA)
     F('kallax14', 'Étagères', 'Étagère 1 × 4 (type Kallax)', 41.5, 39, { m: 'kallax', H: 147, grid: [1, 4] }), F('kallax2', 'Étagères', 'Étagère 2 × 2 (type Kallax)', 76.5, 39, { m: 'kallax', H: 77, grid: [2, 2] }),
     F('kallax24', 'Étagères', 'Étagère 2 × 4 (type Kallax)', 76.5, 39, { m: 'kallax', H: 147, grid: [2, 4] }), F('kallax4', 'Étagères', 'Étagère 4 × 4 (type Kallax)', 146.5, 39, { m: 'kallax', H: 147, grid: [4, 4] }),
-    F('billy40', 'Étagères', 'Bibliothèque 40 (type Billy)', 40, 28, { m: 'billy', H: 202 }), F('billy', 'Étagères', 'Bibliothèque 80 (type Billy)', 80, 28, { m: 'billy', H: 202 }),
+    // IKEA BILLY (cotes ikea.com) : éléments de 40 ou 80 cm, 28 cm de profondeur (30 avec portes), 106 ou 202 cm de haut, surmeuble de 35 cm ;
+    // portes OXBERG 40 × 192 / 40 × 97 / 40 × 35 (pleines, vitrées, pleines/vitrées), tiroir BILLY à roulettes 80 × 28 × 43 ; tout se recompose dans la fiche
+    ...[
+      ['billy40', 'BILLY 40 × 202 (IKEA)', 28, { h: 202, mods: [{ w: 40 }] }], ['billy', 'BILLY 80 × 202 (IKEA)', 28, { h: 202, mods: [{ w: 80 }] }],
+      ['billy80b', 'BILLY 80 × 106 (IKEA)', 28, { h: 106, mods: [{ w: 80 }] }], ['billy120', 'BILLY 120 × 202, 80 + 40 (IKEA)', 28, { h: 202, mods: [{ w: 80 }, { w: 40 }] }],
+      ['billy160', 'BILLY 160 × 202, 2 × 80 (IKEA)', 28, { h: 202, mods: [{ w: 80 }, { w: 80 }] }], ['billy200s', 'BILLY 200 × 237 avec surmeubles (IKEA)', 28, { h: 202, top: true, mods: [{ w: 80 }, { w: 40 }, { w: 80 }] }],
+      ['billy-tir80', 'BILLY 80 × 202 avec tiroir (IKEA)', 28, { h: 202, mods: [{ w: 80, f: 't' }] }], ['billy-tir80b', 'BILLY 80 × 106 avec tiroir (IKEA)', 28, { h: 106, mods: [{ w: 80, f: 't' }] }],
+      ['billy-ox80v', 'BILLY / OXBERG 80 × 202 portes vitrées (IKEA)', 30, { h: 202, mods: [{ w: 80, f: 'v' }] }], ['billy-ox80p', 'BILLY / OXBERG 80 × 202 portes pleines (IKEA)', 30, { h: 202, mods: [{ w: 80, f: 'p' }] }],
+      ['billy-ox160m', 'BILLY / OXBERG 160 × 202 portes pleines/vitrées (IKEA)', 30, { h: 202, mods: [{ w: 80, f: 'm' }, { w: 80, f: 'm' }] }],
+      ['billy-ox160c', 'BILLY / OXBERG 160 × 202 vitrines aux côtés (IKEA)', 30, { h: 202, mods: [{ w: 40, f: 'v' }, { w: 80 }, { w: 40, f: 'v' }] }],
+      ['billy-ox120b', 'BILLY / OXBERG 120 × 202 portes basses (IKEA)', 30, { h: 202, mods: [{ w: 80, f: 'b' }, { w: 40, f: 'b' }] }],
+      ['billy-ox240s', 'BILLY / OXBERG 240 × 237 vitrées, surmeubles (IKEA)', 30, { h: 202, top: true, mods: [{ w: 80, f: 'v' }, { w: 80, f: 'b' }, { w: 80, f: 'v' }] }],
+    ].map(([id, nm, d, by]) => F(id, 'Étagères', nm, by.mods.reduce((a, m) => a + m.w, 0), d, { short: 'BILLY', m: 'billy', by, ref: `${by.h + (by.top ? 35 : 0)} cm de haut · se recompose dans la fiche` })),
     F('ivar', 'Étagères', 'Étagère 89 × 30 (type Ivar)', 89, 30, { m: 'ivar', H: 179 }), F('ivar50', 'Étagères', 'Étagère 89 × 50 (type Ivar)', 89, 50, { m: 'ivar', H: 179 }),
     // étagères vendues sur conforama.fr
     F('cf-samo', 'Étagères', 'Bibliothèque Samo 9 cases, 5 portes (Conforama)', 89, 29, { short: 'Samo', m: 'cab', cab: { H: 91, cols: [{ rows: [['p', 1], ['o', 1], ['p', 1]] }, { rows: [['o', 1], ['p', 1], ['o', 1]] }, { rows: [['p', 1], ['o', 1], ['p', 1]] }] }, ref: 'conforama.fr · code Q69934345' }),
@@ -297,7 +309,7 @@
       M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'dessus', top: true, th: T }];
       for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) M.decks.push({ pts: rect(U(c), 0, U(c) + cw, d), z: Z(r), name: `case ${r + 1}·${c + 1}`, r, th: r ? t : T });
     },
-    billy: (w, d, M, it) => shelf(w, d, M, (it.H || 202) * 10, [1, 6], 18, 18, true),
+    billy: (w, d, M, it, sh) => billy(w, d, M, it, sh),
     ivar: (w, d, M, it) => shelf(w, d, M, (it.H || 179) * 10, [1, 5], 0, 20, false, true),
     murale: (w, d, M) => { M.dash = true; M.h = 1450; M.solids.push({ pts: rect(0, 0, w, d), z0: 1400, z1: 1450 }); },
     // piano d'étude : joues jusqu'au sol, clavier 88 touches, caisse haute de 30 cm, pupitre, couvercle à 1,24 m, 3 pédales
@@ -742,6 +754,63 @@
     M.h = z0 + H; M.solids.push({ pts: rect(0, v0, w, v0 + th), z0, z1: z0 + H });
     M.plan.push({ pts: rect(0, v0, w, v0 + th) });
     const f = v0 - 1, scr = [[b, f, z0 + b], [w - b, f, z0 + b], [w - b, f, z0 + H - b], [b, f, z0 + H - b]]; for (let k = 0; k < 4; k++) M.lines.push([scr[k], scr[(k + 1) % 4]]); // bord de l'écran
+  }
+  // IKEA BILLY composable : éléments de 40 ou 80 cm côte à côte (chacun ses deux joues de 15 mm), socle de 6 cm, fond, hauteur 106 ou 202 cm,
+  // surmeuble de 35 cm en option ; façade par élément : ouverte, portes OXBERG pleines, vitrées ou pleines/vitrées (40 × 192, 2 portes par élément de 80),
+  // portes basses (40 × 97) ou tiroir BILLY à roulettes (80 × 28 × 43, éléments de 80 seulement) ; les portes ajoutent 2 cm devant le caisson de 28 cm
+  PL.BILLY_F = [['o', 'Ouverte'], ['p', 'Portes pleines'], ['v', 'Portes vitrées'], ['m', 'Portes pleines/vitrées'], ['b', 'Portes basses'], ['t', 'Tiroir à roulettes']];
+  PL.BILLY_COL = [['blanc', 'Blanc', '#f2f1ec'], ['chene', 'Motif chêne', '#c9a77c'], ['noyer', 'Brun noyer', '#6b4a34'], ['noir', 'Noir chêne', '#2e2c2a']];
+  PL.billyCfg = (it, sh, w) => {
+    const src = (sh && sh.by) || (it && it.by) || {}, h = src.h === 106 ? 106 : 202, top = h === 202 && !!src.top, col = PL.BILLY_COL.some((c) => c[0] === src.col) ? src.col : 'blanc';
+    let mods = (src.mods || []).map((m) => ({ w: m.w === 40 ? 40 : 80, f: m.f || 'o' }));
+    const sum = mods.reduce((a, m) => a + m.w * 10, 0);
+    if (!mods.length || (w && Math.abs(sum - w) > 10)) { // largeur changée à la main : éléments de 80 puis 40 recalculés, façades gardées dans l'ordre
+      const W = w || 800, n80 = Math.floor((W + 1) / 800), ws = Array(n80).fill(80).concat(W - n80 * 800 >= 300 || !n80 ? [40] : []);
+      mods = ws.map((x, k) => ({ w: x, f: (mods[k] || mods[mods.length - 1] || { f: 'o' }).f }));
+    }
+    for (const m of mods) { if (m.f === 't' && m.w !== 80) m.f = 'o'; if (h === 106 && (m.f === 'm' || m.f === 'b')) m.f = 'p'; }
+    return { h, top, col, mods };
+  };
+  PL.billyDoors = (c) => c.mods.some((m) => /[pvmb]/.test(m.f));
+  PL.billyName = (c) => `${PL.billyDoors(c) ? 'BILLY / OXBERG' : 'BILLY'} ${c.mods.reduce((a, m) => a + m.w, 0)} × ${c.h + (c.top ? 35 : 0)}${c.mods.some((m) => m.f === 't') ? ' avec tiroir' : ''} (IKEA)`;
+  function billy(w, d, M, it, sh) {
+    const c = PL.billyCfg(it, sh, w), T = 15, ZP = 60, H = c.h * 10, Ht = H + (c.top ? 350 : 0), v0 = PL.billyDoors(c) ? 20 : 0, sum = c.mods.reduce((a, m) => a + m.w * 10, 0), k = w / sum, zA = ZP + T, zB = H - T;
+    M.h = Ht; M.outline = rect(0, 0, w, d);
+    const leaf = (a, b, za, zb, st, hl) => { // porte OXBERG : pleine, vitrée (cadre + verre) ou pleine en bas / vitrée en haut
+      const zm = st === 'm' ? za + (zb - za) / 3 : za;
+      if (st === 'p') M.solids.push({ pts: rect(a, 1, b, 19), z0: za, z1: zb });
+      else {
+        if (st === 'm') M.solids.push({ pts: rect(a, 1, b, 19), z0: za, z1: zm }); else M.solids.push({ pts: rect(a + 55, 1, b - 55, 19), z0: za, z1: za + 60 });
+        M.solids.push({ pts: rect(a, 1, a + 55, 19), z0: zm, z1: zb }, { pts: rect(b - 55, 1, b, 19), z0: zm, z1: zb }, { pts: rect(a + 55, 1, b - 55, 19), z0: zb - 60, z1: zb });
+        const g0 = st === 'm' ? zm : za + 60, g1 = zb - 60, gw = b - a - 110; // reflets sur le verre
+        for (const [p, q, y0, y1] of [[0.18, 0.45, 0.5, 0.6], [0.32, 0.55, 0.5, 0.58]]) M.lines.push([[a + 55 + gw * p, 0, g0 + (g1 - g0) * y0], [a + 55 + gw * q, 0, g0 + (g1 - g0) * y1]]);
+      }
+      if (hl != null) M.lines.push([[hl, 0, za + 40], [hl, 0, za + 120]], [[hl, 0, zb - 120], [hl, 0, zb - 40]]); // charnières (côté)
+    };
+    let u0 = 0;
+    c.mods.forEach((m, i) => {
+      const mw = m.w * 10 * k, u1 = u0 + mw, ui = u0 + T, uo = u1 - T;
+      M.solids.push({ pts: rect(u0, v0, ui, d), z0: 0, z1: Ht }, { pts: rect(uo, v0, u1, d), z0: 0, z1: Ht }, { pts: rect(ui, v0, uo, v0 + T), z0: 0, z1: ZP }, { pts: rect(ui, v0, uo, d), z0: ZP, z1: zA }, { pts: rect(ui, v0, uo, d), z0: zB, z1: H }, { pts: rect(ui, d - 5, uo, d), z0: zA, z1: Ht - T });
+      if (c.top) M.solids.push({ pts: rect(ui, v0, uo, d), z0: Ht - T, z1: Ht });
+      const eq = (z0, z1, n) => Array.from({ length: n - 1 }, (_, j) => z0 + ((z1 - z0 + T) * (j + 1)) / n - T);
+      const n = c.h === 202 ? 6 : 3, ZT = zA + 450, ZB = 1040;
+      const shelves = m.f === 't' ? [ZT].concat(eq(ZT + T, zB, c.h === 202 ? 4 : 2)) : m.f === 'b' ? eq(zA, ZB, 2).concat([ZB], eq(ZB + T, zB, 3)) : eq(zA, zB, n);
+      for (const z of shelves) M.solids.push({ pts: rect(ui, v0 + 20, uo, d - 5), z0: z, z1: z + T });
+      if (m.f === 't') { // tiroir BILLY : façade blanche, roulettes en bois
+        for (const [cu, cv] of [[ui + 70, v0 + 50], [uo - 70, v0 + 50], [ui + 70, d - 60], [uo - 70, d - 60]]) M.solids.push({ pts: ell(cu, cv, 22, 22, 10), z0: zA, z1: zA + 30, round: true, mat: 'bois' });
+        M.solids.push({ pts: rect(ui + 3, v0, uo - 3, v0 + 18), z0: zA + 32, z1: zA + 430, mat: 'blanc' }, { pts: rect(ui + 12, v0 + 18, uo - 12, d - 30), z0: zA + 32, z1: zA + 300, mat: 'blanc' });
+        const cu = (ui + uo) / 2, gz = zA + 360, gr = ell(cu, gz, 55, 18, 14); M.lines.push(...gr.map((p, j) => [[p[0], v0 - 1, p[1]], [gr[(j + 1) % gr.length][0], v0 - 1, gr[(j + 1) % gr.length][1]]])); // prise découpée
+      }
+      if (/[pvmb]/.test(m.f)) {
+        const za = 70, zb = m.f === 'b' || c.h === 106 ? 1040 : 1990, st = m.f === 'b' ? 'p' : m.f, last = i === c.mods.length - 1 && i > 0;
+        const L = m.w === 80 ? [[u0 + 1.5, (u0 + u1) / 2 - 1.5, u0 + 8], [(u0 + u1) / 2 + 1.5, u1 - 1.5, u1 - 8]] : [[u0 + 1.5, u1 - 1.5, last ? u1 - 8 : u0 + 8]];
+        for (const [a, b, hl] of L) { leaf(a, b, za, zb, st, hl); if (c.top && m.f !== 'b') leaf(a, b, H + 5, Ht - 5, st === 'p' ? 'p' : 'v', null); }
+        M.plan.push({ pts: [[u0, v0], [u1, v0]], open: true }); if (m.w === 80) M.plan.push({ pts: [[(u0 + u1) / 2, 0], [(u0 + u1) / 2, v0]], open: true });
+      } else M.plan.push({ pts: [[ui, v0 + 20], [uo, v0 + 20]], open: true, dash: true }); // bord des tablettes, élément ouvert
+      if (i) M.plan.push({ pts: [[u0, v0], [u0, d]], open: true });
+      u0 = u1;
+    });
+    M.decks = [{ pts: rect(0, 0, w, d), z: Ht, name: 'dessus', top: true, th: T }];
   }
   // étagère : montants (ou échelles d'angle), tablettes réparties ; grid [colonnes, rangées]
   function shelf(w, d, M, H, grid, t, tin, back, posts) {

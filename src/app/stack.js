@@ -112,6 +112,23 @@
   K.layer = (s) => K.zOf(s) - (K.under(s) ? 1 : 0) + (K.ceil(s) ? 1e6 : 0);
   K.resizeTo = (s, W, D) => { const f = frame(s); if (!f) return; const c = G.centroid(s.pts), at2 = (a, b) => G.add(G.add(c, G.mul(f.U, a)), G.mul(f.V, b)); s.pts = [at2(-W / 2, -D / 2), at2(W / 2, -D / 2), at2(W / 2, D / 2), at2(-W / 2, D / 2)]; };
   K.toFloor = (s) => { delete s.on; delete s.deck; delete s.onAt; };
+  /* BILLY recomposé dans la fiche : hauteur, surmeuble, couleur, éléments et façades ; le dos et le bord gauche ne bougent pas */
+  K.billyEdit = (s, a, v) => {
+    const it = lib(s), f = frame(s); if (!it || it.m !== 'billy' || !f) return;
+    const c = PL.billyCfg(it, s, f.w), by = { h: c.h, top: c.top, col: c.col, mods: c.mods.map((m) => ({ w: m.w, f: m.f })) };
+    if (a === 'byh') { by.h = +v === 106 ? 106 : 202; if (by.h === 106) by.top = false; }
+    if (a === 'bytop') by.top = v === '1';
+    if (a === 'bycol') by.col = v;
+    if (a === 'byw') { const [i, x] = String(v).split(':').map(Number); if (by.mods[i]) by.mods[i].w = x === 40 ? 40 : 80; }
+    if (a === 'bydel' && by.mods.length > 1) by.mods.splice(+v, 1);
+    if (a === 'byadd') by.mods.push({ w: +v === 40 ? 40 : 80, f: 'o' });
+    if (a === 'byf') { const [i, x] = String(v).split(':'); if (by.mods[+i]) by.mods[+i].f = x; }
+    s.by = by;
+    const W = by.mods.reduce((t, m) => t + m.w * 10, 0), c2 = PL.billyCfg(it, s, W), D = PL.billyDoors(c2) ? 300 : 280, o = G.add(f.o, G.mul(f.V, f.d)), fr = G.sub(o, G.mul(f.V, D));
+    s.by = { h: c2.h, top: c2.top, col: c2.col, mods: c2.mods };
+    s.pts = [fr, G.add(fr, G.mul(f.U, W)), G.add(o, G.mul(f.U, W)), o];
+    if (/^(BILLY|Biblioth)/.test(s.name || '')) s.name = PL.billyName(c2);
+  };
 
   /* le support a bougé (glissé, pivoté, miroir, redimensionné) : ses machines suivent */
   K.sync = () => {
@@ -165,6 +182,12 @@
       if (it && it.m === 'walkin' && !(it.wi && it.wi.glass)) h += `<p class="hint2">Receveur seul, à fleur du carrelage, bonde centrée. La taille se règle dans Dimensions ; ajoutez une « Vitre de douche fixe » à part et posez-la où vous voulez.</p>`;
       if (it && it.m === 'harper') { const st = PL.harperState(s);
         h += `<h3>Canapé Harper</h3><div class="chips">${[['g', 'Méridienne à gauche'], ['d', 'Méridienne à droite']].map(([v, l]) => `<button data-a="mer" data-v="${v}" aria-pressed="${st.mer === v}">${l}</button>`).join('')}</div><div class="chips">${[['0', 'Canapé'], ['1', 'Couchage déplié']].map(([v, l]) => `<button data-a="lit" data-v="${v}" aria-pressed="${st.lit === (v === '1')}">${l}</button>`).join('')}</div><p class="hint2">Couchage de 140 × 205 cm : la banquette se tire vers l'avant et on retire les coussins de dossier. Coffre de rangement dans la méridienne. Gauche et droite s'entendent face au canapé.</p>`; }
+      if (it && it.m === 'billy') { const f = frame(s), c = PL.billyCfg(it, s, f ? f.w : it.w * 10), Wt = c.mods.reduce((a, m) => a + m.w, 0), dr = PL.billyDoors(c);
+        h += `<h3>${esc(PL.billyName(c).replace(' (IKEA)', ''))}</h3><div class="chips">${[106, 202].map((v) => `<button data-a="byh" data-v="${v}" aria-pressed="${c.h === v}">${v} cm</button>`).join('')}${c.h === 202 ? `<button data-a="bytop" data-v="${c.top ? 0 : 1}" aria-pressed="${c.top}">Surmeuble + 35</button>` : ''}</div>`
+          + `<div class="chips sm">${PL.BILLY_COL.map(([v, l]) => `<button data-a="bycol" data-v="${v}" aria-pressed="${c.col === v}">${l}</button>`).join('')}</div>`
+          + c.mods.map((m, i) => `<div class="field"><label>Élément ${i + 1} · ${m.w} cm</label><select data-c="byf" data-i="${i}">${PL.BILLY_F.filter(([v]) => (v !== 't' || m.w === 80) && (c.h === 202 || (v !== 'm' && v !== 'b'))).map(([v, l]) => `<option value="${v}"${m.f === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div><div class="chips sm">${[40, 80].map((v) => `<button data-a="byw" data-v="${i}:${v}" aria-pressed="${m.w === v}">Largeur ${v}</button>`).join('')}${c.mods.length > 1 ? `<button data-a="bydel" data-v="${i}">Retirer</button>` : ''}</div>`).join('')
+          + `<div class="row"><button class="btn sm" data-a="byadd" data-v="40">+ Élément de 40</button><button class="btn sm" data-a="byadd" data-v="80">+ Élément de 80</button></div>`
+          + `<p class="hint2">${Wt} cm de large, ${dr ? '30 cm de profondeur avec les portes (caisson de 28)' : '28 cm de profondeur'}, ${c.h + (c.top ? 35 : 0)} cm de haut. Portes OXBERG : une par élément de 40, deux par élément de 80 (40 × 192, ou 40 × 97 pour les portes basses et le BILLY de 106 ; 40 × 35 sur le surmeuble). Le tiroir à roulettes (80 × 28 × 43, blanc seulement) va dans le bas d'un élément de 80. Le dos et le bord gauche restent en place quand on ajoute ou retire un élément. À fixer au mur.</p>`; }
       if (it && (it.m === 'kingston' || it.m === 'arezzo')) { const ki = it.m === 'kingston', U = PL.hungUnit[it.m], st = PL.kingState(s), f = frame(s), W = f ? f.w : it.w * 10, n = U.doors(W), zt = (st.mur ? st.z : U.FT) + U.H, pl = n > 1;
         h += `<h3>Meuble TV ${ki ? 'Kingston' : 'Arezzo'}</h3><div class="chips">${[['1', 'Suspendu au mur'], ['0', 'Sur pieds']].map(([v, l]) => `<button data-a="kmur" data-v="${v}" aria-pressed="${st.mur === (v === '1')}">${l}</button>`).join('')}</div>`
           + (st.mur ? `<div class="field"><label>Dessous du meuble au-dessus du sol</label><div class="unit"><input data-c="kz" inputmode="decimal" value="${fmt(st.z)}"><span>cm</span></div></div><div class="chips sm">${[15, 20, 25, 30, 40, 50].map((v) => `<button data-a="kzq" data-v="${v}" aria-pressed="${Math.abs(st.z - v * 10) < 5}">${v}</button>`).join('')}</div>` : '')

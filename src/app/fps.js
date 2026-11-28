@@ -124,7 +124,7 @@
     if (P.length !== 4) return prism(B, P, 0, HGT[id] || 800, col);
     const f = frameOf(P), w = f.w, d = f.d;
     const M = PL.furnModel && PL.furnModel(id, w, d, s, { ceil: Hc }); // meubles modélisés (bibliothèque), luminaires accrochés au plafond de la pièce
-    if (M) { for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && q.mat ? hexLin(q.mat === 'noir' ? '#2a2a2c' : '#a4a6a9') : col, q.round); /* pieds métal en mode Rendu */ for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round); for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2])); return; }
+    if (M) { for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && q.mat ? hexLin(MATS[q.mat] || '#a4a6a9') : col, q.round); /* pieds métal en mode Rendu */ for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round); for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2])); return; }
     if (/^lit/.test(id) && id !== 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 280, col); prism(B, sub(f, 25, w - 25, 25, d - 70), 280, 480, col); prism(B, sub(f, 0, w, d - 60, d), 280, 950, col); return; }
     if (id === 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 900, col); return; }
     if (id === 'tableronde') { prism(B, ellipse(f), 720, 750, col, true); prism(B, sub(f, w / 2 - 45, w / 2 + 45, d / 2 - 45, d / 2 + 45), 0, 720, col); return; }
@@ -346,6 +346,7 @@
   const nameOf = (list, hex) => { const f = list.find((x) => x[1].toLowerCase() === String(hex || '').toLowerCase()); return f ? f[0] : null; };
   const paintHex = (r) => (r && r.paint && r.paint.hex) || V.PAINT0;
   const paintCol = (r) => hexLin(paintHex(r));
+  const MATS = { noir: '#2a2a2c', acier: '#a4a6a9', blanc: '#f2f1ec', bois: '#c09a6e' }; // matières propres à une partie d'un meuble (pieds, tiroir…)
   const furnCol = (s) => {
     const id = s.lib || '', it = PL.lib.furniture.find((x) => x.id === id) || {};
     if (s.kind !== 'meuble') return hexLin('#e6e3dd');
@@ -356,6 +357,7 @@
     if (/^treveris/.test(id)) return hexLin('#c49a6c');
     if (it.m === 'kingston') return hexLin('#d0aa7a'); // chêne clair
     if (it.m === 'arezzo') return hexLin('#b98552'); // manguier massif naturel
+    if (it.m === 'billy') { const c = PL.billyCfg(it, s, 0); return hexLin((PL.BILLY_COL.find((x) => x[0] === c.col) || PL.BILLY_COL[0])[2]); }
     if (it.m === 'vitre') return hexLin('#b9bcbf');
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
     if (/hemnes|noah|olderdalen|idanas|basseverre|piano|banquette/.test(id)) return hexLin('#c09a6e');
