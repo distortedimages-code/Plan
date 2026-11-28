@@ -270,6 +270,14 @@
         const zf = o.fixe > 0 && (o.type === 'fenetre' || o.type === 'porte-fenetre') ? Math.min(top - e - 200, sill + o.fixe) : 0; // partie fixe basse (allège vitrée) : traverse
         if (zf) { ln(P3(g0, zf), P3(g1, zf)); ln(P3(g0, zf + 40), P3(g1, zf + 40)); }
         const leaves = o.type === 'fixe' ? 1 : App.ops.leaves(o); for (let j = 1; j < leaves; j++) { const q = G.lerp(g0, g1, j / leaves); ln(P3(q, (zf ? zf + 40 : sill + e)), P3(q, top - e)); }
+        if (PH && (I.win || o.type === 'baie') && o.type !== 'velux') { // mode Rendu : vrais profils blancs (dormant, ouvrants, traverse et parclose de la partie fixe)
+          const toward = (p, q, dd) => G.add(p, G.mul(G.norm(G.sub(q, p)), dd));
+          const bar = (a, b, z0, z1, t = 60) => { const hh = G.mul(out, t / 2); prism(B, [G.sub(a, hh), G.sub(b, hh), G.add(b, hh), G.add(a, hh)], z0, z1, st.C.frame); };
+          bar(f0, g0, sill, top, 70); bar(g1, f1, sill, top, 70); bar(f0, f1, top - e, top, 70); bar(f0, f1, sill, sill + e, 70);
+          const z0 = zf ? zf + 40 : sill + e, z1 = top - e, SW = 50;
+          if (zf) { bar(g0, g1, zf, zf + 40); bar(g0, toward(g0, g1, 30), sill + e, zf, 40); bar(toward(g1, g0, 30), g1, sill + e, zf, 40); bar(g0, g1, sill + e, sill + e + 30, 40); }
+          for (let j = 0; j < leaves; j++) { const a = G.lerp(g0, g1, j / leaves), b = G.lerp(g0, g1, (j + 1) / leaves); bar(a, toward(a, b, SW), z0, z1, 54); bar(toward(b, a, SW), b, z0, z1, 54); bar(a, b, z0, z0 + SW, 54); bar(a, b, z1 - SW, z1, 54); }
+        }
       }
     }
     // saut de loup : puits de lumière en béton devant la fenêtre, dehors (fond en caillebotis, 3 parois)
@@ -351,7 +359,7 @@
     if (/^lit|canape|lindakra|fauteuil|angle/.test(id)) return hexLin('#d8d2c8');
     return hexLin('#ecebe7');
   };
-  const renderPalette = () => ({ wall: hexLin(V.PAINT0), ceil: hexLin('#f5f4f1'), fp: hexLin('#f2f1ee'), well: hexLin('#b9b5ad'), furn: hexLin('#ecebe7'), stair: hexLin(V.wood()), sill: hexLin('#dcd7cf'), floor: hexLin('#d8d4cc'), ground: hexLin('#7b8a5f'), acc: hexLin('#f1efea') });
+  const renderPalette = () => ({ frame: hexLin('#f0f0ee'), wall: hexLin(V.PAINT0), ceil: hexLin('#f5f4f1'), fp: hexLin('#f2f1ee'), well: hexLin('#b9b5ad'), furn: hexLin('#ecebe7'), stair: hexLin(V.wood()), sill: hexLin('#dcd7cf'), floor: hexLin('#d8d4cc'), ground: hexLin('#7b8a5f'), acc: hexLin('#f1efea') });
   const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   /* sol du mode Rendu : lames du calepinage teintées une à une (veinage, joints), carrelage 60 × 60, ombres de contact au pied des murs et des meubles */
   const floorTextureRender = (fid, rooms, bb, cal) => {

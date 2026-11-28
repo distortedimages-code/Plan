@@ -5,7 +5,7 @@
   const PL = globalThis.PL, G = PL.geom, App = globalThis.App, S = App.state;
   const K = (App.stack = {});
   const lib = (s) => s && s.lib && PL.lib.furniture.find((x) => x.id === s.lib);
-  const GENERIC = [[/^(table|bureau)/, 750], [/^basse$/, 400]];
+  const GENERIC = [[/^(table|bureau)/, 750], [/^basse$/, 400], [/^besta$/, 420], [/^chevet$/, 500], [/^commode[36]$/, 780], [/^caisson$/, 600], [/^meublebas$/, 900], [/^hemnes8$/, 1310], [/^ilot$/, 900], [/^lavelinge$/, 850]];
 
   K.canPut = (s) => !!(s && s.kind === 'meuble' && (lib(s) || {}).put);
   const frame = (s) => {
@@ -57,6 +57,8 @@
     s.on = pick.p.id; s.deck = pick.q.k; tune(pick.p, s); K.pin(s);
     return { support: pick.p, deck: pick.q };
   };
+  // au chargement : un objet posable resté au sol par-dessus un meuble porteur (meuble devenu porteur depuis) s'y pose
+  K.settle = () => { for (const s of S.p.shapes || []) if (K.canPut(s) && !s.on && !s.floorLock) K.place(s); };
   K.pin = (s) => { const f = frame(K.support(s)); if (f) s.onAt = [f.o.x, f.o.y, f.U.x, f.U.y, f.V.x, f.V.y, f.w, f.d]; };
 
   /* mettre la machine sur un étage précis (inspecteur) : glissée sur cet étage si elle n'y est pas */

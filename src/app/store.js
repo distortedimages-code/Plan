@@ -198,7 +198,7 @@
       const before = App.snapshot();
       if (!S.p.seeded && this.seen && local > this.seen + 1000 && App.versions) App.versions.save('Copie de cet appareil avant synchronisation', true, before);
       if (!S.p.seeded) { hist.push(before); if (hist.length > 80) hist.shift(); fut.length = 0; }
-      S.p = migrate(cp); S.sel = null; S.draft = null; App.changed(); S.p.updatedAt = at; this.seen = at; this.state = 'ok'; this.err = ''; this.last = Date.now(); this.note();
+      S.p = migrate(cp); App.stack && App.stack.settle(); S.sel = null; S.draft = null; App.changed(); S.p.updatedAt = at; this.seen = at; this.state = 'ok'; this.err = ''; this.last = Date.now(); this.note();
       App.fitAll && App.fitAll(); if (!first || local) App.toast('Projet mis à jour depuis votre compte');
     },
     async push(force) {
@@ -220,7 +220,7 @@
     try {
       const t = await App.fileGet('projet:auto'); if (typeof t !== 'string') return;
       const p = JSON.parse(t); if (!p || p.seeded) return;
-      if ((p.updatedAt || 0) > (S.p.updatedAt || 0) + 1000 || S.p.seeded || !(S.p.shapes || []).length) { S.p = migrate(App.seedPolicy(p)); S.sel = null; App.changed(); S.p.updatedAt = p.updatedAt; App.fitAll && App.fitAll(); }
+      if ((p.updatedAt || 0) > (S.p.updatedAt || 0) + 1000 || S.p.seeded || !(S.p.shapes || []).length) { S.p = migrate(App.seedPolicy(p)); App.stack && App.stack.settle(); S.sel = null; App.changed(); S.p.updatedAt = p.updatedAt; App.fitAll && App.fitAll(); }
     } catch (e) { /* */ }
   };
 

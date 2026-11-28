@@ -2428,6 +2428,7 @@ details[open] summary::after{content:"–"}
   /* références de menuiserie : préréglages complets d'une ouverture (type, cotes, allège, vantaux, partie fixe basse en mm) */
   const winRefs = [
     { id: 'f2v-af-200', type: 'fenetre', name: 'Fenêtre 2 vantaux sur allège fixe 200 × 200', short: '2 vantaux + fixe bas · 200 × 200', w: 2000, h: 2000, sill: 150, leaves: 2, fixe: 600 },
+    { id: 'f2v-af-120', type: 'fenetre', name: 'Fenêtre 2 vantaux sur allège fixe 120 × 200', short: '2 vantaux + fixe bas · 120 × 200', w: 1200, h: 2000, sill: 150, leaves: 2, fixe: 600 },
   ];
   /* références de parquet : dimensions et conditionnement relevés sur les fiches fabricant */
   const TANGER = 'https://www.alsaflooring.com/stratifie/chene-tanger/';
@@ -3163,7 +3164,7 @@ details[open] summary::after{content:"–"}
       const before = App.snapshot();
       if (!S.p.seeded && this.seen && local > this.seen + 1000 && App.versions) App.versions.save('Copie de cet appareil avant synchronisation', true, before);
       if (!S.p.seeded) { hist.push(before); if (hist.length > 80) hist.shift(); fut.length = 0; }
-      S.p = migrate(cp); S.sel = null; S.draft = null; App.changed(); S.p.updatedAt = at; this.seen = at; this.state = 'ok'; this.err = ''; this.last = Date.now(); this.note();
+      S.p = migrate(cp); App.stack && App.stack.settle(); S.sel = null; S.draft = null; App.changed(); S.p.updatedAt = at; this.seen = at; this.state = 'ok'; this.err = ''; this.last = Date.now(); this.note();
       App.fitAll && App.fitAll(); if (!first || local) App.toast('Projet mis à jour depuis votre compte');
     },
     async push(force) {
@@ -3185,7 +3186,7 @@ details[open] summary::after{content:"–"}
     try {
       const t = await App.fileGet('projet:auto'); if (typeof t !== 'string') return;
       const p = JSON.parse(t); if (!p || p.seeded) return;
-      if ((p.updatedAt || 0) > (S.p.updatedAt || 0) + 1000 || S.p.seeded || !(S.p.shapes || []).length) { S.p = migrate(App.seedPolicy(p)); S.sel = null; App.changed(); S.p.updatedAt = p.updatedAt; App.fitAll && App.fitAll(); }
+      if ((p.updatedAt || 0) > (S.p.updatedAt || 0) + 1000 || S.p.seeded || !(S.p.shapes || []).length) { S.p = migrate(App.seedPolicy(p)); App.stack && App.stack.settle(); S.sel = null; App.changed(); S.p.updatedAt = p.updatedAt; App.fitAll && App.fitAll(); }
     } catch (e) { /* */ }
   };
 
@@ -6575,7 +6576,7 @@ details[open] summary::after{content:"–"}
   const PL = globalThis.PL, G = PL.geom, App = globalThis.App, S = App.state;
   const K = (App.stack = {});
   const lib = (s) => s && s.lib && PL.lib.furniture.find((x) => x.id === s.lib);
-  const GENERIC = [[/^(table|bureau)/, 750], [/^basse$/, 400]];
+  const GENERIC = [[/^(table|bureau)/, 750], [/^basse$/, 400], [/^besta$/, 420], [/^chevet$/, 500], [/^commode[36]$/, 780], [/^caisson$/, 600], [/^meublebas$/, 900], [/^hemnes8$/, 1310], [/^ilot$/, 900], [/^lavelinge$/, 850]];
 
   K.canPut = (s) => !!(s && s.kind === 'meuble' && (lib(s) || {}).put);
   const frame = (s) => {
@@ -6627,6 +6628,8 @@ details[open] summary::after{content:"–"}
     s.on = pick.p.id; s.deck = pick.q.k; tune(pick.p, s); K.pin(s);
     return { support: pick.p, deck: pick.q };
   };
+  // au chargement : un objet posable resté au sol par-dessus un meuble porteur (meuble devenu porteur depuis) s'y pose
+  K.settle = () => { for (const s of S.p.shapes || []) if (K.canPut(s) && !s.on && !s.floorLock) K.place(s); };
   K.pin = (s) => { const f = frame(K.support(s)); if (f) s.onAt = [f.o.x, f.o.y, f.U.x, f.U.y, f.V.x, f.V.y, f.w, f.d]; };
 
   /* mettre la machine sur un étage précis (inspecteur) : glissée sur cet étage si elle n'y est pas */
@@ -7737,6 +7740,14 @@ details[open] summary::after{content:"–"}
         const zf = o.fixe > 0 && (o.type === 'fenetre' || o.type === 'porte-fenetre') ? Math.min(top - e - 200, sill + o.fixe) : 0; // partie fixe basse (allège vitrée) : traverse
         if (zf) { ln(P3(g0, zf), P3(g1, zf)); ln(P3(g0, zf + 40), P3(g1, zf + 40)); }
         const leaves = o.type === 'fixe' ? 1 : App.ops.leaves(o); for (let j = 1; j < leaves; j++) { const q = G.lerp(g0, g1, j / leaves); ln(P3(q, (zf ? zf + 40 : sill + e)), P3(q, top - e)); }
+        if (PH && (I.win || o.type === 'baie') && o.type !== 'velux') { // mode Rendu : vrais profils blancs (dormant, ouvrants, traverse et parclose de la partie fixe)
+          const toward = (p, q, dd) => G.add(p, G.mul(G.norm(G.sub(q, p)), dd));
+          const bar = (a, b, z0, z1, t = 60) => { const hh = G.mul(out, t / 2); prism(B, [G.sub(a, hh), G.sub(b, hh), G.add(b, hh), G.add(a, hh)], z0, z1, st.C.frame); };
+          bar(f0, g0, sill, top, 70); bar(g1, f1, sill, top, 70); bar(f0, f1, top - e, top, 70); bar(f0, f1, sill, sill + e, 70);
+          const z0 = zf ? zf + 40 : sill + e, z1 = top - e, SW = 50;
+          if (zf) { bar(g0, g1, zf, zf + 40); bar(g0, toward(g0, g1, 30), sill + e, zf, 40); bar(toward(g1, g0, 30), g1, sill + e, zf, 40); bar(g0, g1, sill + e, sill + e + 30, 40); }
+          for (let j = 0; j < leaves; j++) { const a = G.lerp(g0, g1, j / leaves), b = G.lerp(g0, g1, (j + 1) / leaves); bar(a, toward(a, b, SW), z0, z1, 54); bar(toward(b, a, SW), b, z0, z1, 54); bar(a, b, z0, z0 + SW, 54); bar(a, b, z1 - SW, z1, 54); }
+        }
       }
     }
     // saut de loup : puits de lumière en béton devant la fenêtre, dehors (fond en caillebotis, 3 parois)
@@ -7818,7 +7829,7 @@ details[open] summary::after{content:"–"}
     if (/^lit|canape|lindakra|fauteuil|angle/.test(id)) return hexLin('#d8d2c8');
     return hexLin('#ecebe7');
   };
-  const renderPalette = () => ({ wall: hexLin(V.PAINT0), ceil: hexLin('#f5f4f1'), fp: hexLin('#f2f1ee'), well: hexLin('#b9b5ad'), furn: hexLin('#ecebe7'), stair: hexLin(V.wood()), sill: hexLin('#dcd7cf'), floor: hexLin('#d8d4cc'), ground: hexLin('#7b8a5f'), acc: hexLin('#f1efea') });
+  const renderPalette = () => ({ frame: hexLin('#f0f0ee'), wall: hexLin(V.PAINT0), ceil: hexLin('#f5f4f1'), fp: hexLin('#f2f1ee'), well: hexLin('#b9b5ad'), furn: hexLin('#ecebe7'), stair: hexLin(V.wood()), sill: hexLin('#dcd7cf'), floor: hexLin('#d8d4cc'), ground: hexLin('#7b8a5f'), acc: hexLin('#f1efea') });
   const rnd = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   /* sol du mode Rendu : lames du calepinage teintées une à une (veinage, joints), carrelage 60 × 60, ombres de contact au pied des murs et des meubles */
   const floorTextureRender = (fid, rooms, bb, cal) => {
