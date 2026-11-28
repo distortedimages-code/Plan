@@ -263,7 +263,9 @@
         const ins = (p, q) => G.add(p, G.mul(G.norm(G.sub(q, p)), e)); const g0 = ins(f0, f1), g1 = ins(f1, f0);
         const rect = (a, b, y0, y1) => { ln(P3(a, y0), P3(b, y0)); ln(P3(a, y1), P3(b, y1)); ln(P3(a, y0), P3(a, y1)); ln(P3(b, y0), P3(b, y1)); };
         rect(g0, g1, sill + e, top - e);
-        const leaves = o.type === 'fixe' ? 1 : App.ops.leaves(o); for (let j = 1; j < leaves; j++) { const q = G.lerp(g0, g1, j / leaves); ln(P3(q, sill + e), P3(q, top - e)); }
+        const zf = o.fixe > 0 && (o.type === 'fenetre' || o.type === 'porte-fenetre') ? Math.min(top - e - 200, sill + o.fixe) : 0; // partie fixe basse (allège vitrée) : traverse
+        if (zf) { ln(P3(g0, zf), P3(g1, zf)); ln(P3(g0, zf + 40), P3(g1, zf + 40)); }
+        const leaves = o.type === 'fixe' ? 1 : App.ops.leaves(o); for (let j = 1; j < leaves; j++) { const q = G.lerp(g0, g1, j / leaves); ln(P3(q, (zf ? zf + 40 : sill + e)), P3(q, top - e)); }
       }
     }
     // saut de loup : puits de lumière en béton devant la fenêtre, dehors (fond en caillebotis, 3 parois)

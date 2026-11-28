@@ -2425,6 +2425,10 @@ details[open] summary::after{content:"–"}
     { id: 'baie', name: 'Baie vitrée coulissante', w: 2400, h: 2150, sill: 0, leaves: 2 }, { id: 'fixe', name: 'Châssis fixe', w: 800, h: 1200, sill: 900 },
     { id: 'velux', name: 'Velux (fenêtre de toit)', w: 780, h: 980, sill: 0, sizes: [{ code: 'CK02', w: 550, h: 780 }, { code: 'CK04', w: 550, h: 980 }, { code: 'MK04', w: 780, h: 980 }, { code: 'MK06', w: 780, h: 1180 }, { code: 'MK08', w: 780, h: 1400 }, { code: 'SK06', w: 1140, h: 1180 }, { code: 'UK04', w: 1340, h: 980 }] },
   ];
+  /* références de menuiserie : préréglages complets d'une ouverture (type, cotes, allège, vantaux, partie fixe basse en mm) */
+  const winRefs = [
+    { id: 'f2v-af-200', type: 'fenetre', name: 'Fenêtre 2 vantaux sur allège fixe 200 × 200', short: '2 vantaux + fixe bas · 200 × 200', w: 2000, h: 2000, sill: 150, leaves: 2, fixe: 600 },
+  ];
   /* références de parquet : dimensions et conditionnement relevés sur les fiches fabricant */
   const TANGER = 'https://www.alsaflooring.com/stratifie/chene-tanger/';
   const parquets = [
@@ -2956,7 +2960,7 @@ details[open] summary::after{content:"–"}
     ],
     window: { at: 600, w: 1900, sill: 1100, h: 1200 },
   };
-  PL.lib = { furniture, structure, elec, elecDefaultH, openings, parquets, kitchen };
+  PL.lib = { furniture, structure, elec, elecDefaultH, openings, winRefs, parquets, kitchen };
 })();
 
 /* Calepin — état, persistance, historique. */
@@ -5731,6 +5735,11 @@ details[open] summary::after{content:"–"}
   O.INTERIOR = ['porte', 'porte2', 'coulissante', 'galandage', 'passage'];
   O.name = (t) => (PL.lib.openings.find((x) => x.id === t) || {}).name || t;
   /* nombre de vantaux ouvrants : choisi, sinon deux à partir de 90 cm */
+  /* référence de menuiserie : type, hauteur, allège, vantaux, partie fixe basse ; largeur centrée sur l'ouverture actuelle (sans chevaucher) */
+  O.applyRef = (room, o, q) => {
+    o.type = q.type; o.h = q.h; o.sill = q.sill; o.ref = q.id; if (q.leaves) o.leaves = q.leaves; else delete o.leaves; if (q.fixe) o.fixe = q.fixe; else delete o.fixe;
+    const g = O.geo(room, o); if (g) O.setSpan(room, o, g.pos + (g.w - q.w) / 2, q.w);
+  };
   O.leaves = (o) => { if (o.type === 'porte2' || o.type === 'baie') return 2; if (o.type === 'fenetre' || o.type === 'porte-fenetre') return o.leaves || ((o.width || 0) >= 900 ? 2 : 1); return 1; };
 
   O.wall = (room, i) => { const n = room.pts.length, a = room.pts[i % n], b = room.pts[(i + 1) % n], el = G.dist(a, b); const d = el ? G.mul(G.sub(b, a), 1 / el) : { x: 1, y: 0 }; return { a, b, el, d, nin: G.perp(d) }; };
@@ -5775,7 +5784,7 @@ details[open] summary::after{content:"–"}
     const t = O.twin(room, o); if (!t) return; const g = O.geo(room, o), W = O.wall(t.room, t.o.wall);
     const u0 = G.dot(G.sub(g.p0, W.a), W.d), u1 = G.dot(G.sub(g.p1, W.a), W.d); const lo = Math.max(0, Math.min(u0, u1)), hi = Math.min(W.el, Math.max(u0, u1));
     if (hi - lo > 50) { t.o.pos = lo; t.o.width = hi - lo; }
-    t.o.type = o.type; t.o.h = o.h; t.o.sill = o.sill;
+    t.o.type = o.type; t.o.h = o.h; t.o.sill = o.sill; for (const k of ['fixe', 'leaves', 'ref']) { if (o[k] != null) t.o[k] = o[k]; else delete t.o[k]; }
   };
   /* ---------- pas de chevauchement : place libre sur un mur, des deux côtés de la cloison ---------- */
   O.obstacles = (room, wi, skip = []) => {
@@ -6204,6 +6213,8 @@ details[open] summary::after{content:"–"}
       <div class="field"><label>Distance à l'angle ${L(o.wall)}</label><div class="unit"><input data-xc="pos" inputmode="decimal" value="${fmt(g.pos / 10)}"><span>cm</span></div></div>
       <p class="hint2">Sur le plan : glissez l'ouverture le long du mur, tirez ses extrémités pour l'élargir.</p>
       ${X.recessAt(f) ? `<div class="preview"><b>Mur en décrochement</b> — la pièce entre de ${App.fmtCm(X.recessAt(f).off, 0)} cm dans l'épaisseur du mur autour de cette ouverture (souvent un vantail coulissant ou une embrasure lus comme une cloison sur le PDF).<div class="row" style="margin-top:8px"><button class="btn sm red" data-x="dstraight">Redresser le mur</button></div></div>` : ''}
+      ${isWin && PL.lib.winRefs.length ? `<h3>Référence</h3><div class="chips">${PL.lib.winRefs.map((q) => `<button data-x="wref" data-v="${q.id}" aria-pressed="${o.ref === q.id}">${esc(q.short || q.name)}</button>`).join('')}</div>${o.ref ? `<p class="hint2">${esc((PL.lib.winRefs.find((q) => q.id === o.ref) || {}).name || '')} — changer une cote la détache de la référence.</p>` : ''}` : ''}
+      ${o.type === 'fenetre' || o.type === 'porte-fenetre' ? `<div class="field"><label>Partie fixe en bas (vitrée)</label><div class="unit"><input data-xc="fixe" inputmode="decimal" value="${o.fixe ? fmt(o.fixe / 10) : ''}" placeholder="aucune"><span>cm</span></div></div><div class="chips sm">${[0, 50, 60, 70].map((v) => `<button data-x="fixe" data-v="${v}" aria-pressed="${Math.round((o.fixe || 0) / 10) === v}">${v ? v : 'Aucune'}</button>`).join('')}</div>` : ''}
       ${o.type === 'fenetre' || o.type === 'porte-fenetre' ? `<h3>Ouvrants</h3><div class="chips"><button data-x="leaves" data-v="1" aria-pressed="${App.ops.leaves(o) === 1}">1 vantail</button><button data-x="leaves" data-v="2" aria-pressed="${App.ops.leaves(o) === 2}">2 vantaux</button>${App.ops.leaves(o) === 1 ? `<button data-x="hinge">Gonds à ${o.hinge === 'd' ? 'droite' : 'gauche'} ⇄</button>` : ''}</div>` : ''}
       <h3>Type</h3><div class="chips">${PL.lib.openings.map((t) => `<button data-x="type" data-v="${t.id}" aria-pressed="${t.id === o.type}">${esc(t.name)}</button>`).join('')}</div>
       <div class="row" style="margin-top:18px"><button class="btn sm" data-x="zoom">Zoomer</button><button class="btn sm red" data-x="del">Supprimer</button></div>`;
@@ -6327,7 +6338,9 @@ details[open] summary::after{content:"–"}
       case 'more': App.ui.sheet(innerWidth < 900 ? 'half' : App.ui.sheetState()); App.ui.refresh(); break;
       case 'back': S.sel = S.sel ? { id: S.sel.id } : null; App.ui.refresh(); App.render(); break;
       case 'type': if (!f) return; App.mutate(() => { const def = PL.lib.openings.find((x) => x.id === v) || {}; const was = f.o.type; f.o.type = v; if (def.h && (!f.o.h || App.ops.DOORS.includes(v) !== App.ops.DOORS.includes(was) || v === 'velux' || was === 'velux' || v === 'sautdeloup' || was === 'sautdeloup')) f.o.h = def.h; f.o.sill = def.sill != null ? def.sill : 0; App.ops.syncTwin(f.room, f.o); }); break;
-      case 'leaves': if (!f) return; App.mutate(() => { f.o.leaves = +v; App.ops.syncTwin(f.room, f.o); }); break;
+      case 'leaves': if (!f) return; App.mutate(() => { f.o.leaves = +v; delete f.o.ref; App.ops.syncTwin(f.room, f.o); }); break;
+      case 'fixe': if (!f) return; App.mutate(() => { if (+v) f.o.fixe = +v * 10; else delete f.o.fixe; delete f.o.ref; App.ops.syncTwin(f.room, f.o); }); break;
+      case 'wref': { if (!f) return; const q = PL.lib.winRefs.find((x) => x.id === v); if (!q) return; App.mutate(() => { App.ops.applyRef(f.room, f.o, q); App.ops.syncTwin(f.room, f.o); }); break; }
       case 'vx': { if (!f) return; const q = ((PL.lib.openings.find((x) => x.id === 'velux') || {}).sizes || []).find((x) => x.code === v); if (!q) return; let cl = false; App.mutate(() => { const g = App.ops.geo(f.room, f.o); cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - q.w) / 2, q.w); f.o.h = q.h; f.o.ref = q.code; }); if (cl) App.toast('Ajusté : une ouverture voisine ou l\'angle du mur limite la largeur'); break; }
       case 'cfg': if (!f) return; X.setConfig(f.room, f.o, +el.dataset.into, +el.dataset.h); describeToast(); break;
       case 'w': { if (!f) return; let cl = false; App.mutate(() => { const g = App.ops.geo(f.room, f.o); const nw = +v * 10; cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - nw) / 2, nw); }); if (cl) App.toast('Ajusté : une ouverture voisine ou l\'angle du mur limite la largeur'); break; }
@@ -6393,11 +6406,12 @@ details[open] summary::after{content:"–"}
   X.change = (c, val) => {
     const f = App.ops.selected(); const v = num(val);
     if (c === 'stjour' || c === 'stwall') { const st = App.selected(); if (st && st.kind === 'escalier' && v != null) App.stairs.setWell(st, c === 'stjour' ? 'jour' : 'wall', v * 10); return; }
+    if (f && c === 'fixe') { App.mutate(() => { if (v > 0) f.o.fixe = v * 10; else delete f.o.fixe; delete f.o.ref; App.ops.syncTwin(f.room, f.o); }); return; }
     if (f && c === 'well') { if (v > 0) App.mutate(() => { f.o.well = v * 10; App.ops.syncTwin(f.room, f.o); }); return; }
     if (f && ['width', 'h', 'sill', 'pos'].includes(c)) {
       if (v == null && c !== 'sill' && c !== 'h') return;
       let cl = false;
-      App.mutate(() => { const g = App.ops.geo(f.room, f.o); if (c === 'width') cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - v * 10) / 2, v * 10); else if (c === 'pos') cl = App.ops.setSpan(f.room, f.o, v * 10, g.w, { jump: true }); else { f.o[c] = v == null ? null : v * 10; App.ops.syncTwin(f.room, f.o); } });
+      App.mutate(() => { if (c !== 'pos') delete f.o.ref; const g = App.ops.geo(f.room, f.o); if (c === 'width') cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - v * 10) / 2, v * 10); else if (c === 'pos') cl = App.ops.setSpan(f.room, f.o, v * 10, g.w, { jump: true }); else { f.o[c] = v == null ? null : v * 10; App.ops.syncTwin(f.room, f.o); } });
       if (cl) App.toast('Ajusté : pas de chevauchement avec une autre ouverture');
       return;
     }
@@ -7709,7 +7723,9 @@ details[open] summary::after{content:"–"}
         const ins = (p, q) => G.add(p, G.mul(G.norm(G.sub(q, p)), e)); const g0 = ins(f0, f1), g1 = ins(f1, f0);
         const rect = (a, b, y0, y1) => { ln(P3(a, y0), P3(b, y0)); ln(P3(a, y1), P3(b, y1)); ln(P3(a, y0), P3(a, y1)); ln(P3(b, y0), P3(b, y1)); };
         rect(g0, g1, sill + e, top - e);
-        const leaves = o.type === 'fixe' ? 1 : App.ops.leaves(o); for (let j = 1; j < leaves; j++) { const q = G.lerp(g0, g1, j / leaves); ln(P3(q, sill + e), P3(q, top - e)); }
+        const zf = o.fixe > 0 && (o.type === 'fenetre' || o.type === 'porte-fenetre') ? Math.min(top - e - 200, sill + o.fixe) : 0; // partie fixe basse (allège vitrée) : traverse
+        if (zf) { ln(P3(g0, zf), P3(g1, zf)); ln(P3(g0, zf + 40), P3(g1, zf + 40)); }
+        const leaves = o.type === 'fixe' ? 1 : App.ops.leaves(o); for (let j = 1; j < leaves; j++) { const q = G.lerp(g0, g1, j / leaves); ln(P3(q, (zf ? zf + 40 : sill + e)), P3(q, top - e)); }
       }
     }
     // saut de loup : puits de lumière en béton devant la fenêtre, dehors (fond en caillebotis, 3 parois)

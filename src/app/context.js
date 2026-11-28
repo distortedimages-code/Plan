@@ -66,6 +66,8 @@
       <div class="field"><label>Distance à l'angle ${L(o.wall)}</label><div class="unit"><input data-xc="pos" inputmode="decimal" value="${fmt(g.pos / 10)}"><span>cm</span></div></div>
       <p class="hint2">Sur le plan : glissez l'ouverture le long du mur, tirez ses extrémités pour l'élargir.</p>
       ${X.recessAt(f) ? `<div class="preview"><b>Mur en décrochement</b> — la pièce entre de ${App.fmtCm(X.recessAt(f).off, 0)} cm dans l'épaisseur du mur autour de cette ouverture (souvent un vantail coulissant ou une embrasure lus comme une cloison sur le PDF).<div class="row" style="margin-top:8px"><button class="btn sm red" data-x="dstraight">Redresser le mur</button></div></div>` : ''}
+      ${isWin && PL.lib.winRefs.length ? `<h3>Référence</h3><div class="chips">${PL.lib.winRefs.map((q) => `<button data-x="wref" data-v="${q.id}" aria-pressed="${o.ref === q.id}">${esc(q.short || q.name)}</button>`).join('')}</div>${o.ref ? `<p class="hint2">${esc((PL.lib.winRefs.find((q) => q.id === o.ref) || {}).name || '')} — changer une cote la détache de la référence.</p>` : ''}` : ''}
+      ${o.type === 'fenetre' || o.type === 'porte-fenetre' ? `<div class="field"><label>Partie fixe en bas (vitrée)</label><div class="unit"><input data-xc="fixe" inputmode="decimal" value="${o.fixe ? fmt(o.fixe / 10) : ''}" placeholder="aucune"><span>cm</span></div></div><div class="chips sm">${[0, 50, 60, 70].map((v) => `<button data-x="fixe" data-v="${v}" aria-pressed="${Math.round((o.fixe || 0) / 10) === v}">${v ? v : 'Aucune'}</button>`).join('')}</div>` : ''}
       ${o.type === 'fenetre' || o.type === 'porte-fenetre' ? `<h3>Ouvrants</h3><div class="chips"><button data-x="leaves" data-v="1" aria-pressed="${App.ops.leaves(o) === 1}">1 vantail</button><button data-x="leaves" data-v="2" aria-pressed="${App.ops.leaves(o) === 2}">2 vantaux</button>${App.ops.leaves(o) === 1 ? `<button data-x="hinge">Gonds à ${o.hinge === 'd' ? 'droite' : 'gauche'} ⇄</button>` : ''}</div>` : ''}
       <h3>Type</h3><div class="chips">${PL.lib.openings.map((t) => `<button data-x="type" data-v="${t.id}" aria-pressed="${t.id === o.type}">${esc(t.name)}</button>`).join('')}</div>
       <div class="row" style="margin-top:18px"><button class="btn sm" data-x="zoom">Zoomer</button><button class="btn sm red" data-x="del">Supprimer</button></div>`;
@@ -189,7 +191,9 @@
       case 'more': App.ui.sheet(innerWidth < 900 ? 'half' : App.ui.sheetState()); App.ui.refresh(); break;
       case 'back': S.sel = S.sel ? { id: S.sel.id } : null; App.ui.refresh(); App.render(); break;
       case 'type': if (!f) return; App.mutate(() => { const def = PL.lib.openings.find((x) => x.id === v) || {}; const was = f.o.type; f.o.type = v; if (def.h && (!f.o.h || App.ops.DOORS.includes(v) !== App.ops.DOORS.includes(was) || v === 'velux' || was === 'velux' || v === 'sautdeloup' || was === 'sautdeloup')) f.o.h = def.h; f.o.sill = def.sill != null ? def.sill : 0; App.ops.syncTwin(f.room, f.o); }); break;
-      case 'leaves': if (!f) return; App.mutate(() => { f.o.leaves = +v; App.ops.syncTwin(f.room, f.o); }); break;
+      case 'leaves': if (!f) return; App.mutate(() => { f.o.leaves = +v; delete f.o.ref; App.ops.syncTwin(f.room, f.o); }); break;
+      case 'fixe': if (!f) return; App.mutate(() => { if (+v) f.o.fixe = +v * 10; else delete f.o.fixe; delete f.o.ref; App.ops.syncTwin(f.room, f.o); }); break;
+      case 'wref': { if (!f) return; const q = PL.lib.winRefs.find((x) => x.id === v); if (!q) return; App.mutate(() => { App.ops.applyRef(f.room, f.o, q); App.ops.syncTwin(f.room, f.o); }); break; }
       case 'vx': { if (!f) return; const q = ((PL.lib.openings.find((x) => x.id === 'velux') || {}).sizes || []).find((x) => x.code === v); if (!q) return; let cl = false; App.mutate(() => { const g = App.ops.geo(f.room, f.o); cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - q.w) / 2, q.w); f.o.h = q.h; f.o.ref = q.code; }); if (cl) App.toast('Ajusté : une ouverture voisine ou l\'angle du mur limite la largeur'); break; }
       case 'cfg': if (!f) return; X.setConfig(f.room, f.o, +el.dataset.into, +el.dataset.h); describeToast(); break;
       case 'w': { if (!f) return; let cl = false; App.mutate(() => { const g = App.ops.geo(f.room, f.o); const nw = +v * 10; cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - nw) / 2, nw); }); if (cl) App.toast('Ajusté : une ouverture voisine ou l\'angle du mur limite la largeur'); break; }
@@ -255,11 +259,12 @@
   X.change = (c, val) => {
     const f = App.ops.selected(); const v = num(val);
     if (c === 'stjour' || c === 'stwall') { const st = App.selected(); if (st && st.kind === 'escalier' && v != null) App.stairs.setWell(st, c === 'stjour' ? 'jour' : 'wall', v * 10); return; }
+    if (f && c === 'fixe') { App.mutate(() => { if (v > 0) f.o.fixe = v * 10; else delete f.o.fixe; delete f.o.ref; App.ops.syncTwin(f.room, f.o); }); return; }
     if (f && c === 'well') { if (v > 0) App.mutate(() => { f.o.well = v * 10; App.ops.syncTwin(f.room, f.o); }); return; }
     if (f && ['width', 'h', 'sill', 'pos'].includes(c)) {
       if (v == null && c !== 'sill' && c !== 'h') return;
       let cl = false;
-      App.mutate(() => { const g = App.ops.geo(f.room, f.o); if (c === 'width') cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - v * 10) / 2, v * 10); else if (c === 'pos') cl = App.ops.setSpan(f.room, f.o, v * 10, g.w, { jump: true }); else { f.o[c] = v == null ? null : v * 10; App.ops.syncTwin(f.room, f.o); } });
+      App.mutate(() => { if (c !== 'pos') delete f.o.ref; const g = App.ops.geo(f.room, f.o); if (c === 'width') cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - v * 10) / 2, v * 10); else if (c === 'pos') cl = App.ops.setSpan(f.room, f.o, v * 10, g.w, { jump: true }); else { f.o[c] = v == null ? null : v * 10; App.ops.syncTwin(f.room, f.o); } });
       if (cl) App.toast('Ajusté : pas de chevauchement avec une autre ouverture');
       return;
     }

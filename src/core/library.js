@@ -207,6 +207,10 @@
     { id: 'baie', name: 'Baie vitrée coulissante', w: 2400, h: 2150, sill: 0, leaves: 2 }, { id: 'fixe', name: 'Châssis fixe', w: 800, h: 1200, sill: 900 },
     { id: 'velux', name: 'Velux (fenêtre de toit)', w: 780, h: 980, sill: 0, sizes: [{ code: 'CK02', w: 550, h: 780 }, { code: 'CK04', w: 550, h: 980 }, { code: 'MK04', w: 780, h: 980 }, { code: 'MK06', w: 780, h: 1180 }, { code: 'MK08', w: 780, h: 1400 }, { code: 'SK06', w: 1140, h: 1180 }, { code: 'UK04', w: 1340, h: 980 }] },
   ];
+  /* références de menuiserie : préréglages complets d'une ouverture (type, cotes, allège, vantaux, partie fixe basse en mm) */
+  const winRefs = [
+    { id: 'f2v-af-200', type: 'fenetre', name: 'Fenêtre 2 vantaux sur allège fixe 200 × 200', short: '2 vantaux + fixe bas · 200 × 200', w: 2000, h: 2000, sill: 150, leaves: 2, fixe: 600 },
+  ];
   /* références de parquet : dimensions et conditionnement relevés sur les fiches fabricant */
   const TANGER = 'https://www.alsaflooring.com/stratifie/chene-tanger/';
   const parquets = [
@@ -738,5 +742,5 @@
     ],
     window: { at: 600, w: 1900, sill: 1100, h: 1200 },
   };
-  PL.lib = { furniture, structure, elec, elecDefaultH, openings, parquets, kitchen };
+  PL.lib = { furniture, structure, elec, elecDefaultH, openings, winRefs, parquets, kitchen };
 })();

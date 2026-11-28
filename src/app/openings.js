@@ -6,6 +6,11 @@
   O.INTERIOR = ['porte', 'porte2', 'coulissante', 'galandage', 'passage'];
   O.name = (t) => (PL.lib.openings.find((x) => x.id === t) || {}).name || t;
   /* nombre de vantaux ouvrants : choisi, sinon deux à partir de 90 cm */
+  /* référence de menuiserie : type, hauteur, allège, vantaux, partie fixe basse ; largeur centrée sur l'ouverture actuelle (sans chevaucher) */
+  O.applyRef = (room, o, q) => {
+    o.type = q.type; o.h = q.h; o.sill = q.sill; o.ref = q.id; if (q.leaves) o.leaves = q.leaves; else delete o.leaves; if (q.fixe) o.fixe = q.fixe; else delete o.fixe;
+    const g = O.geo(room, o); if (g) O.setSpan(room, o, g.pos + (g.w - q.w) / 2, q.w);
+  };
   O.leaves = (o) => { if (o.type === 'porte2' || o.type === 'baie') return 2; if (o.type === 'fenetre' || o.type === 'porte-fenetre') return o.leaves || ((o.width || 0) >= 900 ? 2 : 1); return 1; };
 
   O.wall = (room, i) => { const n = room.pts.length, a = room.pts[i % n], b = room.pts[(i + 1) % n], el = G.dist(a, b); const d = el ? G.mul(G.sub(b, a), 1 / el) : { x: 1, y: 0 }; return { a, b, el, d, nin: G.perp(d) }; };
@@ -50,7 +55,7 @@
     const t = O.twin(room, o); if (!t) return; const g = O.geo(room, o), W = O.wall(t.room, t.o.wall);
     const u0 = G.dot(G.sub(g.p0, W.a), W.d), u1 = G.dot(G.sub(g.p1, W.a), W.d); const lo = Math.max(0, Math.min(u0, u1)), hi = Math.min(W.el, Math.max(u0, u1));
     if (hi - lo > 50) { t.o.pos = lo; t.o.width = hi - lo; }
-    t.o.type = o.type; t.o.h = o.h; t.o.sill = o.sill;
+    t.o.type = o.type; t.o.h = o.h; t.o.sill = o.sill; for (const k of ['fixe', 'leaves', 'ref']) { if (o[k] != null) t.o[k] = o[k]; else delete t.o[k]; }
   };
   /* ---------- pas de chevauchement : place libre sur un mur, des deux côtés de la cloison ---------- */
   O.obstacles = (room, wi, skip = []) => {
