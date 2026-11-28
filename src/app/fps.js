@@ -650,7 +650,7 @@
   V.close = () => {
     if (!st) return; cancelAnimationFrame(st.raf);
     window.removeEventListener('resize', resize); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); window.removeEventListener('blur', clearKeys);
-    dispose(); st.rt.dispose(); for (const k of ['rtR', 'rtAO', 'rtN', 'envRT', 'normMat']) if (st[k]) st[k].dispose(); if (st.rtR && st.rtR.depthTexture) st.rtR.depthTexture.dispose(); if (st.sky) st.sky.dispose(); if (st.shotUrl) URL.revokeObjectURL(st.shotUrl); st.R.dispose(); if (st.R.forceContextLoss) st.R.forceContextLoss(); st.el.remove(); st = null;
+    dispose(); st.rt.dispose(); for (const k of ['rtR', 'rtAO', 'rtN', 'envRT', 'normMat']) if (st[k]) st[k].dispose(); if (st.rtR && st.rtR.depthTexture) st.rtR.depthTexture.dispose(); if (st.sky) st.sky.dispose(); if (st.shotUrl) URL.revokeObjectURL(st.shotUrl); if (st.aiUrl) URL.revokeObjectURL(st.aiUrl); st.R.dispose(); if (st.R.forceContextLoss) st.R.forceContextLoss(); st.el.remove(); st = null;
   };
   V.active = () => !!st;
   V.debug = () => st;
@@ -692,6 +692,13 @@
       else if (f === 'save') saveShot();
       else if (f === 'prompt') copyPrompt();
       else if (f === 'shotx') closeShot();
+      else if (f === 'ai') aiRender();
+      else if (f === 'key') keyForm(true);
+      else if (f === 'keysave') keySave();
+      else if (f === 'keydel') keyDel();
+      else if (f === 'keyx') keyForm(false);
+      else if (f === 'vcap') shotView('cap');
+      else if (f === 'vai') shotView('ai');
       else if (f === 'focal') { st.focal = +v; savePrefs(); applyFov(); syncPanel(); }
       else if (f === 'eye') { st.eyeH = +v * 10; savePrefs(); st.dirty = true; syncPanel(); }
       else if (f === 'paint') setPaint(v);
@@ -768,18 +775,70 @@
     const rd = st.mode === 'rendu';
     c.toBlob((blob) => {
       if (!blob || !st) return; st.shot = blob; if (st.shotUrl) URL.revokeObjectURL(st.shotUrl); st.shotUrl = URL.createObjectURL(blob);
-      st.el.insertAdjacentHTML('beforeend', `<div class="fps-shot" role="dialog" aria-label="Photo de la vue"><div class="fps-shotin"><img alt="Photo de la vue" src="${st.shotUrl}"><p class="fps-note">${c.width} × ${c.height} px${rd ? '' : ' · passez en mode Rendu pour une image en couleurs'}</p>
-        <div class="fps-row"><button class="pri" data-f="save">Enregistrer l'image</button><button data-f="prompt">Copier le prompt pour l'IA</button><button data-f="shotx">Fermer</button></div>
-        <p class="fps-note">Donnez l'image et le prompt à l'IA de votre choix : le prompt lui demande de garder le cadrage, les murs et les meubles tels quels.</p></div></div>`);
+      st.ai = null; st.shotView = 'cap'; closeShot();
+      st.el.insertAdjacentHTML('beforeend', `<div class="fps-shot" role="dialog" aria-label="Photo de la vue"><div class="fps-shotin"><img alt="Photo de la vue" src="${st.shotUrl}">
+        <div class="fps-ab" hidden><button data-f="vcap" aria-pressed="false">Capture</button><button data-f="vai" aria-pressed="true">Rendu IA</button></div>
+        <p class="fps-note fps-st">${c.width} × ${c.height} px${rd ? '' : ' · passez en mode Rendu pour une image en couleurs'}</p>
+        <div class="fps-row"><button class="pri" data-f="ai">Rendu IA</button><button data-f="save">Enregistrer l'image</button><button data-f="prompt">Copier le prompt</button><button data-f="key" title="Coller ou changer la clé OpenAI">Clé OpenAI</button><button data-f="shotx">Fermer</button></div>
+        <div class="fps-key" hidden><p><b>Rendu IA avec votre clé OpenAI.</b> La clé reste sur cet appareil (jamais dans le projet ni sur GitHub) ; chaque rendu est facturé sur votre compte OpenAI.</p><input type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" aria-label="Clé API OpenAI"><div class="fps-row"><button class="pri" data-f="keysave">Enregistrer sur cet appareil</button><a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Créer une clé</a><button data-f="keydel">Oublier la clé</button><button data-f="keyx">Annuler</button></div></div>
+        <p class="fps-note fps-msg" role="status"></p>
+        <p class="fps-note">« Rendu IA » envoie cette image et le prompt à OpenAI et affiche le résultat ici. Sinon, « Copier le prompt » et l'image marchent avec n'importe quelle IA.</p></div></div>`);
     }, rd ? 'image/jpeg' : 'image/png', 0.93);
   };
-  const closeShot = () => { const d = st.el.querySelector('.fps-shot'); if (d) d.remove(); };
+  const closeShot = () => { const d = st.el.querySelector('.fps-shot'); if (d) d.remove(); if (st.aiUrl) { URL.revokeObjectURL(st.aiUrl); st.aiUrl = null; } st.ai = null; };
+  /* ---------- rendu IA direct : la capture + le prompt envoyés à l'API d'édition d'image d'OpenAI, le résultat revient dans la fenêtre ---------- */
+  const KEY = 'calepin:openai-key', MODEL = 'calepin:openai-model', PAGES = 'https://distortedimages-code.github.io/Plan/';
+  const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  const shotEl = (sel) => { const d = st.el.querySelector('.fps-shot'); return d && (sel ? d.querySelector(sel) : d); };
+  const shotMsg = (h) => { const m = shotEl('.fps-msg'); if (m) m.innerHTML = h || ''; };
+  const shotView = (w) => { if (w === 'ai' && !st.ai) return; st.shotView = w; const im = shotEl('img'); if (im) im.src = w === 'ai' ? st.aiUrl : st.shotUrl; const b = (f) => shotEl(`[data-f=${f}]`); if (b('vai')) { b('vai').setAttribute('aria-pressed', w === 'ai'); b('vcap').setAttribute('aria-pressed', w !== 'ai'); } };
+  const keyForm = (open) => { const k = shotEl('.fps-key'); if (!k) return; k.hidden = !open; if (open) { const i = k.querySelector('input'); i.value = ''; i.placeholder = getKey() ? 'Une clé est déjà enregistrée : collez la nouvelle ici' : 'sk-…'; i.focus(); } };
+  const keySave = () => {
+    const i = shotEl('.fps-key input'), k = ((i && i.value) || '').replace(/\s+/g, '');
+    if (!/^sk-[A-Za-z0-9_-]{20,}$/.test(k)) { shotMsg('Ce texte ne ressemble pas à une clé OpenAI : elle commence par « sk- » (copiez-la en entier).'); return; }
+    try { localStorage.setItem(KEY, k); } catch (e) { shotMsg('Impossible d\'enregistrer la clé dans ce navigateur (navigation privée ?).'); return; }
+    i.value = ''; keyForm(false); shotMsg('Clé enregistrée sur cet appareil.'); aiRender();
+  };
+  const keyDel = () => { try { localStorage.removeItem(KEY); } catch (e) { /* rien */ } const i = shotEl('.fps-key input'); if (i) i.value = ''; shotMsg('Clé oubliée sur cet appareil.'); };
+  const aiRender = async () => {
+    const onPages = location.protocol === 'file:' || /(^|\.)github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    if (!onPages) { shotMsg(`Le rendu IA ne marche pas ici : cette version (dans l'app Claude) n'a pas le droit d'envoyer l'image à OpenAI. Ouvrez Calepin dans Safari : <a href="${PAGES}" target="_blank" rel="noopener">distortedimages-code.github.io/Plan</a>. En attendant, « Copier le prompt » et « Enregistrer l'image » marchent partout.`); return; }
+    const key = getKey(); if (!key) { keyForm(true); shotMsg('Collez votre clé OpenAI une fois : elle restera sur cet appareil.'); return; }
+    if (!st.shot || st.aiBusy) return;
+    const btn = shotEl('[data-f=ai]'), stx = shotEl('.fps-st'), prev = stx ? stx.textContent : '', shot = st.shot;
+    st.aiBusy = true; if (btn) btn.disabled = true; shotEl().classList.add('busy'); shotMsg('');
+    try {
+      // modèle d'édition d'image : le plus précis d'abord, puis les précédents si le compte n'y a pas accès
+      let pref = ''; try { pref = localStorage.getItem(MODEL) || ''; } catch (e) { /* rien */ }
+      const models = [...new Set([pref, 'gpt-image-2.6-sunburst', 'gpt-image-2.5-sunburst', 'gpt-image-2', 'gpt-image-1.5'].filter(Boolean))];
+      let r, j = {};
+      for (let mi = 0; mi < models.length; mi++) {
+        const fd = new FormData(); fd.append('model', models[mi]); fd.append('image[]', new File([shot], shot.type === 'image/png' ? 'capture.png' : 'capture.jpg', { type: shot.type })); fd.append('prompt', V.prompt()); fd.append('quality', 'high'); fd.append('size', 'auto'); fd.append('output_format', 'jpeg');
+        if (stx) stx.textContent = `Rendu IA en cours (${models[mi]})… jusqu'à 1 ou 2 minutes`;
+        try { r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd }); } catch (e) { throw new Error('net'); }
+        j = await r.json().catch(() => ({}));
+        const em = (j.error && j.error.message) || '';
+        if (!r.ok && mi < models.length - 1 && (r.status === 404 || ((r.status === 400 || r.status === 403) && /model|does not exist|not found|access|available|deprecat|shut down/i.test(em) && !/verif/i.test(em)))) continue; // modèle inconnu, fermé ou pas ouvert à ce compte : on essaie le suivant
+        if (r.ok) { try { localStorage.setItem(MODEL, models[mi]); } catch (e) { /* rien */ } }
+        break;
+      }
+      if (!r.ok) { const m = (j.error && j.error.message) || ''; throw new Error(r.status === 401 ? 'Clé refusée par OpenAI : vérifiez-la (« Clé OpenAI », puis recollez-la).' : r.status === 403 ? 'Accès refusé : vérifiez votre organisation OpenAI (la vérification d\'identité est demandée pour les modèles d\'image). ' + m : r.status === 429 ? 'Crédit épuisé ou limite de dépense atteinte sur votre compte OpenAI.' : 'OpenAI a refusé le rendu : ' + (m || r.status)); }
+      const b = j.data && j.data[0] && j.data[0].b64_json; if (!b) throw new Error('OpenAI a répondu sans image.');
+      if (!st || st.shot !== shot || !shotEl()) return; // fenêtre fermée ou nouvelle photo entre-temps
+      const bin = atob(b), u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+      st.ai = new Blob([u8], { type: 'image/jpeg' }); if (st.aiUrl) URL.revokeObjectURL(st.aiUrl); st.aiUrl = URL.createObjectURL(st.ai);
+      const ab = shotEl('.fps-ab'); if (ab) ab.hidden = false; if (btn) btn.textContent = 'Relancer le rendu IA'; shotView('ai'); if (stx) stx.textContent = 'Rendu IA prêt · touchez « Capture » pour comparer';
+    } catch (e) {
+      if (stx) stx.textContent = prev; if (/Clé refusée/.test(e.message)) keyForm(true);
+      shotMsg(e.message === 'net' ? 'Envoi impossible vers OpenAI : vérifiez la connexion. Si ça persiste, dites-le-moi (le navigateur a peut-être bloqué la requête).' : esc(e.message));
+    } finally { if (st) { st.aiBusy = false; const d = shotEl(); if (d) d.classList.remove('busy'); if (btn) btn.disabled = false; } }
+  };
   const saveShot = async () => {
-    const blob = st.shot; if (!blob) return; const r = st.pos && roomAt(st.pos), d = new Date(), pad = (n) => String(n).padStart(2, '0');
-    const name = `calepin-${String((r && r.name) || 'vue').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
+    const blob = st.shotView === 'ai' && st.ai ? st.ai : st.shot; if (!blob) return; const r = st.pos && roomAt(st.pos), d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    const name = `calepin-${st.shotView === 'ai' && st.ai ? 'rendu-ia-' : ''}${String((r && r.name) || 'vue').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vue Calepin' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-    const a = document.createElement('a'); a.href = st.shotUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement('a'); a.href = blob === st.ai ? st.aiUrl : st.shotUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   };
   V.prompt = () => { // prompt d'image fidèle à la capture : géométrie figée, matériaux et lumière décrits
     const r = st.pos && roomAt(st.pos), ph = paintHex(r), pn = nameOf(V.PAINTS, ph), wn = nameOf(V.WOODS, V.wood());

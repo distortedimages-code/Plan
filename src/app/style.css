@@ -284,6 +284,12 @@ details[open] summary::after{content:"–"}
 .fps-shotin{background:var(--paper);border:1px solid var(--ink);padding:12px;width:min(920px,100%);max-height:100%;overflow:auto;font:13px/1.35 var(--sans);color:var(--ink)}
 .fps-shotin img{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;background:var(--ink-5)}
 .fps-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.fps .fps-row .pri{background:var(--ink);color:var(--paper);font-weight:700}
+.fps-row a{align-self:center;color:var(--ink);font-size:13px}
+.fps-ab{display:flex;margin-top:8px}.fps-ab button+button{border-left:0}.fps-ab[hidden]{display:none}
+.fps-key{margin-top:10px;padding:10px;border:1px dashed var(--ink)}.fps-key[hidden]{display:none}.fps-key p{margin:0 0 8px}
+.fps-key input{width:100%;height:38px;padding:0 10px;border:1px solid var(--ink);font:14px/1 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);color:var(--ink)}
+.fps-msg:empty{display:none}.fps-msg{color:var(--red)}.fps-msg a{color:inherit}
+.fps-shot.busy img{opacity:.55;transition:opacity .3s}.fps-shot.busy .fps-st{color:var(--red)}
 .fps-map{width:124px;height:124px;border:1px solid var(--ink);background:var(--paper);cursor:crosshair;touch-action:none}
 .fps-hint{position:absolute;left:50%;bottom:max(64px,calc(env(safe-area-inset-bottom) + 64px));transform:translateX(-50%);font-size:12px;background:var(--paper);border:1px solid var(--ink);padding:7px 11px;transition:opacity .8s;pointer-events:none;white-space:nowrap;z-index:2}
 .fps-joy{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;border:1px solid var(--ink);border-radius:50%;pointer-events:none;display:none;z-index:2}

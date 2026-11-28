@@ -633,7 +633,6 @@
   try { ui.libCat = localStorage.getItem('calepin:libcat') || ''; } catch (e) { ui.libCat = ''; }
   ui.libQ = '';
   try { S.calLinks = localStorage.getItem('calepin:callinks') !== '0'; } catch (e) { S.calLinks = true; }
-  try { localStorage.removeItem('calepin:openai-key'); localStorage.removeItem('calepin:openai-model'); } catch (e) { /* rien */ }
   // menu des catégories et recherche : on montre ou cache les sections sans redessiner le panneau
   ui.libFilter = () => {
     const panel = $('panel'), q = norm(ui.libQ || '').trim(), words = q.split(/\s+/).filter(Boolean); let any = false;
