@@ -336,6 +336,7 @@
     if (s.kind !== 'meuble') return hexLin('#e6e3dd');
     if (id === 'persan') return hexLin('#7a2b23');
     if (it.m === 'pendel3') return hexLin('#b8734a');
+    if (it.m === 'tv') return hexLin('#1c1d1f');
     if (id === 'harper') return hexLin('#cdbfa9'); // velours côtelé beige
     if (/^treveris/.test(id)) return hexLin('#c49a6c');
     if (it.m === 'vitre') return hexLin('#b9bcbf');

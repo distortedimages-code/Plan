@@ -2287,6 +2287,9 @@ details[open] summary::after{content:"–"}
     // Sklum Treveris : meuble TV 240 ou 180 × 45 × 45 cm, pieds de 15 cm, chêne
     F('treveris-tv240', 'Salon', 'Meuble TV Treveris 240 × 45, chêne (Sklum)', 240, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 4 }, ref: 'H 45 · pieds 15 cm · 4 portes' }),
     F('treveris-tv180', 'Salon', 'Meuble TV Treveris 180 × 45, chêne (Sklum)', 180, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 3 }, ref: 'H 45 · pieds 15 cm · 3 portes' }),
+    // téléviseurs 16:9 aux tailles courantes : écran calculé depuis la diagonale, bords fins de 8 mm ; sur pied (posable sur un meuble) ou au mur
+    ...[32, 43, 50, 55, 65, 75, 85].map((D) => { const W = D * 2.54 * 0.8716 + 1.6, H = D * 2.54 * 0.4903 + 1.6, r = (x) => Math.round(x * 2) / 2;
+      return F('tv' + D, 'Téléviseurs', `Téléviseur ${D}" (${Math.round(D * 2.54)} cm)`, r(W), D <= 43 ? 20 : D <= 55 ? 25 : 30, { short: `TV ${D}"`, m: 'tv', tvd: { D, H: r(H) }, put: true, ref: `écran ${r(W)} × ${r(H)} cm · sur pied ou au mur` }); }),
     F('meublebas', 'Cuisine', 'Meuble bas 60', 60, 60), F('colonne', 'Cuisine', 'Colonne 60', 60, 60), F('frigo', 'Cuisine', 'Réfrigérateur', 60, 65), F('lv', 'Cuisine', 'Lave-vaisselle', 60, 60),
     F('ilot', 'Cuisine', 'Îlot 180 × 90', 180, 90, { noParquet: true }),
     // meubles vasque suspendus (cotes type Godmorgon : caisson 47 cm de profondeur, plan vasque 49 cm, dessus à 86 cm)
@@ -2479,6 +2482,7 @@ details[open] summary::after{content:"–"}
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
     trevtable: (w, d, M) => trevtable(w, d, M),
+    tv: (w, d, M, it, sh) => tvSet(w, d, M, it, sh),
     miroir: (w, d, M) => { M.dash = true; M.h = 2110; M.solids.push({ pts: rect(0, 0, w, d), z0: 1150, z1: 2110 }); M.lines.push([[w / 2, 0, 1150], [w / 2, 0, 2110]]); M.plan.push({ pts: [[w / 2, 0], [w / 2, d]], open: true, dash: true }); },
     colonnesdb: (w, d, M) => { M.h = 1920; M.solids.push({ pts: rect(0, 0, w, d), z0: 0, z1: 1920 }); for (const z of [640, 1280]) M.lines.push([[0, 0, z], [w, 0, z]]); M.plan.push({ pts: [[0, 0], [w, d]], open: true }); },
     colonnelavage: (w, d, M) => { M.h = 1700; M.solids.push({ pts: rect(0, 0, w, d), z0: 0, z1: 1700 }); M.lines.push([[0, -1, 850], [w, -1, 850]]); for (const zc of [430, 1280]) { const c = ell(w / 2, zc, 160, 160, 20); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; M.lines.push([[p[0], -1, p[1]], [q[0], -1, q[1]]]); }); } M.plan.push({ pts: [[0, 0], [w, d]], open: true }, { pts: [[w, 0], [0, d]], open: true }); },
@@ -2874,6 +2878,22 @@ details[open] summary::after{content:"–"}
     }
     for (const u of n ? Array.from({ length: n + 1 }, (_, k) => half + k * 500) : [w / 2]) { M.plan.push({ pts: [[u, 0], [u, d]], open: true, dash: true }); M.lines.push([[u, 2, H + 1], [u, d - 2, H + 1]]); }
     M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'plateau', top: true }];
+  }
+  // téléviseur : dalle de 3 cm à bords fins ; sur pied (socle central, bas de l'écran à 8 cm du plateau) ou fixé au mur (dalle contre le mur, centre de l'écran à hauteur réglable)
+  PL.tvWall = (sh) => !!(sh && sh.tvw);
+  PL.tvCenter = (sh) => Math.max(500, Math.min(2200, ((sh && +sh.tvz) || 110) * 10)); // mm
+  function tvSet(w, d, M, it, sh) {
+    const H = ((it.tvd && it.tvd.H) || w / 17.8) * 10, th = 30, b = 8, wall = PL.tvWall(sh);
+    let v0, z0;
+    if (wall) { v0 = d - th - 10; z0 = PL.tvCenter(sh) - H / 2; M.dash = true; M.outline = rect(0, v0, w, d); M.solids.push({ pts: rect(w * 0.3, d - 10, w * 0.7, d), z0: z0 + H * 0.2, z1: z0 + H * 0.8 }); } // support mural
+    else {
+      v0 = d / 2 - th / 2; z0 = 80; const pw = Math.min(420, w * 0.34);
+      M.solids.push({ pts: rrect(w / 2 - pw / 2, 15, w / 2 + pw / 2, d - 15, 20), z0: 0, z1: 14 }, { pts: rect(w / 2 - 40, v0 + th, w / 2 + 40, v0 + th + 30), z0: 14, z1: z0 + H * 0.35 });
+      M.plan.push({ pts: rrect(w / 2 - pw / 2, 15, w / 2 + pw / 2, d - 15, 20), dash: true });
+    }
+    M.h = z0 + H; M.solids.push({ pts: rect(0, v0, w, v0 + th), z0, z1: z0 + H });
+    M.plan.push({ pts: rect(0, v0, w, v0 + th) });
+    const f = v0 - 1, scr = [[b, f, z0 + b], [w - b, f, z0 + b], [w - b, f, z0 + H - b], [b, f, z0 + H - b]]; for (let k = 0; k < 4; k++) M.lines.push([scr[k], scr[(k + 1) % 4]]); // bord de l'écran
   }
   // étagère : montants (ou échelles d'angle), tablettes réparties ; grid [colonnes, rangées]
   function shelf(w, d, M, H, grid, t, tin, back, posts) {
@@ -5050,6 +5070,8 @@ details[open] summary::after{content:"–"}
       case 'vbar': App.mutate(() => { s.vbar = +v; }); break;
       case 'lzq': App.mutate(() => { s.lz = +v; }); break;
       case 'mer': App.mutate(() => { s.mer = v; }); break;
+      case 'tvw': App.mutate(() => { if (v === '1') { App.stack.toFloor(s); s.floorLock = true; s.tvw = true; } else { s.tvw = false; delete s.floorLock; App.stack.place(s); } }); break;
+      case 'tvzq': App.mutate(() => { s.tvz = +v; }); break;
       case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
       case 'trevx': { const f = App.stack.frame(s); if (f) App.mutate(() => App.stack.resizeTo(s, 2200 + 500 * +v, f.d)); break; }
       case 'vitlen': { const f = App.stack.frame(s); if (!f) break; const W = +v * 10, P = s.pts; App.mutate(() => { s.pts = PL.walkinSide(s) === 'd' ? [G.sub(P[1], G.mul(f.U, W)), P[1], P[2], G.sub(P[2], G.mul(f.U, W))] : [P[0], G.add(P[0], G.mul(f.U, W)), G.add(P[3], G.mul(f.U, W)), P[3]]; }); break; }
@@ -5121,6 +5143,7 @@ details[open] summary::after{content:"–"}
     if (c === 'pqDoorMid') { S.pqOpen = true; App.mutate((P) => { P.parquet.doorMid = !!val; }); return; }
     if (c === 'calLinks') { S.calLinks = !!t.checked; try { localStorage.setItem('calepin:callinks', S.calLinks ? '1' : '0'); } catch (e) { /* rien */ } App.render(); ui.refresh(true); return; }
     if (c === 'mh') { const v = num(val); if (!(v >= 10 && v <= 260)) { App.toast('Hauteur entre 10 et 260 cm'); ui.refresh(true); return; } App.mutate(() => { s.mh = v; }); return; }
+    if (c === 'tvz') { const v = num(val); if (!(v >= 50 && v <= 220)) { App.toast('Hauteur entre 50 et 220 cm'); ui.refresh(true); return; } App.mutate(() => { s.tvz = v; }); return; }
     if (c === 'lz') { const v = num(val); if (!(v >= 30 && v <= 400)) { App.toast('Hauteur entre 30 et 400 cm'); ui.refresh(true); return; } App.mutate(() => { s.lz = v; }); return; }
     if (c === 'vl') { const v = num(val); if (!(v >= 30 && v <= 200)) { App.toast('Longueur entre 30 et 200 cm'); ui.refresh(true); return; } App.mutate(() => { s.vl = v; }); return; }
     if (c === 'mz') { const v = num(val); if (!(v >= 0 && v <= 250)) { App.toast('Hauteur entre 0 et 250 cm'); ui.refresh(true); return; } App.mutate(() => { s.mz = v; }); return; }
@@ -6661,9 +6684,17 @@ details[open] summary::after{content:"–"}
     const F = K.fit(s); if (!F) return '';
     const bad = []; if (F.over) bad.push(`dépasse de ${fmt(F.over)} cm du plateau`); if (F.tall) bad.push(`trop haute de ${fmt(F.tall)} cm sous l'étage du dessus`);
     return bad.length ? `<b style="color:var(--red)">Attention : ${bad.join(', ')}.</b>` : `Tient sur l'étage${Number.isFinite(F.limit) ? ` (${fmt(F.limit - F.h)} cm libres au-dessus)` : ''}.`;
-  };
+ };
+  // téléviseur : sur pied ou au mur, hauteur du centre de l'écran, recul conseillé
+  const tvHTML = (s, it) => { let h = '';
+    { const wall = PL.tvWall(s), zc = PL.tvCenter(s), D = it.tvd.D;
+        h += `<h3>Téléviseur ${D}"</h3><div class="chips">${[['0', 'Sur pied'], ['1', 'Au mur']].map(([v, l]) => `<button data-a="tvw" data-v="${v}" aria-pressed="${wall === (v === '1')}">${l}</button>`).join('')}</div>`
+          + (wall ? `<div class="field"><label>Centre de l'écran au-dessus du sol</label><div class="unit"><input data-c="tvz" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${[100, 110, 120, 130].map((v) => `<button data-a="tvzq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>` : '')
+          + `<p class="hint2">Écran ${fmt(it.w * 10)} × ${fmt(it.tvd.H * 10)} cm. ${wall ? 'Assis, les yeux sont vers 100 à 110 cm : c\'est la bonne hauteur pour le centre de l\'écran. « Dos au mur » le plaque au mur.' : 'Posez-le sur le meuble TV : il s\'y installe tout seul.'} Recul conseillé en 4K : environ ${(Math.round(D * 2.54 * 1.2 / 10) / 10).toLocaleString('fr-FR')} m.</p>`; }
+    return h; };
   K.inspHTML = (s) => {
     let h = '';
+    { const it = lib(s); if (it && it.m === 'tv') { h += tvHTML(s, it); if (PL.tvWall(s)) return h; } }
     if (K.canPut(s)) {
       const p = K.support(s), q = p && K.deck(s); const sups = App.shapesOn(s.floor).filter((x) => x !== s && K.isSupport(x));
       h += `<h3>Posée</h3><p>${q ? `Sur <b>${esc((p.name || 'support').replace(/ \(.*\)$/, ''))}</b>, ${esc(q.name)} à <b>${fmt(q.z)} cm</b> du sol · machine haute de ${fmt(K.height(s))} cm. ${K.fitText(s)}` : `Au sol (haute de ${fmt(K.height(s))} cm).`}</p>`;
@@ -7751,6 +7782,7 @@ details[open] summary::after{content:"–"}
     if (s.kind !== 'meuble') return hexLin('#e6e3dd');
     if (id === 'persan') return hexLin('#7a2b23');
     if (it.m === 'pendel3') return hexLin('#b8734a');
+    if (it.m === 'tv') return hexLin('#1c1d1f');
     if (id === 'harper') return hexLin('#cdbfa9'); // velours côtelé beige
     if (/^treveris/.test(id)) return hexLin('#c49a6c');
     if (it.m === 'vitre') return hexLin('#b9bcbf');

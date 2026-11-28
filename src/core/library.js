@@ -69,6 +69,9 @@
     // Sklum Treveris : meuble TV 240 ou 180 × 45 × 45 cm, pieds de 15 cm, chêne
     F('treveris-tv240', 'Salon', 'Meuble TV Treveris 240 × 45, chêne (Sklum)', 240, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 4 }, ref: 'H 45 · pieds 15 cm · 4 portes' }),
     F('treveris-tv180', 'Salon', 'Meuble TV Treveris 180 × 45, chêne (Sklum)', 180, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 3 }, ref: 'H 45 · pieds 15 cm · 3 portes' }),
+    // téléviseurs 16:9 aux tailles courantes : écran calculé depuis la diagonale, bords fins de 8 mm ; sur pied (posable sur un meuble) ou au mur
+    ...[32, 43, 50, 55, 65, 75, 85].map((D) => { const W = D * 2.54 * 0.8716 + 1.6, H = D * 2.54 * 0.4903 + 1.6, r = (x) => Math.round(x * 2) / 2;
+      return F('tv' + D, 'Téléviseurs', `Téléviseur ${D}" (${Math.round(D * 2.54)} cm)`, r(W), D <= 43 ? 20 : D <= 55 ? 25 : 30, { short: `TV ${D}"`, m: 'tv', tvd: { D, H: r(H) }, put: true, ref: `écran ${r(W)} × ${r(H)} cm · sur pied ou au mur` }); }),
     F('meublebas', 'Cuisine', 'Meuble bas 60', 60, 60), F('colonne', 'Cuisine', 'Colonne 60', 60, 60), F('frigo', 'Cuisine', 'Réfrigérateur', 60, 65), F('lv', 'Cuisine', 'Lave-vaisselle', 60, 60),
     F('ilot', 'Cuisine', 'Îlot 180 × 90', 180, 90, { noParquet: true }),
     // meubles vasque suspendus (cotes type Godmorgon : caisson 47 cm de profondeur, plan vasque 49 cm, dessus à 86 cm)
@@ -261,6 +264,7 @@
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
     trevtable: (w, d, M) => trevtable(w, d, M),
+    tv: (w, d, M, it, sh) => tvSet(w, d, M, it, sh),
     miroir: (w, d, M) => { M.dash = true; M.h = 2110; M.solids.push({ pts: rect(0, 0, w, d), z0: 1150, z1: 2110 }); M.lines.push([[w / 2, 0, 1150], [w / 2, 0, 2110]]); M.plan.push({ pts: [[w / 2, 0], [w / 2, d]], open: true, dash: true }); },
     colonnesdb: (w, d, M) => { M.h = 1920; M.solids.push({ pts: rect(0, 0, w, d), z0: 0, z1: 1920 }); for (const z of [640, 1280]) M.lines.push([[0, 0, z], [w, 0, z]]); M.plan.push({ pts: [[0, 0], [w, d]], open: true }); },
     colonnelavage: (w, d, M) => { M.h = 1700; M.solids.push({ pts: rect(0, 0, w, d), z0: 0, z1: 1700 }); M.lines.push([[0, -1, 850], [w, -1, 850]]); for (const zc of [430, 1280]) { const c = ell(w / 2, zc, 160, 160, 20); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; M.lines.push([[p[0], -1, p[1]], [q[0], -1, q[1]]]); }); } M.plan.push({ pts: [[0, 0], [w, d]], open: true }, { pts: [[w, 0], [0, d]], open: true }); },
@@ -656,6 +660,22 @@
     }
     for (const u of n ? Array.from({ length: n + 1 }, (_, k) => half + k * 500) : [w / 2]) { M.plan.push({ pts: [[u, 0], [u, d]], open: true, dash: true }); M.lines.push([[u, 2, H + 1], [u, d - 2, H + 1]]); }
     M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'plateau', top: true }];
+  }
+  // téléviseur : dalle de 3 cm à bords fins ; sur pied (socle central, bas de l'écran à 8 cm du plateau) ou fixé au mur (dalle contre le mur, centre de l'écran à hauteur réglable)
+  PL.tvWall = (sh) => !!(sh && sh.tvw);
+  PL.tvCenter = (sh) => Math.max(500, Math.min(2200, ((sh && +sh.tvz) || 110) * 10)); // mm
+  function tvSet(w, d, M, it, sh) {
+    const H = ((it.tvd && it.tvd.H) || w / 17.8) * 10, th = 30, b = 8, wall = PL.tvWall(sh);
+    let v0, z0;
+    if (wall) { v0 = d - th - 10; z0 = PL.tvCenter(sh) - H / 2; M.dash = true; M.outline = rect(0, v0, w, d); M.solids.push({ pts: rect(w * 0.3, d - 10, w * 0.7, d), z0: z0 + H * 0.2, z1: z0 + H * 0.8 }); } // support mural
+    else {
+      v0 = d / 2 - th / 2; z0 = 80; const pw = Math.min(420, w * 0.34);
+      M.solids.push({ pts: rrect(w / 2 - pw / 2, 15, w / 2 + pw / 2, d - 15, 20), z0: 0, z1: 14 }, { pts: rect(w / 2 - 40, v0 + th, w / 2 + 40, v0 + th + 30), z0: 14, z1: z0 + H * 0.35 });
+      M.plan.push({ pts: rrect(w / 2 - pw / 2, 15, w / 2 + pw / 2, d - 15, 20), dash: true });
+    }
+    M.h = z0 + H; M.solids.push({ pts: rect(0, v0, w, v0 + th), z0, z1: z0 + H });
+    M.plan.push({ pts: rect(0, v0, w, v0 + th) });
+    const f = v0 - 1, scr = [[b, f, z0 + b], [w - b, f, z0 + b], [w - b, f, z0 + H - b], [b, f, z0 + H - b]]; for (let k = 0; k < 4; k++) M.lines.push([scr[k], scr[(k + 1) % 4]]); // bord de l'écran
   }
   // étagère : montants (ou échelles d'angle), tablettes réparties ; grid [colonnes, rangées]
   function shelf(w, d, M, H, grid, t, tin, back, posts) {

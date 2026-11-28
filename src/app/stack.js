@@ -135,9 +135,17 @@
     const F = K.fit(s); if (!F) return '';
     const bad = []; if (F.over) bad.push(`dépasse de ${fmt(F.over)} cm du plateau`); if (F.tall) bad.push(`trop haute de ${fmt(F.tall)} cm sous l'étage du dessus`);
     return bad.length ? `<b style="color:var(--red)">Attention : ${bad.join(', ')}.</b>` : `Tient sur l'étage${Number.isFinite(F.limit) ? ` (${fmt(F.limit - F.h)} cm libres au-dessus)` : ''}.`;
-  };
+ };
+  // téléviseur : sur pied ou au mur, hauteur du centre de l'écran, recul conseillé
+  const tvHTML = (s, it) => { let h = '';
+    { const wall = PL.tvWall(s), zc = PL.tvCenter(s), D = it.tvd.D;
+        h += `<h3>Téléviseur ${D}"</h3><div class="chips">${[['0', 'Sur pied'], ['1', 'Au mur']].map(([v, l]) => `<button data-a="tvw" data-v="${v}" aria-pressed="${wall === (v === '1')}">${l}</button>`).join('')}</div>`
+          + (wall ? `<div class="field"><label>Centre de l'écran au-dessus du sol</label><div class="unit"><input data-c="tvz" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${[100, 110, 120, 130].map((v) => `<button data-a="tvzq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>` : '')
+          + `<p class="hint2">Écran ${fmt(it.w * 10)} × ${fmt(it.tvd.H * 10)} cm. ${wall ? 'Assis, les yeux sont vers 100 à 110 cm : c\'est la bonne hauteur pour le centre de l\'écran. « Dos au mur » le plaque au mur.' : 'Posez-le sur le meuble TV : il s\'y installe tout seul.'} Recul conseillé en 4K : environ ${(Math.round(D * 2.54 * 1.2 / 10) / 10).toLocaleString('fr-FR')} m.</p>`; }
+    return h; };
   K.inspHTML = (s) => {
     let h = '';
+    { const it = lib(s); if (it && it.m === 'tv') { h += tvHTML(s, it); if (PL.tvWall(s)) return h; } }
     if (K.canPut(s)) {
       const p = K.support(s), q = p && K.deck(s); const sups = App.shapesOn(s.floor).filter((x) => x !== s && K.isSupport(x));
       h += `<h3>Posée</h3><p>${q ? `Sur <b>${esc((p.name || 'support').replace(/ \(.*\)$/, ''))}</b>, ${esc(q.name)} à <b>${fmt(q.z)} cm</b> du sol · machine haute de ${fmt(K.height(s))} cm. ${K.fitText(s)}` : `Au sol (haute de ${fmt(K.height(s))} cm).`}</p>`;
