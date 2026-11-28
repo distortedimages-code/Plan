@@ -210,7 +210,7 @@
   /* références de menuiserie : préréglages complets d'une ouverture (type, cotes, allège, vantaux, partie fixe basse en mm) */
   const winRefs = [
     { id: 'f2v-af-200', type: 'fenetre', name: 'Fenêtre 2 vantaux sur allège fixe 200 × 200', short: '2 vantaux + fixe bas · 200 × 200', w: 2000, h: 2000, sill: 150, leaves: 2, fixe: 600 },
-    { id: 'f2v-af-120', type: 'fenetre', name: 'Fenêtre 2 vantaux sur allège fixe 120 × 200', short: '2 vantaux + fixe bas · 120 × 200', w: 1200, h: 2000, sill: 150, leaves: 2, fixe: 600 },
+    { id: 'f1v-af-120', type: 'fenetre', name: 'Fenêtre 1 vantail sur allège fixe 120 × 200', short: '1 vantail + fixe bas · 120 × 200', w: 1200, h: 2000, sill: 150, leaves: 1, fixe: 600 },
   ];
   /* références de parquet : dimensions et conditionnement relevés sur les fiches fabricant */
   const TANGER = 'https://www.alsaflooring.com/stratifie/chene-tanger/';

@@ -96,6 +96,8 @@
     // une porte garde parfois l'allège de la fenêtre qu'elle remplace : elle part du sol
     const DOORISH = ['porte', 'porte2', 'coulissante', 'galandage', 'passage'];
     (p.shapes || []).forEach((s) => (s.openings || []).forEach((o) => { if (DOORISH.includes(o.type) && o.sill) o.sill = 0; }));
+    // référence 120 × 200 corrigée : un seul vantail au-dessus de la partie fixe
+    (p.shapes || []).forEach((s) => (s.openings || []).forEach((o) => { if (o.ref === 'f2v-af-120') { o.ref = 'f1v-af-120'; o.leaves = 1; } }));
     p.shapes.forEach((s) => { s.locks = s.locks || s.pts.map(() => ({ L: false, A: false })); while (s.locks.length < s.pts.length) s.locks.push({ L: false, A: false }); s.locks.length = s.pts.length; s.openings = s.openings || []; s.openings.forEach((o) => { if (!o.oid) o.oid = App.uid(); }); });
     // portes en double laissées par l'ancienne mise à jour du plan intégré : relecture propre depuis le plan
     if (App.ops && p.seedApplied && globalThis.CALEPIN_SEED && App.ops.countDups(p) > 0) {
