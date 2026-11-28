@@ -718,6 +718,10 @@
       case 'tvw': App.mutate(() => { if (v === '1') { App.stack.toFloor(s); s.floorLock = true; s.tvw = true; } else { s.tvw = false; delete s.floorLock; App.stack.place(s); } }); break;
       case 'tvzq': App.mutate(() => { s.tvz = +v; }); break;
       case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
+      case 'kmur': App.mutate(() => { s.kmur = v === '1'; }); break;
+      case 'kzq': App.mutate(() => { s.kz = +v; }); break;
+      case 'kop': App.mutate(() => { s.kop = v === '1'; }); break;
+      case 'kgw': { const f = App.stack.frame(s); if (f) App.mutate(() => { App.stack.resizeTo(s, +v * 10, f.d); if (/^Meuble TV Kingston \d+ cm/.test(s.name || '')) s.name = s.name.replace(/\d+ cm/, v + ' cm'); }); break; }
       case 'trevx': { const f = App.stack.frame(s); if (f) App.mutate(() => App.stack.resizeTo(s, 2200 + 500 * +v, f.d)); break; }
       case 'vitlen': { const f = App.stack.frame(s); if (!f) break; const W = +v * 10, P = s.pts; App.mutate(() => { s.pts = PL.walkinSide(s) === 'd' ? [G.sub(P[1], G.mul(f.U, W)), P[1], P[2], G.sub(P[2], G.mul(f.U, W))] : [P[0], G.add(P[0], G.mul(f.U, W)), G.add(P[3], G.mul(f.U, W)), P[3]]; }); break; }
       case 'headq': App.mutate(() => { if (+v) s.head = true; else delete s.head; }); break;
@@ -789,6 +793,7 @@
     if (c === 'calLinks') { S.calLinks = !!t.checked; try { localStorage.setItem('calepin:callinks', S.calLinks ? '1' : '0'); } catch (e) { /* rien */ } App.render(); ui.refresh(true); return; }
     if (c === 'mh') { const v = num(val); if (!(v >= 10 && v <= 260)) { App.toast('Hauteur entre 10 et 260 cm'); ui.refresh(true); return; } App.mutate(() => { s.mh = v; }); return; }
     if (c === 'tvz') { const v = num(val); if (!(v >= 50 && v <= 220)) { App.toast('Hauteur entre 50 et 220 cm'); ui.refresh(true); return; } App.mutate(() => { s.tvz = v; }); return; }
+    if (c === 'kz') { const v = num(val); if (!(v >= 0 && v <= 150)) { App.toast('Hauteur entre 0 et 150 cm'); ui.refresh(true); return; } App.mutate(() => { s.kz = v; }); return; }
     if (c === 'lz') { const v = num(val); if (!(v >= 30 && v <= 400)) { App.toast('Hauteur entre 30 et 400 cm'); ui.refresh(true); return; } App.mutate(() => { s.lz = v; }); return; }
     if (c === 'vl') { const v = num(val); if (!(v >= 30 && v <= 200)) { App.toast('Longueur entre 30 et 200 cm'); ui.refresh(true); return; } App.mutate(() => { s.vl = v; }); return; }
     if (c === 'mz') { const v = num(val); if (!(v >= 0 && v <= 250)) { App.toast('Hauteur entre 0 et 250 cm'); ui.refresh(true); return; } App.mutate(() => { s.mz = v; }); return; }

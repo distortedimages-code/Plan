@@ -69,6 +69,10 @@
     // Sklum Treveris : meuble TV 240 ou 180 × 45 × 45 cm, pieds de 15 cm, chêne
     F('treveris-tv240', 'Salon', 'Meuble TV Treveris 240 × 45, chêne (Sklum)', 240, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 4 }, ref: 'H 45 · pieds 15 cm · 4 portes' }),
     F('treveris-tv180', 'Salon', 'Meuble TV Treveris 180 × 45, chêne (Sklum)', 180, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 3 }, ref: 'H 45 · pieds 15 cm · 3 portes' }),
+    // Mobistoxx Kingston : 280 × 33 × 30 cm (gamme 105, 140, 210, 245, 280), abattants push-to-open sur vérins, suspendu ou sur pieds, 10 kg max sur le dessus
+    F('kingston', 'Salon', 'Meuble TV Kingston 280 cm, chêne (Mobistoxx)', 280, 33, { short: 'Meuble TV', m: 'kingston', ref: 'H 30 · P 33 · 2 abattants push-to-open · suspendu ou sur pieds' }),
+    // Pier Import Arezzo : 280 × 30 × 35 cm, manguier massif, bouts arrondis, 5 portes battantes et étagère fixe derrière, suspendu ou sur pieds, 57 kg
+    F('arezzo', 'Salon', 'Meuble TV Arezzo 280 cm, manguier (Pier Import)', 280, 30, { short: 'Meuble TV', m: 'arezzo', ref: 'réf. 30051265 · H 35 · P 30 · 5 abattants · suspendu ou sur pieds' }),
     // téléviseurs 16:9 aux tailles courantes : écran calculé depuis la diagonale, bords fins de 8 mm ; sur pied (posable sur un meuble) ou au mur
     ...[32, 43, 50, 55, 65, 75, 85].map((D) => { const W = D * 2.54 * 0.8716 + 1.6, H = D * 2.54 * 0.4903 + 1.6, r = (x) => Math.round(x * 2) / 2;
       return F('tv' + D, 'Téléviseurs', `Téléviseur ${D}" (${Math.round(D * 2.54)} cm)`, r(W), D <= 43 ? 20 : D <= 55 ? 25 : 30, { short: `TV ${D}"`, m: 'tv', tvd: { D, H: r(H) }, put: true, ref: `écran ${r(W)} × ${r(H)} cm · sur pied ou au mur` }); }),
@@ -268,6 +272,8 @@
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
+    kingston: (w, d, M, it, sh) => kingston(w, d, M, sh),
+    arezzo: (w, d, M, it, sh) => arezzo(w, d, M, sh),
     trevtable: (w, d, M) => trevtable(w, d, M),
     tv: (w, d, M, it, sh) => tvSet(w, d, M, it, sh),
     miroir: (w, d, M) => { M.dash = true; M.h = 2110; M.solids.push({ pts: rect(0, 0, w, d), z0: 1150, z1: 2110 }); M.lines.push([[w / 2, 0, 1150], [w / 2, 0, 2110]]); M.plan.push({ pts: [[w / 2, 0], [w / 2, d]], open: true, dash: true }); },
@@ -652,6 +658,61 @@
     }
     M.plan.push({ pts: [[th, 26], [w - th, 26]], open: true }); for (let k = 1; k < n; k++) M.plan.push({ pts: [[th + k * dw, 8], [th + k * dw, 26]], open: true });
     M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'dessus', top: true, th: 22 }];
+  }
+  // meuble TV Kingston (Mobistoxx) : caisson de 30 × 33 cm sans poignées, panneaux de 16 mm ; façade en abattants push-to-open (2, ou 1 jusqu'à 140 cm)
+  // sous le dessus, qui s'ouvrent vers le bas sur vérins à gaz et restent à plat devant le meuble ; cases intérieures, passe-câbles au dos ;
+  // suspendu au mur (dessous à hauteur réglable) ou posé sur ses petits pieds métal (hauteur non donnée par la fiche : 2 cm ici)
+  PL.kingState = (sh) => ({ mur: !(sh && sh.kmur === false), z: Math.max(0, Math.min(1500, (sh && sh.kz != null ? +sh.kz : 30) * 10)), open: !!(sh && sh.kop) });
+  PL.kingDoors = (w) => (w <= 1500 ? 1 : 2);
+  PL.KING_FT = 20;
+  PL.arezDoors = (w) => Math.max(2, Math.round((w - 320) / 500));
+  // meubles TV suspendus ou sur pieds : hauteur du caisson, des pieds, profondeur des abattants ouverts (mm)
+  PL.hungUnit = { kingston: { H: 300, FT: 20, flap: 282, doors: PL.kingDoors }, arezzo: { H: 350, FT: 170, flap: 268, doors: PL.arezDoors } };
+  function kingston(w, d, M, sh) {
+    const st = PL.kingState(sh), H = 300, T = 16, zb = st.mur ? st.z : PL.KING_FT, zt = zb + H, n = PL.kingDoors(w), nc = Math.max(1, Math.round(w / 750)), dh = H - T - 2, bk = 8; M.h = zt;
+    if (!st.mur) for (const u of w > 2000 ? [70, w / 2 - 30, w - 130] : [70, w - 130]) for (const v of [60, d - 90]) M.solids.push({ pts: rect(u, v, u + 60, v + 30), z0: 0, z1: PL.KING_FT, mat: 'acier' });
+    M.outline = rect(0, 0, w, d);
+    M.solids.push({ pts: rect(0, 0, w, d), z0: zt - T, z1: zt }, { pts: rect(T, T, w - T, d), z0: zb, z1: zb + T }, { pts: rect(0, T, T, d), z0: zb, z1: zt - T }, { pts: rect(w - T, T, w, d), z0: zb, z1: zt - T }, { pts: rect(T, d - bk, w - T, d), z0: zb + T, z1: zt - T });
+    const cw = (w - 2 * T - (nc - 1) * T) / nc;
+    for (let k = 1; k < nc; k++) { const u = T + k * cw + (k - 1) * T; M.solids.push({ pts: rect(u, T, u + T, d - bk), z0: zb + T, z1: zt - T }); }
+    for (let k = 0; k < nc; k++) { const cu = T + k * (cw + T) + cw / 2, zc = zt - T - 45, o = ell(cu, zc, 40, 14, 16); M.lines.push(...o.map((p, j) => [[p[0], d - bk - 1, p[1]], [o[(j + 1) % o.length][0], d - bk - 1, o[(j + 1) % o.length][1]]])); } // passe-câbles
+    for (let k = 0; k < n; k++) {
+      const a = (k * w) / n + (k ? 1.5 : 0), b = ((k + 1) * w) / n - (k < n - 1 ? 1.5 : 0);
+      if (st.open) {
+        M.solids.push({ pts: rect(a, -dh, b, 0), z0: zb, z1: zb + T });
+        for (const u of [a + 30, b - 30]) M.lines.push([[u, T + 40, zb + T + 170], [u, -dh * 0.45, zb + T]]); // vérins à gaz
+      } else M.solids.push({ pts: rect(a, 0, b, T), z0: zb + 1, z1: zt - T - 1.5 });
+    }
+    if (!st.open) { for (let k = 1; k < n; k++) M.lines.push([[(k * w) / n, -1, zb + 1], [(k * w) / n, -1, zt - T - 1.5]]); M.lines.push([[0, -1, zt - T - 1], [w, -1, zt - T - 1]]); }
+    M.plan.push({ pts: [[0, T], [w, T]], open: true }); for (let k = 1; k < n; k++) M.plan.push({ pts: [[(k * w) / n, 0], [(k * w) / n, T]], open: true });
+    if (st.open) { M.plan.push({ pts: rect(0, -dh, w, 0), dash: true }); for (let k = 1; k < n; k++) M.plan.push({ pts: [[(k * w) / n, -dh], [(k * w) / n, 0]], open: true, dash: true }); }
+    M.decks = [{ pts: rect(0, 0, w, d), z: zt, name: 'dessus', top: true, th: T }];
+    for (let k = 0; k < nc; k++) { const u0 = T + k * (cw + T); M.decks.push({ pts: rect(u0, 0, u0 + cw, d), z: zb + T, name: `case ${k + 1}`, r: 0, th: T }); }
+  }
+  // meuble TV Arezzo (Pier Import) : manguier massif, 280 × 30 × 35 cm ; bouts pleins arrondis vers l'avant (rayon 15 cm), dessus de 25 mm qui déborde un peu,
+  // gorge sous le dessus ; entre les bouts, 5 abattants à vérin (ouverts : à plat devant le meuble) et une étagère fixe derrière ;
+  // suspendu (dessous à hauteur réglable) ou sur 6 pieds tiges noirs (environ 17 cm, estimés sur la photo : la fiche ne les cote pas)
+  function arezzo(w, d, M, sh) {
+    const st = PL.kingState(sh), U = PL.hungUnit.arezzo, zb = st.mur ? st.z : U.FT, zt = zb + U.H, R = 150, E = 160, o = 8, T = 25, n = U.doors(w), dh = U.flap, ZR = zt - T - 20, ZD = ZR - 35, mid = zb + 20 + (ZD - zb - 20) / 2 - 9; M.h = zt;
+    const fr = (u0, u1, v0, r, a, b) => [[u0, d]].concat(a ? ell(u0 + r, v0 + r, r, r, 10, Math.PI, Math.PI * 1.5) : [[u0, v0]], b ? ell(u1 - r, v0 + r, r, r, 10, Math.PI * 1.5, Math.PI * 2) : [[u1, v0]], [[u1, d]]);
+    if (!st.mur) for (const u of [140, w / 2, w - 140]) for (const v of [45, d - 45]) M.solids.push({ pts: ell(u, v, 8, 8, 10), z0: 0, z1: U.FT, round: true, mat: 'noir' });
+    M.outline = fr(0, w, 0, R, true, true);
+    M.solids.push({ pts: fr(0, w, 0, R, true, true), z0: zt - T, z1: zt }, { pts: fr(o + 12, w - o - 12, o + 12, R - 20, true, true), z0: ZR, z1: zt - T }); // dessus, gorge
+    M.solids.push({ pts: fr(o, E, o, R - o, true, false), z0: zb, z1: ZR }, { pts: fr(w - E, w - o, o, R - o, false, true), z0: zb, z1: ZR }); // bouts arrondis
+    M.solids.push({ pts: rect(E, o, w - E, d), z0: ZD, z1: ZR }, { pts: rect(E, o + 20, w - E, d), z0: zb, z1: zb + 20 }, { pts: rect(E, d - 15, w - E, d), z0: zb + 20, z1: ZD }, { pts: rect(E, o + 20, w - E, d - 15), z0: mid, z1: mid + 18 });
+    const dw = (w - 2 * E) / n;
+    for (let k = 1; k < n; k++) { const u = E + k * dw; M.solids.push({ pts: rect(u - 9, o + 20, u + 9, d - 15), z0: zb + 20, z1: ZD }); }
+    for (let k = 0; k < n; k++) {
+      const a = E + k * dw + 1.5, b = E + (k + 1) * dw - 1.5;
+      if (st.open) { M.solids.push({ pts: rect(a, o - dh, b, o), z0: zb, z1: zb + 20 }); M.lines.push([[a + 25, o + 40, zb + 190], [a + 25, o - dh * 0.4, zb + 20]]); }
+      else M.solids.push({ pts: rect(a, o, b, o + 20), z0: zb, z1: ZD - 2 });
+    }
+    if (!st.open) for (let k = 1; k < n; k++) M.lines.push([[E + k * dw, o - 1, zb], [E + k * dw, o - 1, ZD - 2]]);
+    M.lines.push([[E, o - 1, zb], [E, o - 1, ZR]], [[w - E, o - 1, zb], [w - E, o - 1, ZR]]);
+    M.plan.push({ pts: [[E, o], [E, d]], open: true }, { pts: [[w - E, o], [w - E, d]], open: true }, { pts: [[E, o + 20], [w - E, o + 20]], open: true });
+    for (let k = 1; k < n; k++) M.plan.push({ pts: [[E + k * dw, o], [E + k * dw, o + 20]], open: true });
+    if (st.open) { M.plan.push({ pts: rect(E, o - dh, w - E, o), dash: true }); for (let k = 1; k < n; k++) M.plan.push({ pts: [[E + k * dw, o - dh], [E + k * dw, o]], open: true, dash: true }); }
+    M.decks = [{ pts: rect(0, 0, w, d), z: zt, name: 'dessus', top: true, th: T }, { pts: rect(E, 0, w - E, d), z: zb + 20, name: 'fond', r: 0, th: 20 }, { pts: rect(E, 0, w - E, d), z: mid + 18, name: 'étagère', r: 1, th: 18 }];
   }
   // table extensible Treveris : plateau 3 cm à coins arrondis, ceinture en retrait, pieds ronds fuselés légèrement évasés ;
   // ouverture au centre : 0, 1 ou 2 rallonges de 50 cm (220, 270, 320 cm), joints dessinés sur le plateau

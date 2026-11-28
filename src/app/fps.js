@@ -40,7 +40,8 @@
     const n = poly.length; if (n < 3 || y1 - y0 < 1) return;
     for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; if (G.dist(a, b) < 0.5) continue; const o = outward(poly, a, b); quad(B, P3(a, y0), P3(b, y0), P3(b, y1), P3(a, y1), H3(o), col); }
     fill(B, poly, [], () => y1, [0, 1, 0], col); if (y0 > 5) fill(B, poly, [], () => y0, [0, -1, 0], col);
-    for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; ln(P3(a, y1), P3(b, y1)); ln(P3(a, y0), P3(b, y0)); if (!smooth) ln(P3(a, y0), P3(a, y1)); }
+    const corner = (i) => { const a = poly[(i + n - 1) % n], b = poly[i], c = poly[(i + 1) % n], u = G.sub(b, a), v = G.sub(c, b); return Math.abs(Math.atan2(G.cross(u, v), G.dot(u, v))) > 0.2 || !(G.dist(a, b) > 0.5 && G.dist(b, c) > 0.5); }; // arête verticale aux vrais angles seulement (pas le long d'un arrondi)
+    for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; ln(P3(a, y1), P3(b, y1)); ln(P3(a, y0), P3(b, y0)); if (!smooth && corner(i)) ln(P3(a, y0), P3(a, y1)); }
     if (smooth) for (const k of [0, Math.round(n / 4), Math.round(n / 2), Math.round((3 * n) / 4)]) ln(P3(poly[k % n], y0), P3(poly[k % n], y1));
   };
   /* demi-plan (Sutherland–Hodgman) : garde le côté dot(p − o, nr) ≥ 0 */
@@ -123,7 +124,7 @@
     if (P.length !== 4) return prism(B, P, 0, HGT[id] || 800, col);
     const f = frameOf(P), w = f.w, d = f.d;
     const M = PL.furnModel && PL.furnModel(id, w, d, s, { ceil: Hc }); // meubles modélisés (bibliothèque), luminaires accrochés au plafond de la pièce
-    if (M) { for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, col, q.round); for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round); for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2])); return; }
+    if (M) { for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && q.mat ? hexLin(q.mat === 'noir' ? '#2a2a2c' : '#a4a6a9') : col, q.round); /* pieds métal en mode Rendu */ for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round); for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2])); return; }
     if (/^lit/.test(id) && id !== 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 280, col); prism(B, sub(f, 25, w - 25, 25, d - 70), 280, 480, col); prism(B, sub(f, 0, w, d - 60, d), 280, 950, col); return; }
     if (id === 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 900, col); return; }
     if (id === 'tableronde') { prism(B, ellipse(f), 720, 750, col, true); prism(B, sub(f, w / 2 - 45, w / 2 + 45, d / 2 - 45, d / 2 + 45), 0, 720, col); return; }
@@ -353,6 +354,8 @@
     if (it.m === 'tv') return hexLin('#1c1d1f');
     if (id === 'harper') return hexLin('#cdbfa9'); // velours côtelé beige
     if (/^treveris/.test(id)) return hexLin('#c49a6c');
+    if (it.m === 'kingston') return hexLin('#d0aa7a'); // chêne clair
+    if (it.m === 'arezzo') return hexLin('#b98552'); // manguier massif naturel
     if (it.m === 'vitre') return hexLin('#b9bcbf');
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
     if (/hemnes|noah|olderdalen|idanas|basseverre|piano|banquette/.test(id)) return hexLin('#c09a6e');
