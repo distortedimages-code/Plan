@@ -233,6 +233,10 @@
     return { poly, hAt, inside };
   }).filter(Boolean);
 
+  V.ceilAt = (room, p) => { const Hc = App.feat.ceiling(room) * 10; let h = Hc; try { for (const z of slopesOf(room, Hc)) if (z.inside(p)) h = Math.min(h, z.hAt(p)); } catch (e) { /* zone illisible : plafond plein */ } return h; };
+  /* hauteur de mur disponible au droit d'une ouverture : la plus basse sur sa largeur, mesurée 10 cm dans la pièce */
+  V.wallHeightAt = (room, o) => { const g = App.ops.geo(room, o); if (!g) return App.feat.ceiling(room) * 10; let h = Infinity; for (let k = 0; k <= 4; k++) h = Math.min(h, V.ceilAt(room, G.add(G.lerp(g.p0, g.p1, k / 4), G.mul(g.nin, 100)))); return h; };
+
   /* ---------- scène de l'étage ---------- */
   const opInfo = (r, o, Hc, nin) => {
     if (o.type === 'velux') return null; // dans le rampant, pas dans le mur
