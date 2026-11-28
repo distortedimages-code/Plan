@@ -715,6 +715,9 @@
       case 'vlq': App.mutate(() => { s.vl = +v; }); break;
       case 'vbar': App.mutate(() => { s.vbar = +v; }); break;
       case 'lzq': App.mutate(() => { s.lz = +v; }); break;
+      case 'mer': App.mutate(() => { s.mer = v; }); break;
+      case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
+      case 'trevx': { const f = App.stack.frame(s); if (f) App.mutate(() => App.stack.resizeTo(s, 2200 + 500 * +v, f.d)); break; }
       case 'vitlen': { const f = App.stack.frame(s); if (!f) break; const W = +v * 10, P = s.pts; App.mutate(() => { s.pts = PL.walkinSide(s) === 'd' ? [G.sub(P[1], G.mul(f.U, W)), P[1], P[2], G.sub(P[2], G.mul(f.U, W))] : [P[0], G.add(P[0], G.mul(f.U, W)), G.add(P[3], G.mul(f.U, W)), P[3]]; }); break; }
       case 'headq': App.mutate(() => { if (+v) s.head = true; else delete s.head; }); break;
       case 'rugsz': { const [a, b] = v.split('x').map(Number), f = App.stack.frame(s); if (f) App.mutate(() => { const port = f.d > f.w; App.stack.resizeTo(s, (port ? a : b) * 10, (port ? b : a) * 10); }); break; }

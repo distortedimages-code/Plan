@@ -336,6 +336,8 @@
     if (s.kind !== 'meuble') return hexLin('#e6e3dd');
     if (id === 'persan') return hexLin('#7a2b23');
     if (it.m === 'pendel3') return hexLin('#b8734a');
+    if (id === 'harper') return hexLin('#cdbfa9'); // velours côtelé beige
+    if (/^treveris/.test(id)) return hexLin('#c49a6c');
     if (it.m === 'vitre') return hexLin('#b9bcbf');
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
     if (/hemnes|noah|olderdalen|idanas|basseverre|piano|banquette/.test(id)) return hexLin('#c09a6e');

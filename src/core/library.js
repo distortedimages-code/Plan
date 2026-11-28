@@ -45,6 +45,8 @@
     // suspension LED cuivre (étiquette Braun, mod. 4012248400685) : 3 abat-jour Ø 16 alignés sur 72 cm, 2 m au plus du plafond au bas des abat-jour (Comfort Lift)
     F('susp3cuivre', 'Luminaires', 'Suspension LED 3 lumières cuivre 72 × 16', 72, 16, { short: 'Suspension', m: 'pendel3', ceil: true, ref: 'mod. 4012248400685 · Ø 16 · 2 m au plus · hauteur réglable' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
+    // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
+    F('treveris-table', 'Tables', 'Table extensible Treveris 220-320 × 95, chêne (Sklum)', 220, 95, { short: 'Treveris', m: 'trevtable', ref: 'H 76 · 2 rallonges de 50 cm · jusqu\'à 12 pers.' }),
     F('tableronde', 'Tables', 'Table ronde Ø 110', 110, 110, { round: true }), F('basse', 'Tables', 'Table basse 90 × 55', 90, 55), F('basseverre', 'Tables', 'Table basse chêne et verre 80 × 80', 80, 80, { short: 'Table basse', m: 'basseverre' }), F('chaise', 'Tables', 'Chaise', 45, 52),
     // bureaux IKEA (cotes des fiches produit)
     F('micke105', 'Bureau', 'Bureau Micke 105 × 50 (IKEA)', 105, 50, { short: 'Micke', m: 'desk', dk: { H: 75, top: 20, L: { t: 'panneau' }, R: { t: 'caisson', w: 37, rows: [['o', 1], ['o', 1]] }, drawer: [[0, 1]], back: 45 } }),
@@ -62,6 +64,11 @@
     F('canape2', 'Salon', 'Canapé 2 places', 180, 90), F('canape3', 'Salon', 'Canapé 3 places', 228, 95), F('angle', 'Salon', 'Canapé d\'angle', 250, 160, { shape: 'L', t: 95 }), F('fauteuil', 'Salon', 'Fauteuil', 68, 82),
     F('piano', 'Salon', 'Piano droit (piano d\'étude)', 150, 60, { short: 'Piano droit', m: 'pianodroit' }), F('pianon', 'Salon', 'Piano numérique', 140, 40, { m: 'pianonum' }), F('banquette', 'Salon', 'Banquette de piano', 57, 33, { m: 'banquette' }),
     F('lindakra', 'Salon', 'Canapé convertible Lindåkra, méridienne à droite', 206, 87, { short: 'Lindåkra', m: 'lindakra', ref: 'couchage 200 × 80 · assise 43' }),
+    // BUT Harper : L. 242 × P. 158 × H. 92 cm, méridienne-coffre réversible, couchage 140 × 205
+    F('harper', 'Salon', 'Canapé d\'angle convertible Harper 242 × 158 (BUT)', 242, 158, { short: 'Harper', m: 'harper', ref: 'méridienne réversible · couchage 140 × 205 · H 92' }),
+    // Sklum Treveris : meuble TV 240 ou 180 × 45 × 45 cm, pieds de 15 cm, chêne
+    F('treveris-tv240', 'Salon', 'Meuble TV Treveris 240 × 45, chêne (Sklum)', 240, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 4 }, ref: 'H 45 · pieds 15 cm · 4 portes' }),
+    F('treveris-tv180', 'Salon', 'Meuble TV Treveris 180 × 45, chêne (Sklum)', 180, 45, { short: 'Meuble TV', m: 'trevtv', tv: { doors: 3 }, ref: 'H 45 · pieds 15 cm · 3 portes' }),
     F('meublebas', 'Cuisine', 'Meuble bas 60', 60, 60), F('colonne', 'Cuisine', 'Colonne 60', 60, 60), F('frigo', 'Cuisine', 'Réfrigérateur', 60, 65), F('lv', 'Cuisine', 'Lave-vaisselle', 60, 60),
     F('ilot', 'Cuisine', 'Îlot 180 × 90', 180, 90, { noParquet: true }),
     // meubles vasque suspendus (cotes type Godmorgon : caisson 47 cm de profondeur, plan vasque 49 cm, dessus à 86 cm)
@@ -251,6 +258,9 @@
     walkin: (w, d, M, it, sh) => walkin(w, d, M, it, sh),
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
+    harper: (w, d, M, it, sh) => harper(w, d, M, sh),
+    trevtv: (w, d, M, it) => trevtv(w, d, M, it),
+    trevtable: (w, d, M) => trevtable(w, d, M),
     miroir: (w, d, M) => { M.dash = true; M.h = 2110; M.solids.push({ pts: rect(0, 0, w, d), z0: 1150, z1: 2110 }); M.lines.push([[w / 2, 0, 1150], [w / 2, 0, 2110]]); M.plan.push({ pts: [[w / 2, 0], [w / 2, d]], open: true, dash: true }); },
     colonnesdb: (w, d, M) => { M.h = 1920; M.solids.push({ pts: rect(0, 0, w, d), z0: 0, z1: 1920 }); for (const z of [640, 1280]) M.lines.push([[0, 0, z], [w, 0, z]]); M.plan.push({ pts: [[0, 0], [w, d]], open: true }); },
     colonnelavage: (w, d, M) => { M.h = 1700; M.solids.push({ pts: rect(0, 0, w, d), z0: 0, z1: 1700 }); M.lines.push([[0, -1, 850], [w, -1, 850]]); for (const zc of [430, 1280]) { const c = ell(w / 2, zc, 160, 160, 20); c.forEach((p, k) => { const q = c[(k + 1) % c.length]; M.lines.push([[p[0], -1, p[1]], [q[0], -1, q[1]]]); }); } M.plan.push({ pts: [[0, 0], [w, d]], open: true }, { pts: [[w, 0], [0, d]], open: true }); },
@@ -596,6 +606,56 @@
       M.lines.push(...ring3(glass, zb + 115)); for (const k of [0, 6, 12, 18]) M.lines.push([[glass[k][0], glass[k][1], zb + 80], [glass[k][0], glass[k][1], zb + 115]]);
       M.lines.push([[cu, cv, zb + 130], [cu, cv, C - 40]]);
     }
+  }
+  // symétrie gauche-droite d'un modèle (u → w − u), contours remis dans le même sens
+  const mirrorU = (M, w) => {
+    const f = (p) => [w - p[0], ...p.slice(1)], fl = (P) => P.map(f).reverse();
+    if (M.outline) M.outline = fl(M.outline); M.plan.forEach((o) => { o.pts = o.open ? o.pts.map(f) : fl(o.pts); });
+    M.solids.forEach((o) => { o.pts = fl(o.pts); }); M.slabs.forEach((o) => { o.face = fl(o.face); }); M.lines = M.lines.map((l) => l.map(f));
+  };
+  // canapé d'angle Harper : accoudoirs arrondis, 3 coussins d'assise et de dossier, méridienne-coffre devant un bout (à droite par défaut, réversible),
+  // couchage gigogne déplié : la banquette tirée vers l'avant comble l'avant, coussins de dossier retirés (140 × 205 entre les accoudoirs) ; pieds noirs
+  function harper(w, d, M, sh) {
+    const open = !!(sh && sh.lit), AW = 180, D0 = d - 900, BK = 210, ZS = 440, ZA = 640, H = 920, FT = 80, MW = Math.min(950, w * 0.4), ui = AW, uo = w - AW, cw = (uo - ui) / 3; M.h = H;
+    const S = (pts, z0, z1) => M.solids.push({ pts, z0, z1 }), L = (u0, z0, u1, z1, r, v0, v1) => M.slabs.push({ face: rrect(u0, z0, u1, z1, r), v0, v1, round: true });
+    for (const [u, v] of [[40, D0 + 40], [w - 100, D0 + 40], [40, d - 100], [w - 100, d - 100], [w / 2 - 30, d - 100], [w - MW + 40, 40], [w - 100, 40]]) S(rect(u, v, u + 60, v + 60), 0, FT);
+    L(0, FT, AW, ZA, 70, D0, d); L(w - AW, FT, w, ZA, 70, D0, d);
+    S(rect(ui, D0 + 20, uo, d - BK), FT, ZS - 140); S(rect(ui, d - BK, uo, d), FT, 700);
+    for (let k = 0; k < 3; k++) { const a = ui + k * cw + 4, b = ui + (k + 1) * cw - 4; L(a, ZS - 140, b, ZS, 45, D0 + 10, open ? d - BK : d - BK - 170); if (!open) L(a, ZS - 30, b, H, 75, d - BK - 180, d - BK + 10); }
+    S(rect(w - MW, 20, w, D0), FT, ZS - 140); L(w - MW + 4, ZS - 140, w - 4, ZS, 45, 10, D0 + 6);
+    M.outline = open ? rect(0, 0, w, d) : [[0, D0], [w - MW, D0], [w - MW, 0], [w, 0], [w, d], [0, d]];
+    M.plan.push({ pts: [[AW, D0], [AW, d]], open: true }, { pts: [[w - AW, D0], [w - AW, d]], open: true }, { pts: [[ui, d - BK], [uo, d - BK]], open: true }, { pts: [[w - MW, D0], [w, D0]], open: true, dash: true });
+    if (!open) { M.plan.push({ pts: [[ui, d - BK - 180], [uo, d - BK - 180]], open: true, dash: true }); for (let k = 1; k < 3; k++) M.plan.push({ pts: [[ui + k * cw, D0], [ui + k * cw, d - BK]], open: true }); }
+    else { S(rect(ui, 20, w - MW, D0 + 10), FT, ZS - 20); M.plan.push({ pts: rect(ui, 0, uo, d - BK), dash: true }); } // banquette tirée : couchage 140 × 205
+    if (sh && sh.mer === 'g') mirrorU(M, w);
+  }
+  PL.harperState = (sh) => ({ mer: sh && sh.mer === 'g' ? 'g' : 'd', lit: !!(sh && sh.lit) });
+  // meuble TV Treveris : caisson plaqué chêne à angles adoucis, portes à prise en creux (4 en 240, 3 en 180), pieds ronds de 15 cm reliés deux à deux par une traverse
+  function trevtv(w, d, M, it) {
+    const H = 450, ZL = 150, th = 18, n = (it.tv && it.tv.doors) || Math.max(2, Math.round(w / 600)), zt = H - 22, zd0 = ZL + th + 2, zd1 = zt - 2, dw = (w - 2 * th) / n; M.h = H;
+    for (const u of w > 2000 ? [230, w / 2, w - 230] : [210, w - 210]) { for (const v of [80, d - 80]) M.solids.push({ pts: ell(u, v, 20, 20, 14), z0: 0, z1: ZL, round: true }); M.solids.push({ pts: rect(u - 15, 80, u + 15, d - 80), z0: ZL - 40, z1: ZL - 10 }); }
+    const box = rrect(0, 0, w, d, 14); M.outline = box; M.solids.push({ pts: box, z0: ZL, z1: ZL + th }, { pts: box, z0: zt, z1: H });
+    M.solids.push({ pts: rect(0, 6, th, d), z0: ZL + th, z1: zt }, { pts: rect(w - th, 6, w, d), z0: ZL + th, z1: zt }, { pts: rect(th, d - 8, w - th, d), z0: ZL + th, z1: zt });
+    for (let k = 0; k < n; k++) {
+      const a = th + k * dw + 1.5, b = th + (k + 1) * dw - 1.5, c = k % 2 ? a + 70 : b - 70; M.solids.push({ pts: rect(a, 8, b, 26), z0: zd0, z1: zd1 });
+      const arc = []; for (let j = 0; j <= 8; j++) { const t = (Math.PI * j) / 8; arc.push([c + 45 * Math.cos(t), 7, zd1 - 22 * Math.sin(t)]); } for (let j = 0; j < 8; j++) M.lines.push([arc[j], arc[j + 1]]); // prise en creux
+      if (k) M.lines.push([[a - 1.5, 7, zd0], [a - 1.5, 7, zd1]]);
+    }
+    M.plan.push({ pts: [[th, 26], [w - th, 26]], open: true }); for (let k = 1; k < n; k++) M.plan.push({ pts: [[th + k * dw, 8], [th + k * dw, 26]], open: true });
+    M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'dessus', top: true, th: 22 }];
+  }
+  // table extensible Treveris : plateau 3 cm à coins arrondis, ceinture en retrait, pieds ronds fuselés légèrement évasés ;
+  // ouverture au centre : 0, 1 ou 2 rallonges de 50 cm (220, 270, 320 cm), joints dessinés sur le plateau
+  PL.trevLeaves = (w) => Math.max(0, Math.min(2, Math.round((w - 2200) / 500)));
+  function trevtable(w, d, M) {
+    const H = 760, T = 30, ZA = H - T - 80, n = PL.trevLeaves(w), half = (w - n * 500) / 2, ai = 70; M.h = H;
+    const top = rrect(0, 0, w, d, 110); M.outline = top; M.solids.push({ pts: top, z0: H - T, z1: H });
+    M.solids.push({ pts: rect(ai, ai, w - ai, ai + 22), z0: ZA, z1: H - T }, { pts: rect(ai, d - ai - 22, w - ai, d - ai), z0: ZA, z1: H - T }, { pts: rect(ai, ai, ai + 22, d - ai), z0: ZA, z1: H - T }, { pts: rect(w - ai - 22, ai, w - ai, d - ai), z0: ZA, z1: H - T });
+    for (const [u, v, su, sv] of [[ai + 45, ai + 45, -1, -1], [w - ai - 45, ai + 45, 1, -1], [w - ai - 45, d - ai - 45, 1, 1], [ai + 45, d - ai - 45, -1, 1]]) {
+      const N = 5; for (let k = 0; k < N; k++) { const z1 = H - T - (k * (H - T)) / N, z0 = H - T - ((k + 1) * (H - T)) / N, o = ((k + 0.5) / N) * 45, r = 28 - k * 2.5; M.solids.push({ pts: ell(u + su * o, v + sv * o * 0.6, r, r, 14), z0, z1, round: true }); }
+    }
+    for (const u of n ? Array.from({ length: n + 1 }, (_, k) => half + k * 500) : [w / 2]) { M.plan.push({ pts: [[u, 0], [u, d]], open: true, dash: true }); M.lines.push([[u, 2, H + 1], [u, d - 2, H + 1]]); }
+    M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'plateau', top: true }];
   }
   // étagère : montants (ou échelles d'angle), tablettes réparties ; grid [colonnes, rangées]
   function shelf(w, d, M, H, grid, t, tin, back, posts) {
