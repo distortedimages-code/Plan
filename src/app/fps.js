@@ -124,7 +124,15 @@
     if (P.length !== 4) return prism(B, P, 0, HGT[id] || 800, col);
     const f = frameOf(P), w = f.w, d = f.d;
     const M = PL.furnModel && PL.furnModel(id, w, d, s, { ceil: Hc }); // meubles modélisés (bibliothèque), luminaires accrochés au plafond de la pièce
-    if (M) { for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && q.mat ? hexLin(MATS[q.mat] || '#a4a6a9') : col, q.round); /* pieds métal en mode Rendu */ for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round); for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2])); return; }
+    if (M) {
+      for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round); /* pieds métal, plâtre… en mode Rendu */
+      for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round);
+      for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
+      // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
+      for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round);
+      if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1 }); } }
+      return;
+    }
     if (/^lit/.test(id) && id !== 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 280, col); prism(B, sub(f, 25, w - 25, 25, d - 70), 280, 480, col); prism(B, sub(f, 0, w, d - 60, d), 280, 950, col); return; }
     if (id === 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 900, col); return; }
     if (id === 'tableronde') { prism(B, ellipse(f), 720, 750, col, true); prism(B, sub(f, w / 2 - 45, w / 2 + 45, d / 2 - 45, d / 2 + 45), 0, 720, col); return; }
@@ -408,8 +416,7 @@
   };
   /* ciel du mode Rendu (fond) et environnement lumineux (ciel bleu, horizon clair, sol chaud) pour l'éclairage d'ambiance et les reflets */
   const skyTex = () => {
-    if (st.sky) return st.sky; const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
-    g.addColorStop(0, '#7ea8d4'); g.addColorStop(0.5, '#cadced'); g.addColorStop(0.6, '#e6ecef'); g.addColorStop(1, '#e6ecef'); x.fillStyle = g; x.fillRect(0, 0, 4, 256);
+    if (st.sky) return st.sky; const c = document.createElement('canvas'); c.width = 4; c.height = 256; st.skyC = c; st.skyD = null; drawSky(st.day);
     st.sky = new T.CanvasTexture(c); st.sky.encoding = T.sRGBEncoding; return st.sky;
   };
   const envMap = () => {
@@ -426,7 +433,7 @@
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {};
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.lumList = []; st.lights = []; st.envMats = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
@@ -491,16 +498,61 @@
       const std = (o) => new T.MeshStandardMaterial(Object.assign({ roughness: 0.92, metalness: 0, envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.FrontSide, shadowSide: T.DoubleSide }, o));
       meshes = [new T.Mesh(geo(B), std({ vertexColors: true })), new T.Mesh(geo(BF), std({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.85 })), new T.Mesh(geo(FL, true), std({ map: floorTextureRender(fid, rooms, bb, App.calepinage(fid)), roughness: 0.5, envMapIntensity: 0.9 }))];
       if (BM.p.length) meshes.push(new T.Mesh(geo(BM), std({ color: 0xe9eef1, metalness: 1, roughness: 0.04, envMapIntensity: 1.3 })));
+      for (const g of Object.values(st.glowB)) { if (!g.B.p.length) continue; g.mat = std({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.6, emissive: 0x000000 }); const me = new T.Mesh(geo(g.B), g.mat); me.userData.glow = true; meshes.push(me); }
+      st.envMats = meshes.map((m) => m.material); for (const m of st.envMats) m.userData.env0 = m.envMapIntensity;
     } else meshes = [new T.Mesh(geo(B), new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts))), new T.Mesh(geo(FL, true), new T.MeshPhongMaterial(Object.assign({ map: floorTexture(fid, rooms, bb, App.calepinage(fid)) }, matOpts)))];
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(st.L, 3));
     const lines = new T.LineSegments(lg, PH ? new T.LineBasicMaterial({ color: 0x24221f, transparent: true, opacity: 0.22, depthWrite: false }) : new T.LineBasicMaterial({ color: 0x000000 }));
     lines.visible = !PH || st.edges; st.lines = lines;
-    for (const o of meshes) { o.castShadow = true; o.receiveShadow = true; }
+    for (const o of meshes) { o.castShadow = !o.userData.glow; o.receiveShadow = true; } // tissu et diffuseurs laissent passer la lumière de leur lampe
     const occ = new T.Mesh(geo(OC), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); occ.castShadow = true; // invisible : il ne fait que de l'ombre
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
-    placeSun(); return true;
+    if (PH) makeLights(grp); placeSun(); return true;
   };
 
+  /* ---------- luminaires et lumière du jour (mode Rendu) ---------- */
+  const glowBuf = (sid, k) => { const key = sid + '|' + k; return (st.glowB[key] = st.glowB[key] || { sid, k, B: mk() }).B; };
+  const kelvin = (K) => { // couleur d'une lumière à K kelvins (approximation de Tanner Helland), en linéaire, luminance ramenée à 1
+    const t = K / 100; let r, g, b;
+    if (t <= 66) { r = 255; g = 99.4708025861 * Math.log(t) - 161.1195681661; b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307; }
+    else { r = 329.698727446 * Math.pow(t - 60, -0.1332047592); g = 288.1221695283 * Math.pow(t - 60, -0.0755148492); b = 255; }
+    const c = [r, g, b].map((x) => lin(Math.max(0, Math.min(255, x)) / 255)), Y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; return c.map((x) => x / Y);
+  };
+  const LAMP_I = 0.65, MAXL = 14, MAXSH = 8; // intensité pour 1000 lm ; au plus 14 sources par étage, dont 8 qui portent ombre (les murs arrêtent leur lumière)
+  const lampQ = (sid) => st.lampLive[sid] || PL.lumState(App.byId(sid));
+  const makeLights = (grp) => {
+    let ns = 0;
+    for (const L of st.lampDefs) {
+      if (st.lights.length >= MAXL) break;
+      const spot = L.kind === 'spot', range = spot ? 5 : 7, o = spot ? new T.SpotLight(0xffffff, 0, range, L.angle || 0.9, 0.75, 2) : new T.PointLight(0xffffff, 0, range, 2);
+      o.position.set(L.p.x / 1000, L.z / 1000, -L.p.y / 1000);
+      if (spot) { o.target.position.set(o.position.x, o.position.y + (L.dir > 0 ? 1 : -1), o.position.z); grp.add(o.target); }
+      if (ns < MAXSH) { ns++; o.castShadow = true; const m = 512; o.shadow.mapSize.set(m, m); o.shadow.bias = -0.003; o.shadow.normalBias = 0.03; o.shadow.radius = 5; o.shadow.camera.near = 0.02; o.shadow.camera.far = range; }
+      grp.add(o); st.lights.push({ o, L });
+    }
+    applyLamps();
+  };
+  const applyLamps = () => {
+    if (!st || st.mode !== 'rendu') return; let tot = 0;
+    for (const { o, L } of st.lights) { const q = lampQ(L.sid), c = kelvin(q.k), on = q.on ? q.i / 100 : 0; o.color.setRGB(c[0], c[1], c[2]); o.intensity = LAMP_I * (L.lm / 1000) * on * L.gain; tot += L.lm * on; }
+    for (const g of Object.values(st.glowB || {})) if (g.mat) { const q = lampQ(g.sid), c = kelvin(q.k), on = q.on ? q.i / 100 : 0; g.mat.emissive.setRGB(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); g.mat.emissiveIntensity = g.k * on; }
+    st.bounce = Math.min(0.08, (tot / 1000) * 0.005); levels(); // lumière renvoyée par les murs, à peu près
+  };
+  const SKY = { day: ['#7ea8d4', '#cadced', '#e6ecef'], dusk: ['#46689a', '#e8a679', '#d49a7a'], night: ['#070c18', '#131c2d', '#1b2434'] };
+  const mixHex = (a, b, t) => { const A = parseInt(a.slice(1), 16), B2 = parseInt(b.slice(1), 16), c = [16, 8, 0].map((k) => Math.round(((A >> k) & 255) + ((((B2 >> k) & 255) - ((A >> k) & 255)) * t))); return `rgb(${c.join(',')})`; };
+  const drawSky = (d) => {
+    if (!st.skyC || st.skyD === d) return; st.skyD = d; const x = st.skyC.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    const [A, Bq, t] = d >= 0.4 ? [SKY.dusk, SKY.day, (d - 0.4) / 0.6] : [SKY.night, SKY.dusk, d / 0.4], c = [0, 1, 2].map((i) => mixHex(A[i], Bq[i], t));
+    g.addColorStop(0, c[0]); g.addColorStop(0.5, c[1]); g.addColorStop(0.6, c[2]); g.addColorStop(1, c[2]); x.fillStyle = g; x.fillRect(0, 0, 4, 256); if (st.sky) st.sky.needsUpdate = true;
+  };
+  const levels = () => { // soleil, ciel et ambiance selon le moment de la journée
+    if (!st || st.mode !== 'rendu') return; const d = st.day, t = Math.max(0, Math.min(1, (d - 0.15) / 0.5));
+    st.sun.intensity = 2.7 * Math.pow(d, 1.6); st.sun.color.setRGB(1, 0.66 + 0.28 * t, 0.38 + 0.48 * t);
+    st.hemi.intensity = 0.16 * (0.05 + 0.95 * d); st.amb.intensity = 0.05 * (0.25 + 0.75 * d) + (st.bounce || 0);
+    for (const m of st.envMats || []) m.envMapIntensity = (m.userData.env0 || 0.7) * (0.03 + 0.97 * d);
+    drawSky(d); st.dirty = true;
+  };
+  const persistLamps = (ids) => App.mutate(() => { for (const id of ids) { const s = App.byId(id); if (s) s.lum = Object.assign({}, lampQ(id)); } });
   /* le soleil entre par les plus grandes baies extérieures */
   const placeSun = () => {
     const bb = st.bb, cx = (bb.x0 + bb.x1) / 2000, cz = -(bb.y0 + bb.y1) / 2000, R0 = Math.hypot(bb.x1 - bb.x0, bb.y1 - bb.y0) / 2000 + 3;
@@ -632,10 +684,10 @@
     st.sun.intensity = rd ? 2.7 : 1.0; st.sun.shadow.bias = rd ? -0.0002 : -0.0004; st.sun.shadow.normalBias = rd ? 0.012 : 0.02; st.sun.color.set(rd ? 0xfff0dc : 0xffffff); st.fill.intensity = rd ? 0 : 0.24;
     st.scene.environment = rd ? envMap() : null; st.scene.background = rd ? skyTex() : null; st.cam.near = rd ? 0.1 : 0.05; st.cam.updateProjectionMatrix();
     st.el.classList.toggle('rendu', rd); st.el.querySelectorAll('[data-f=mode]').forEach((b) => b.setAttribute('aria-pressed', rd));
-    st.dirty = true;
+    levels(); st.dirty = true;
   };
   const PREF = 'calepin:fps';
-  const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify({ mode: st.mode, focal: st.focal, eyeH: st.eyeH, vert: st.vert, expo: st.expo, edges: st.edges })); } catch (e) { /* stockage plein ou interdit */ } };
+  const savePrefs = () => { try { localStorage.setItem(PREF, JSON.stringify({ mode: st.mode, focal: st.focal, eyeH: st.eyeH, vert: st.vert, expo: st.expo, edges: st.edges, day: st.day })); } catch (e) { /* stockage plein ou interdit */ } };
   const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF) || '{}') || {}; } catch (e) { return {}; } };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -650,7 +702,7 @@
     catch (e) { host.remove(); App.toast && App.toast(V.lostOnce ? 'La 3D est bloquée après une saturation de la mémoire graphique : rechargez la page pour la réactiver.' : 'La 3D n\'est pas disponible sur cet appareil.'); return; }
     host.querySelector('canvas').addEventListener('webglcontextlost', (e) => { e.preventDefault(); V.lostOnce = true; if (st) { App.toast && App.toast('La 3D a perdu la main (mémoire graphique saturée). Fermez la visite ; si elle ne revient pas, rechargez la page.'); } });
     st = { el: host, R, keys: {}, sunStep: 0, sunBase: null, scale: 1, dirty: true, fid: opts.floor || S.p.floorId, ptr: new Map() };
-    const pf = loadPrefs(); st.mode = pf.mode === 'rendu' ? 'rendu' : 'trait'; st.focal = clamp(+pf.focal || 20, 12, 50); st.eyeH = clamp(+pf.eyeH || EYE, 800, 2000); st.vert = !!pf.vert; st.expo = clamp(+pf.expo || 0, -1.5, 1.5); st.edges = pf.edges !== false;
+    const pf = loadPrefs(); st.mode = pf.mode === 'rendu' ? 'rendu' : 'trait'; st.focal = clamp(+pf.focal || 20, 12, 50); st.eyeH = clamp(+pf.eyeH || EYE, 800, 2000); st.vert = !!pf.vert; st.expo = clamp(+pf.expo || 0, -1.5, 1.5); st.edges = pf.edges !== false; st.day = pf.day == null ? 1 : clamp(+pf.day, 0, 1); st.lampLive = {};
     R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.shadowMap.autoUpdate = false; R.setClearColor(0xffffff, 1);
     st.col = { wall: [0.97, 0.97, 0.97], ceil: [0.96, 0.96, 0.96], fp: [0.86, 0.86, 0.86], well: [0.8, 0.8, 0.8], furn: [0.97, 0.97, 0.97], stair: [0.95, 0.95, 0.95], sill: [0.93, 0.93, 0.93], floor: [0.9, 0.9, 0.9], ground: [0.9, 0.9, 0.9], acc: [0.9, 0, 0] };
     st.scene = new T.Scene(); st.cam = new T.PerspectiveCamera(70, 1, 0.05, 300); st.cam.rotation.order = 'YXZ';
@@ -696,7 +748,7 @@
       <div class="fps-tr"><canvas class="fps-map" aria-label="Plan de situation"></canvas></div>
       <div class="fps-br">${fl.length > 1 ? `<div class="fps-seg">${fl.map((f) => `<button data-fl="${f.id}">${App.esc ? App.esc(f.name) : f.name}</button>`).join('')}</div>` : ''}
         <div class="fps-seg"><button data-f="sun">Soleil</button><button data-f="grain" aria-pressed="false">Gros grain</button></div>
-        <div class="fps-seg"><button data-f="mode" aria-pressed="false" title="Couleurs, ombres douces, lumière du jour">Rendu</button><button data-f="panel" aria-expanded="false">Réglages</button><button data-f="shot" title="Image haute définition à enregistrer">Photo</button></div></div>
+        <div class="fps-seg"><button data-f="mode" aria-pressed="false" title="Couleurs, ombres douces, lumière du jour">Rendu</button><button data-f="panel" aria-expanded="false">Réglages</button><button data-f="lights" aria-expanded="false" title="Luminaires et moment de la journée">Lumières</button><button data-f="shot" title="Image haute définition à enregistrer">Photo</button></div></div>
       <div class="fps-panel" hidden></div>
       <div class="fps-hint">${touch ? 'Pouce gauche : marcher · glisser à droite : regarder' : 'ZQSD ou flèches : marcher · glisser : regarder · Maj : presser le pas'}</div>
       <div class="fps-joy"><i></i></div>`);
@@ -707,7 +759,10 @@
       else if (f === 'sun') { st.sunStep = (st.sunStep + 1) % 8; placeSun(); }
       else if (f === 'grain') { st.scale = st.scale === 1 ? 0.5 : 1; b.setAttribute('aria-pressed', st.scale < 1); resize(); }
       else if (f === 'mode') setMode(st.mode === 'rendu' ? 'trait' : 'rendu');
-      else if (f === 'panel') togglePanel();
+      else if (f === 'panel') togglePanel(null, 'vue');
+      else if (f === 'lights') togglePanel(null, 'lum');
+      else if (f === 'day') { st.day = clamp(+v / 100, 0, 1); levels(); savePrefs(); refreshPanel(); }
+      else if (f === 'allon' || f === 'alloff') { const ids = st.lumList.filter((id) => App.byId(id)); for (const id of ids) st.lampLive[id] = Object.assign({}, lampQ(id), { on: f === 'allon' }); applyLamps(); persistLamps(ids); refreshPanel(); }
       else if (f === 'shot') takeShot();
       else if (f === 'save') saveShot();
       else if (f === 'prompt') copyPrompt();
@@ -725,7 +780,13 @@
       else if (f === 'wood') setWood(v);
     });
     st.el.addEventListener('input', (e) => {
-      const t = e.target, r = t.dataset && t.dataset.r; if (!r) return;
+      const t = e.target;
+      if (t.dataset && (t.dataset.lk || t.dataset.li)) { // réglage d'un luminaire : effet immédiat, enregistré au lâcher
+        const id = t.dataset.lk || t.dataset.li, q = Object.assign({}, lampQ(id)); if (t.dataset.lk) q.k = clamp(+t.value, 2200, 6500); else q.i = clamp(+t.value, 1, 100); st.lampLive[id] = q; applyLamps();
+        const o = panelEl().querySelector(`[data-o="${t.dataset.lk ? 'k' : 'i'}-${id}"]`); if (o) o.textContent = t.dataset.lk ? `${q.k} K · ${kName(q.k)}` : `${q.i} %`; return;
+      }
+      const r = t.dataset && t.dataset.r; if (!r) return;
+      if (r === 'day') { st.day = clamp(+t.value / 100, 0, 1); levels(); const o = panelEl().querySelector('[data-o=day]'); if (o) o.textContent = dayLabel(Math.round(st.day * 100)); panelEl().querySelectorAll('[data-f=day]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === Math.round(st.day * 100))); clearTimeout(st.prefT); st.prefT = setTimeout(savePrefs, 400); return; }
       if (r === 'focal') { st.focal = clamp(+t.value, 12, 50); applyFov(); }
       else if (r === 'eye') { st.eyeH = clamp(+t.value * 10, 800, 2000); st.dirty = true; }
       else if (r === 'expo') { st.expo = clamp(+t.value, -1.5, 1.5); st.R.toneMappingExposure = Math.pow(2, st.expo); st.dirty = true; }
@@ -734,6 +795,8 @@
     });
     st.el.addEventListener('change', (e) => {
       const t = e.target; if (t.dataset.r === 'paint') { setPaint(t.value); return; }
+      if (t.dataset.lon) { const id = t.dataset.lon; st.lampLive[id] = Object.assign({}, lampQ(id), { on: t.checked }); applyLamps(); persistLamps([id]); panelEl().querySelectorAll(`[data-lon="${id}"]`).forEach((x) => { x.checked = t.checked; }); return; }
+      if (t.dataset.lk || t.dataset.li) { persistLamps([t.dataset.lk || t.dataset.li]); return; }
       if (t.dataset.k === 'vert') { st.vert = t.checked; st.dirty = true; savePrefs(); }
       else if (t.dataset.k === 'edges') { st.edges = t.checked; if (st.lines) st.lines.visible = st.mode !== 'rendu' || st.edges; st.dirty = true; savePrefs(); }
     });
@@ -763,15 +826,38 @@
       ${r ? `<div class="fps-sw">${V.PAINTS.map(([n, h]) => sw('paint', n, h, ph === h)).join('')}<label class="fps-pick" title="Autre couleur"><input type="color" data-r="paint" value="${ph}" aria-label="Autre couleur"><span>+</span></label></div><p class="fps-note">${esc(nameOf(V.PAINTS, ph) || 'Couleur libre')} · ${ph}</p>` : `<p class="fps-note">Placez-vous dans une pièce pour choisir sa peinture.</p>`}
       <h4>Parquet</h4><div class="fps-sw">${V.WOODS.map(([n, h]) => sw('wood', n, h, wd === h)).join('')}</div><p class="fps-note">${esc(nameOf(V.WOODS, wd) || 'Teinte libre')} · lames du calepinage</p>` : `<p class="fps-note">Le mode Rendu ajoute les couleurs des murs, le parquet, les ombres douces et l'exposition.</p>`}`;
   };
+  const kName = (k) => (k <= 2900 ? 'chaud' : k <= 3500 ? 'blanc chaud' : k <= 4500 ? 'neutre' : 'froid');
+  const dayLabel = (v) => `${v} % · ${v >= 75 ? 'plein jour' : v >= 35 ? 'fin de journée' : v >= 8 ? 'soirée' : 'nuit'}`;
+  const lightsHTML = () => {
+    const rd = st.mode === 'rendu', r = st.pos && roomAt(st.pos), dv = Math.round(st.day * 100), chip = (f, v, l, on) => `<button data-f="${f}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
+    const items = (st.lumList || []).map((id) => App.byId(id)).filter(Boolean).map((s) => ({ s, room: st.rooms.find((x) => G.pointInPoly(G.centroid(s.pts), x.pts)) }));
+    const here = items.filter((x) => r && x.room && x.room.id === r.id), other = items.filter((x) => !here.includes(x));
+    const row = ({ s }) => { const q = lampQ(s.id); return `<div class="fps-lamp"><label class="fps-chk"><input type="checkbox" data-lon="${s.id}"${q.on ? ' checked' : ''}> ${esc(s.name || 'Luminaire')}</label>
+      <label class="fps-lab">Chaleur <output data-o="k-${s.id}">${q.k} K · ${kName(q.k)}</output></label><input class="fps-k" type="range" min="2200" max="6500" step="100" value="${q.k}" data-lk="${s.id}" aria-label="Chaleur">
+      <label class="fps-lab">Intensité <output data-o="i-${s.id}">${q.i} %</output></label><input type="range" min="1" max="100" step="1" value="${q.i}" data-li="${s.id}" aria-label="Intensité"></div>`; };
+    return `<div class="fps-ph"><b>Lumières</b><button data-f="lights" aria-label="Fermer">✕</button></div>
+      ${rd ? '' : `<p class="fps-note">Les lumières et le moment de la journée se voient en mode Rendu.</p><div class="fps-chips"><button data-f="mode">Passer en Rendu</button></div>`}
+      <label class="fps-lab" for="fps-day">Lumière du jour <output data-o="day">${dayLabel(dv)}</output></label>
+      <input id="fps-day" type="range" min="0" max="100" step="1" value="${dv}" data-r="day">
+      <div class="fps-chips">${[[100, 'Jour'], [45, 'Fin de journée'], [15, 'Soirée'], [0, 'Nuit']].map(([v, l]) => chip('day', v, l, dv === v)).join('')}</div>
+      <h4>${r ? esc(r.name || 'Cette pièce') : 'Ici'}</h4>
+      ${here.length ? here.map(row).join('') : `<p class="fps-note">Aucun luminaire dans cette pièce. Ajoutez-en depuis Mobilier › Luminaires (plafonniers, appliques, suspension).</p>`}
+      ${other.length ? `<h4>Ailleurs à cet étage</h4>${other.map(({ s, room }) => `<label class="fps-chk"><input type="checkbox" data-lon="${s.id}"${lampQ(s.id).on ? ' checked' : ''}> ${esc(s.name || 'Luminaire')} <small>${esc(room ? room.name || '' : '')}</small></label>`).join('')}` : ''}
+      ${items.length ? `<div class="fps-chips">${chip('allon', 1, 'Tout allumer', false)}${chip('alloff', 0, 'Tout éteindre', false)}</div>` : ''}
+      ${items.length > MAXL ? `<p class="fps-note">Au-delà de ${MAXL} luminaires sur un étage, les derniers s'illuminent sans éclairer la pièce.</p>` : ''}`;
+  };
   const panelEl = () => st.el.querySelector('.fps-panel');
-  const refreshPanel = () => { const el = panelEl(); st.panelRoom = (st.pos && roomAt(st.pos) || {}).id; if (!el || el.hidden) return; const top = el.scrollTop; el.innerHTML = panelHTML(); el.scrollTop = top; };
+  const refreshPanel = () => { const el = panelEl(); st.panelRoom = (st.pos && roomAt(st.pos) || {}).id; if (!el || el.hidden) return; const top = el.scrollTop; el.innerHTML = st.ptab === 'lum' ? lightsHTML() : panelHTML(); el.scrollTop = top; };
   const syncPanel = () => { // pendant un glissé : textes et puces seulement, sans reconstruire le panneau
     const el = panelEl(); if (!el || el.hidden) return; const o = (k) => el.querySelector(`[data-o=${k}]`), eye = Math.round(st.eyeH / 10);
     if (o('focal')) o('focal').textContent = `${Math.round(st.focal)} mm · ${hfovDeg()}°`; if (o('eye')) o('eye').textContent = `${eye} cm`; if (o('expo')) o('expo').textContent = `${st.expo > 0 ? '+' : ''}${st.expo.toFixed(1).replace('.', ',')}`;
     const set = (sel, v) => { const i = el.querySelector(sel); if (i && document.activeElement !== i) i.value = v; }; set('[data-r=focal]', Math.round(st.focal)); set('[data-r=eye]', eye);
     el.querySelectorAll('[data-f=focal]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === Math.round(st.focal))); el.querySelectorAll('[data-f=eye]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === eye));
   };
-  const togglePanel = (force) => { const el = panelEl(); const open = force != null ? force : el.hidden; el.hidden = !open; st.el.querySelectorAll('[data-f=panel]').forEach((b) => b.hasAttribute('aria-expanded') && b.setAttribute('aria-expanded', open)); if (open) refreshPanel(); };
+  const togglePanel = (force, tab) => {
+    const el = panelEl(), want = tab || st.ptab || 'vue', open = force != null ? force : el.hidden || st.ptab !== want; st.ptab = want; el.hidden = !open;
+    st.el.querySelectorAll('[data-f=panel],[data-f=lights]').forEach((b) => b.hasAttribute('aria-expanded') && b.setAttribute('aria-expanded', open && b.dataset.f === (want === 'lum' ? 'lights' : 'panel'))); if (open) refreshPanel();
+  };
   const closeOverlays = () => { if (st.el.querySelector('.fps-shot')) { closeShot(); return true; } const el = panelEl(); if (el && !el.hidden) { togglePanel(false); return true; } return false; };
   const rebuild = () => { dispose(); build(); st.dirty = true; };
   const setMode = (m) => { st.mode = m; savePrefs(); applyLook(); resize(); rebuild(); refreshPanel(); };
@@ -860,13 +946,21 @@
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vue Calepin' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = blob === st.ai ? st.aiUrl : st.shotUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   };
+  const lightPrompt = (r) => {
+    const on = st.mode === 'rendu' ? (st.lumList || []).map((id) => App.byId(id)).filter((s) => s && lampQ(s.id).on && (!r || G.pointInPoly(G.centroid(s.pts), r.pts))) : [];
+    const k = on.length ? Math.round(on.reduce((a, s) => a + lampQ(s.id).k, 0) / on.length / 100) * 100 : 0, lamps = on.length ? ` Luminaires allumés (${on.map((s) => (s.name || 'luminaire').toLowerCase()).join(', ')}), lumière ${kName(k)} vers ${k} K, avec le halo qu'ils font sur les murs et le plafond.` : '';
+    const d = st.mode === 'rendu' ? st.day : 1;
+    if (d >= 0.75) return `Lumière : jour naturel qui entre par les fenêtres, ombres douces placées comme sur l'image, couleurs fidèles, sans surexposition.${lamps}`;
+    if (d >= 0.35) return `Lumière : fin de journée, soleil bas et doré par les fenêtres, ombres longues et douces.${lamps}`;
+    return `Lumière : ${d >= 0.08 ? 'soirée, ciel bleu sombre derrière les fenêtres' : 'nuit noire derrière les fenêtres'}, la pièce éclairée par ses luminaires seulement.${lamps || ' Aucun luminaire allumé : pénombre.'}`;
+  };
   V.prompt = () => { // prompt d'image fidèle à la capture : géométrie figée, matériaux et lumière décrits
     const r = st.pos && roomAt(st.pos), ph = paintHex(r), pn = nameOf(V.PAINTS, ph), wn = nameOf(V.WOODS, V.wood());
     const sol = r && r.parquet === false ? 'carrelage clair 60 × 60 cm' : `parquet en lames, teinte ${(wn || 'chêne naturel').toLowerCase()}`;
     return [`Transforme cette image 3D en photographie d'intérieur réaliste${r && r.name ? ` (${r.name.toLowerCase()})` : ''}.`,
       "Garde exactement le même cadrage, la même perspective et la même géométrie : murs, plafond, portes, fenêtres, escalier et meubles restent à leur place, avec leurs proportions. N'ajoute et ne retire aucun meuble ni aucune ouverture.",
       `Matériaux : murs en peinture mate${pn ? ' ' + pn.toLowerCase() : ''} (${ph}), plafond blanc, sol en ${sol}, menuiseries blanches. Les meubles gardent leurs formes ; tu peux leur donner des matières crédibles (bois, tissu, métal) dans des teintes proches de l'image.`,
-      "Lumière : jour naturel qui entre par les fenêtres, ombres douces placées comme sur l'image, couleurs fidèles, sans surexposition.",
+      lightPrompt(r),
       `Style : photo d'architecte, objectif ${Math.round(st.focal)} mm${st.vert ? ', verticales bien droites' : ''}, netteté naturelle, aucun texte ni filigrane.`].join('\n');
   };
   const copyPrompt = async () => {

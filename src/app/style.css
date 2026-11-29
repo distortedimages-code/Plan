@@ -127,6 +127,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .field label{font-size:14px;color:var(--ink-2)}
 .field input,.field select{height:40px;border:1px solid var(--rule);background:var(--paper);padding:0 10px;font-size:16px;width:100%;border-radius:0}
 .field input:focus,.field select:focus{border-color:var(--ink);outline:none}
+.field input[type=range]{height:28px;border:0;padding:0;background:none;accent-color:var(--ink)}
 .unit{display:flex;align-items:center;gap:6px}.unit span{font-size:13px;color:var(--ink-2);white-space:nowrap}
 input[type=checkbox]{accent-color:var(--red);width:20px;height:20px}
 .list{border-top:1px solid var(--ink)}
@@ -326,3 +327,7 @@ details[open] summary::after{content:"–"}
 
 /* repères de chutes */
 .lk{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:9px;border:2px solid transparent;font:700 11px/1 var(--sans);margin-right:4px;background:var(--paper)}
+.fps-lamp{border-top:1px solid rgba(0,0,0,.12);padding-top:6px;margin-top:6px}
+.fps-lamp .fps-chk{font-weight:600}
+.fps-panel input.fps-k{accent-color:#e0a050}
+.fps-chk small{opacity:.6;margin-left:4px}

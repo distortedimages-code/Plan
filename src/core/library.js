@@ -43,7 +43,11 @@
     F('lindbyn40', 'Miroirs', 'Miroir Lindbyn 40 × 130, bouts ronds (IKEA)', 40, 3, { short: 'Lindbyn', m: 'mir', mi: { H: 130, shape: 'pill', fr: 10 } }),
     F('larbro', 'Miroirs', 'Miroir Lärbro 48 × 120 (IKEA)', 48, 3, { short: 'Lärbro', m: 'mir', mi: { H: 120, shape: 'rect', fr: 35 } }),
     // suspension LED cuivre (étiquette Braun, mod. 4012248400685) : 3 abat-jour Ø 16 alignés sur 72 cm, 2 m au plus du plafond au bas des abat-jour (Comfort Lift)
-    F('susp3cuivre', 'Luminaires', 'Suspension LED 3 lumières cuivre 72 × 16', 72, 16, { short: 'Suspension', m: 'pendel3', ceil: true, ref: 'mod. 4012248400685 · Ø 16 · 2 m au plus · hauteur réglable' }),
+    F('susp3cuivre', 'Luminaires', 'Suspension LED 3 lumières cuivre 72 × 16', 72, 16, { short: 'Suspension', m: 'pendel3', ceil: true, lum: { lm: 1200 }, ref: 'mod. 4012248400685 · Ø 16 · 2 m au plus · hauteur réglable' }),
+    // luminaire.fr : applique Lindby Cassian (réf. 9624507), plafonniers Boho beige/jute (réf. 10059317) et Rondo blanc TK Lighting (réf. 9050289) ; ampoules non fournies
+    F('cassian', 'Luminaires', 'Applique Lindby Cassian 32 cm, plâtre blanc', 32, 12, { short: 'Applique', m: 'cassian', ceil: true, lum: { lm: 470 }, ref: 'H 13 · P 12 · E14 · éclaire vers le haut et le bas · hauteur réglable' }),
+    F('boho', 'Luminaires', 'Plafonnier Boho beige/jute Ø 80', 80, 80, { short: 'Plafonnier', m: 'boho', ceil: true, lum: { lm: 1055 }, ref: 'H 28 · tissu et jute · E27 · Ø 40 ou 60 dans la fiche' }),
+    F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
     F('treveris-table', 'Tables', 'Table extensible Treveris 220-320 × 95, chêne (Sklum)', 220, 95, { short: 'Treveris', m: 'trevtable', ref: 'H 76 · 2 rallonges de 50 cm · jusqu\'à 12 pers.' }),
@@ -282,6 +286,9 @@
     walkin: (w, d, M, it, sh) => walkin(w, d, M, it, sh),
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
+    cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
+    boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
+    rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
     kingston: (w, d, M, it, sh) => kingston(w, d, M, sh),
@@ -632,7 +639,42 @@
       M.solids.push({ pts: cup, z0: zb, z1: zb + 80, round: true }, { pts: ell(cu, cv, 20, 20, 12), z0: zb + 115, z1: zb + 130, round: true });
       M.lines.push(...ring3(glass, zb + 115)); for (const k of [0, 6, 12, 18]) M.lines.push([[glass[k][0], glass[k][1], zb + 80], [glass[k][0], glass[k][1], zb + 115]]);
       M.lines.push([[cu, cv, zb + 130], [cu, cv, C - 40]]);
+      M.glow.push({ pts: ell(cu, cv, r * 0.82, r * 0.82, 20), z0: zb - 2, z1: zb + 1, round: true, col: '#f6f3ec', k: 1.6 }); // diffuseur au fond de l'abat-jour
     }
+    M.lamps = [{ u: w / 2, v: cv, z: zb - 40, kind: 'point', part: 1 }];
+  }
+  /* ---------- luminaires (luminaire.fr) : M.glow = parties qui s'illuminent (tissu, diffuseur), M.lamps = sources de lumière pour la visite en mode Rendu ---------- */
+  PL.lumState = (s) => { const q = (s && s.lum) || {}, k = +q.k || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
+  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
+  PL.wallLampZ = (sh, def = 175) => Math.max(300, Math.min(2800, ((sh && +sh.az) || def) * 10)); // centre d'une applique au-dessus du sol (mm)
+  PL.bohoH = (D) => Math.round(80 + 0.25 * D); // 280 mm pour Ø 800 ; autres diamètres à l'échelle
+  // demi-lune : corde ch le long du mur (v = d), flèche sag vers la pièce
+  const halfMoon = (w, d, sag, ch, n = 18) => { const R = (ch * ch / 4 + sag * sag) / (2 * sag), cu = w / 2, cv = d - sag + R, t0 = Math.asin(Math.min(1, ch / 2 / R)); return Array.from({ length: n + 1 }, (_, i) => { const t = -t0 + (2 * t0 * i) / n; return [cu + R * Math.sin(t), cv - R * Math.cos(t)]; }); };
+  // applique Lindby Cassian : plâtre blanc en demi-lune sur deux niveaux (32 × 12 × 13 cm), ouverte en haut et en bas : la lumière lèche le mur des deux côtés
+  function cassian(w, d, M, sh) {
+    const zc = PL.wallLampZ(sh), H = 130, z0 = zc - H / 2, up = halfMoon(w, d, d, w), lo = halfMoon(w, d, d * 0.86, w * 0.9);
+    M.h = z0 + H; M.fill = false; M.dash = true; M.outline = up;
+    M.solids.push({ pts: lo, z0, z1: z0 + 60, col: '#f3f2ee' }, { pts: up, z0: z0 + 60, z1: z0 + H, col: '#f3f2ee' });
+    M.plan.push({ pts: up }, { pts: lo });
+    M.glow = [{ pts: halfMoon(w, d, d * 0.62, w * 0.74), z0: z0 + H, z1: z0 + H + 2, col: '#f6f3ec', k: 1.5 }, { pts: halfMoon(w, d, d * 0.55, w * 0.66), z0: z0 - 2, z1: z0, col: '#f6f3ec', k: 1.5 }];
+    M.lamps = [{ u: w / 2, v: d - 70, z: z0 + H + 10, kind: 'spot', dir: 1, angle: 0.8, part: 0.5, gain: 3.4 }, { u: w / 2, v: d - 70, z: z0 - 10, kind: 'spot', dir: -1, angle: 0.8, part: 0.5, gain: 3.4 }]; // lumière rasante : le mur s'éclaire en éventail
+  }
+  const lumCross = (M, cu, cv, r) => M.plan.push({ pts: [[cu - r * 0.7, cv - r * 0.7], [cu + r * 0.7, cv + r * 0.7]], open: true }, { pts: [[cu - r * 0.7, cv + r * 0.7], [cu + r * 0.7, cv - r * 0.7]], open: true });
+  // plafonnier Boho beige/jute : tambour de tissu crème au plafond, tambour de jute plus petit dessous, diffuseur blanc au fond
+  function boho(w, d, M, env) {
+    const C = (env && env.ceil) || 2500, D = Math.min(w, d), H = PL.bohoH(D), cu = w / 2, cv = d / 2, r1 = D / 2, r2 = r1 * 0.74, h1 = H * 0.6; M.h = 0; M.fill = false; M.dash = true;
+    M.outline = ell(cu, cv, r1, r1, 40); M.plan.push({ pts: ell(cu, cv, r1, r1, 40) }, { pts: ell(cu, cv, r2, r2, 32), dash: true }); lumCross(M, cu, cv, r2);
+    M.glow = [{ pts: ell(cu, cv, r1, r1, 40), z0: C - h1, z1: C, round: true, col: '#ece5d6', k: 0.55 }, { pts: ell(cu, cv, r2, r2, 36), z0: C - H, z1: C - h1, round: true, col: '#b7966b', k: 0.28 },
+      { pts: ell(cu, cv, r2 - 12, r2 - 12, 32), z0: C - H - 3, z1: C - H, round: true, col: '#f6f3ec', k: 1.6 }];
+    M.lamps = [{ u: cu, v: cv, z: C - H - 35, kind: 'point', part: 1 }];
+  }
+  // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
+  function rondo(w, d, M, env) {
+    const C = (env && env.ceil) || 2500, D = Math.min(w, d), H = 130, cu = w / 2, cv = d / 2, r = D / 2; M.h = 0; M.fill = false; M.dash = true;
+    M.outline = ell(cu, cv, r, r, 40); M.plan.push({ pts: ell(cu, cv, r, r, 40) }, { pts: ell(cu, cv, r - 15, r - 15, 36), dash: true }); lumCross(M, cu, cv, r);
+    M.solids.push({ pts: ell(cu, cv, r - 6, r - 6, 36), z0: C - 8, z1: C, round: true, col: '#ecebe8' });
+    M.glow = [{ pts: ell(cu, cv, r, r, 40), z0: C - H, z1: C - 8, round: true, col: '#f3f2ef', k: 0.55 }, { pts: ell(cu, cv, r - 15, r - 15, 36), z0: C - H - 3, z1: C - H, round: true, col: '#f7f6f3', k: 1.6 }];
+    M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1 }];
   }
   // symétrie gauche-droite d'un modèle (u → w − u), contours remis dans le même sens
   const mirrorU = (M, w) => {
@@ -825,7 +867,7 @@
   }
   PL.furnModel = (id, w, d, sh, env) => { // env : { ceil } hauteur sous plafond (mm) de la pièce, pour les luminaires suspendus
     const it = furniture.find((x) => x.id === id); if (!it || !it.m || !MODELS[it.m]) return null;
-    const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env); return M;
+    const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env); return M;
   };
   /* étages du stand Jaspers (cm, du bas vers le haut) et hauteur du bureau : réglages propres à chaque meuble posé */
   PL.jaspersTiers = (sh) => { const t = sh && Array.isArray(sh.tiers) && sh.tiers.length === 4 ? sh.tiers : [66, 88, 110, 132]; return t.map((v) => Math.max(45, Math.min(136, +v || 0))); };

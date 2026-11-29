@@ -718,6 +718,10 @@
       case 'tvw': App.mutate(() => { if (v === '1') { App.stack.toFloor(s); s.floorLock = true; s.tvw = true; } else { s.tvw = false; delete s.floorLock; App.stack.place(s); } }); break;
       case 'tvzq': App.mutate(() => { s.tvz = +v; }); break;
       case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
+      case 'azq': App.mutate(() => { s.az = +v; }); break;
+      case 'lon': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { on: v === '1' }); }); break;
+      case 'lkq': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +v }); }); break;
+      case 'lumd': App.mutate(() => { App.stack.resizeTo(s, +v * 10, +v * 10); if (/Ø \d+/.test(s.name || '')) s.name = s.name.replace(/Ø \d+/, 'Ø ' + v); }); break;
       case 'byh': case 'bytop': case 'bycol': case 'byw': case 'bydel': case 'byadd': App.mutate(() => App.stack.billyEdit(s, a, v)); break;
       case 'kmur': App.mutate(() => { s.kmur = v === '1'; }); break;
       case 'kzq': App.mutate(() => { s.kz = +v; }); break;
@@ -794,6 +798,9 @@
     if (c === 'calLinks') { S.calLinks = !!t.checked; try { localStorage.setItem('calepin:callinks', S.calLinks ? '1' : '0'); } catch (e) { /* rien */ } App.render(); ui.refresh(true); return; }
     if (c === 'mh') { const v = num(val); if (!(v >= 10 && v <= 260)) { App.toast('Hauteur entre 10 et 260 cm'); ui.refresh(true); return; } App.mutate(() => { s.mh = v; }); return; }
     if (c === 'tvz') { const v = num(val); if (!(v >= 50 && v <= 220)) { App.toast('Hauteur entre 50 et 220 cm'); ui.refresh(true); return; } App.mutate(() => { s.tvz = v; }); return; }
+    if (c === 'az') { const v = num(val); if (!(v >= 30 && v <= 280)) { App.toast('Hauteur entre 30 et 280 cm'); ui.refresh(true); return; } App.mutate(() => { s.az = v; }); return; }
+    if (c === 'lk') { App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +val }); }); return; }
+    if (c === 'li') { App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { i: +val }); }); return; }
     if (c === 'byf') { App.mutate(() => App.stack.billyEdit(s, 'byf', t.dataset.i + ':' + val)); return; }
     if (c === 'kz') { const v = num(val); if (!(v >= 0 && v <= 150)) { App.toast('Hauteur entre 0 et 150 cm'); ui.refresh(true); return; } App.mutate(() => { s.kz = v; }); return; }
     if (c === 'lz') { const v = num(val); if (!(v >= 30 && v <= 400)) { App.toast('Hauteur entre 30 et 400 cm'); ui.refresh(true); return; } App.mutate(() => { s.lz = v; }); return; }
