@@ -6,6 +6,8 @@
   const furniture = [
     F('lit90', 'Lits', 'Lit 90 × 200', 97, 209), F('lit140', 'Lits', 'Lit 140 × 200 (type Malm)', 156, 209), F('lit160', 'Lits', 'Lit 160 × 200 (type Malm)', 176, 209),
     F('lit180', 'Lits', 'Lit 180 × 200', 196, 209), F('litbebe', 'Lits', 'Lit bébé 60 × 120', 66, 124),
+    // lit Emma Original (emma.fr) 160 × 200 : 165 × 208 × 90 avec tête de lit, cadre tapissé de 33 cm sur pieds bois de 20 cm (165 × 205 sans tête de lit)
+    F('emma160', 'Lits', 'Lit Emma Original 160 × 200 avec tête de lit', 165, 208, { short: 'Emma Original', m: 'emma', ref: 'L 165 × P 208 × H 90 · cadre tapissé 33 cm sur pieds bois 20 cm · tête de lit sur 2 montants' }),
     // chevets IKEA (cotes des fiches produit ikea.com)
     F('chevet', 'Chevets', 'Chevet Malm 2 tiroirs (IKEA)', 40, 48, { short: 'Malm', m: 'cab', cab: { H: 55, leg: 1, socle: true, rows: [['t', 1], ['t', 1]] } }),
     F('brimnes-ch', 'Chevets', 'Chevet Brimnes (IKEA)', 39, 41, { short: 'Brimnes', m: 'cab', cab: { H: 53, leg: 2, socle: true, rows: [['t', 18], ['o', 27]] } }),
@@ -14,6 +16,8 @@
     F('gursken-ch', 'Chevets', 'Chevet Gursken (IKEA)', 39, 30, { short: 'Gursken', m: 'cab', cab: { H: 67, leg: 14, rows: [['o', 26], ['t', 16]] } }),
     F('olderdalen-ch', 'Chevets', 'Chevet Olderdalen (IKEA)', 47, 43, { short: 'Olderdalen', m: 'cab', cab: { H: 80, leg: 14, rows: [['o', 20], ['p', 30], ['o', 10]] } }),
     F('knarrevik-ch', 'Chevets', 'Chevet Knarrevik (IKEA)', 37, 28, { short: 'Knarrevik', m: 'cab', cab: { H: 45, leg: 0, metal: true, rows: [['o', 1], ['o', 1.3]] } }),
+    // Sklum Walia (réf. 226072, vendu aussi par 2) : caisson aux angles arrondis en placage chêne, porte vitrée 37 × 39 à ouverture par pression, étagère, socle 47 × 32 en retrait de 6 cm
+    F('walia-ch', 'Chevets', 'Table de chevet Walia 55 × 40, chêne et verre (Sklum)', 55, 40, { short: 'Walia', m: 'walia', ref: 'H 48 · porte vitrée 37 × 39 · étagère intérieure · socle en retrait 47 × 32 × 6' }),
     F('pax50', 'Rangement', 'Armoire 50 (type Pax)', 50, 58), F('pax100', 'Rangement', 'Armoire 100 (type Pax)', 100, 58), F('pax150', 'Rangement', 'Armoire 150 (type Pax)', 150, 58),
     F('pax200', 'Rangement', 'Dressing 200 (type Pax)', 200, 58), F('dressingL', 'Rangement', 'Dressing d\'angle', 150, 150, { shape: 'L', t: 58 }),
     // IKEA BRIMNES coiffeuse 70 × 42 × 77 cm (réf. 702.904.59) : tiroir à gauche, couvercle rabattable à droite qui cache un miroir et des casiers (77 → 109 cm ouvert)
@@ -407,6 +411,44 @@
     },
     banquette: (w, d, M) => { M.h = 500; M.solids.push({ pts: rect(0, 0, w, d), z0: 440, z1: 500 }); for (const [u, v] of [[20, 20], [w - 60, 20], [w - 60, d - 60], [20, d - 60]]) M.solids.push({ pts: rect(u, v, u + 40, v + 40), z0: 0, z1: 440 }); M.plan.push({ pts: rect(25, 25, w - 25, d - 25) }); },
     // table basse carrée : pieds carrés aux angles, ceinture large de 8 cm, plateau de verre encastré dans le cadre, tablette basse pleine entre les pieds
+    /* lit Emma Original : cadre tapissé aux angles arrondis (parois de 25 mm autour du matelas), pieds ronds en bois, sommier à lattes,
+       tête de lit tapissée sur 2 montants noirs fixés au dos du cadre ; la tête de lit est à v = d (contre le mur) */
+    emma: (w, d, M, it, sh) => {
+      const c = PL.emmaCfg(sh), FAB = PL.EMMA.col.find((x) => x[0] === c.col)[2], WOOD = '#c9a274', POST = '#2a2a2c', SLAT = '#d6b98c', MAT = '#f3f1ec', PIL = '#f7f6f2';
+      const HB = 30, D = d - HB, RIM = 25, ZL = 200, ZT = 330, ZS = 290, ZM = ZS + 250, HT = 900, ZH = 500, TH = 50; M.h = HT;
+      M.solids.push({ pts: rrect(0, 0, w, D, 30), holes: [rect(RIM, RIM, w - RIM, D - RIM)], z0: ZL, z1: ZT, col: FAB }); /* cadre tapissé */
+      const legAt = [[80, 80], [w - 80, 80], [w - 80, D - 80], [80, D - 80]]; if (w >= 1200) legAt.push([w / 2, D / 2]);
+      for (const [u, v] of legAt) for (let k = 0; k < 4; k++) M.solids.push({ pts: ell(u, v, 18 + 2 * k, 18 + 2 * k, 14), z0: k * 50, z1: (k + 1) * 50, round: true, col: WOOD }); /* pieds fuselés */
+      M.solids.push({ pts: rect(RIM, D / 2 - 30, w - RIM, D / 2 + 30), z0: ZS - 80, z1: ZS - 20, col: POST }); /* traverse centrale */
+      if (c.mat) {
+        M.solids.push({ pts: rect(RIM + 2, RIM + 2, w - RIM - 2, D - RIM - 2), z0: ZS - 20, z1: ZS, col: SLAT });
+        const mt = rrect(RIM + 4, RIM + 4, w - RIM - 4, D - RIM - 4, 45); M.solids.push({ pts: mt, z0: ZS, z1: ZM, round: true, col: MAT }); M.plan.push({ pts: mt });
+        const pw = Math.min(700, (w - 2 * RIM - 60) / 2), n = w - 2 * RIM > 1300 ? 2 : 1;
+        for (let i = 0; i < n; i++) { const cu = n === 2 ? w / 2 + (i ? 1 : -1) * (pw / 2 + 15) : w / 2, p = rrect(cu - pw / 2, D - RIM - 90 - 450, cu + pw / 2, D - RIM - 90, 90); M.solids.push({ pts: p, z0: ZM, z1: ZM + 100, round: true, col: PIL }); M.plan.push({ pts: p }); }
+      } else { /* sommier à lattes de 50 mm, visible sans matelas */
+        const n = 28, g = (D - 2 * RIM - n * 50) / (n + 1); for (let i = 0; i < n; i++) { const v = RIM + g + i * (50 + g); M.solids.push({ pts: rect(RIM + 2, v, w - RIM - 2, v + 50), z0: ZS - 20, z1: ZS, col: SLAT }); }
+        M.plan.push({ pts: rect(RIM, RIM, w - RIM, D - RIM) }); }
+      const pu = [w * 0.22, w * 0.78]; for (const u of pu) M.solids.push({ pts: rect(u - 20, D, u + 20, d - 2), z0: ZL + 20, z1: ZH + 120, col: POST }); /* montants de la tête de lit */
+      M.slabs.push({ face: rrect(0, ZH, w, HT, 70), v0: d - TH, v1: d, round: true, col: FAB }); /* tête de lit tapissée, angles arrondis */
+      M.plan.push({ pts: rect(0, d - TH, w, d) });
+    },
+    /* chevet Sklum Walia : caisson aux angles verticaux arrondis (placage chêne), porte vitrée sur toute la partie plate de la façade,
+       étagère intérieure, socle arrondi en retrait ; la façade est à v = 0 */
+    walia: (w, d, M) => {
+      const OAK = '#c09062', IN = '#b38254', H = 480, ZB = 60, T = 18, R = Math.min(90, d / 3, w / 3), DH = 390, z0 = ZB + (H - ZB - DH) / 2, z1 = z0 + DH, st = 45, rl = 45; M.h = H;
+      const out = rrect(0, 0, w, d, R), inn = rrect(T, T, w - T, d - T, R - T); M.outline = out;
+      const pw = Math.min(w - 80, 470), pd = Math.min(d - 80, 320); M.solids.push({ pts: rrect((w - pw) / 2, (d - pd) / 2, (w + pw) / 2, (d + pd) / 2, 60), z0: 0, z1: ZB, round: true, col: OAK }); /* socle en retrait */
+      M.solids.push({ pts: out, z0: ZB, z1: z0, round: true, col: OAK }, { pts: out, z0: z1, z1: H, round: true, col: OAK }); /* fond et dessus */
+      M.solids.push({ pts: out.concat(inn.slice().reverse()), z0: z0, z1: z1, col: OAK }); /* flancs arrondis et dos, ouverts sur la porte */
+      const zs = (z0 + z1) / 2; M.solids.push({ pts: inn, z0: zs - 9, z1: zs + 9, col: IN }); /* étagère fixe huilée */
+      const u0 = R, u1 = w - R; /* porte : cadre en chêne, vitre trempée (lignes) */
+      M.solids.push({ pts: rect(u0, 0, u0 + st, T), z0, z1, col: OAK }, { pts: rect(u1 - st, 0, u1, T), z0, z1, col: OAK }, { pts: rect(u0 + st, 0, u1 - st, T), z0, z1: z0 + rl, col: OAK }, { pts: rect(u0 + st, 0, u1 - st, T), z0: z1 - rl, z1, col: OAK });
+      const gv = T / 2, ga = u0 + st, gb = u1 - st, gz0 = z0 + rl, gz1 = z1 - rl, iw = gb - ga, ih = gz1 - gz0;
+      M.lines.push([[ga, gv, gz0], [gb, gv, gz0]], [[gb, gv, gz0], [gb, gv, gz1]], [[gb, gv, gz1], [ga, gv, gz1]], [[ga, gv, gz1], [ga, gv, gz0]]);
+      for (const [a0, b0, a1, b1] of [[0.15, 0.5, 0.4, 0.8], [0.3, 0.38, 0.62, 0.72]]) M.lines.push([[ga + iw * a0, -1, gz0 + ih * b0], [ga + iw * a1, -1, gz0 + ih * b1]]); /* reflets */
+      M.plan.push({ pts: [[u0, T], [u1, T]], open: true });
+      M.decks = [{ pts: out, z: H, name: 'plateau', top: true }, { pts: inn, z: zs + 9, name: 'étagère', r: 1, th: 18 }];
+    },
     basseverre: (w, d, M) => {
       const H = 430, lg = 60, fr = 115, zc = H - 80, zs0 = 45, zs1 = 95; M.h = H;
       for (const [u, v] of [[0, 0], [w - lg, 0], [w - lg, d - lg], [0, d - lg]]) M.solids.push({ pts: rect(u, v, u + lg, v + lg), z0: 0, z1: zc });
@@ -1166,6 +1208,9 @@
   /* séparateur Tuenra : finition, remplissage et côté de la colonne, propres à chaque meuble posé (sh.tn) */
   PL.TUENRA = { fin: [['chene', 'Chêne clair', '#b4834f'], ['fonce', 'Bois foncé', '#5f4130'], ['blanc', 'Blanc', '#f1f0ec']], motif: [['cadres', 'Cadres géométriques'], ['tubes', 'Tubes acier'], ['lattes', 'Lattes et patères']], side: [['g', 'Colonne à gauche'], ['d', 'Colonne à droite']] };
   PL.tuenraCfg = (sh) => { const t = (sh && sh.tn) || {}, ok = (k, v, d) => (PL.TUENRA[k].some((x) => x[0] === v) ? v : d); return { fin: ok('fin', t.fin, 'chene'), motif: ok('motif', t.motif, 'cadres'), side: ok('side', t.side, 'd') }; };
+  /* lit Emma Original : coloris du tissu, matelas et oreillers affichés ou non (sh.em) */
+  PL.EMMA = { col: [['beige', 'Beige', '#c9bfae'], ['gris', 'Gris foncé', '#4b4b4e']], mat: [['1', 'Avec matelas'], ['0', 'Sommier nu']] };
+  PL.emmaCfg = (sh) => { const t = (sh && sh.em) || {}; return { col: PL.EMMA.col.some((x) => x[0] === t.col) ? t.col : 'beige', mat: t.mat !== '0' }; };
   PL.furnModel = (id, w, d, sh, env) => { // env : { ceil } hauteur sous plafond (mm) de la pièce, pour les luminaires suspendus
     const it = furniture.find((x) => x.id === id); if (!it || !it.m || !MODELS[it.m]) return null;
     const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env);

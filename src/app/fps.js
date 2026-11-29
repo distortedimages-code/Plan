@@ -133,7 +133,7 @@
       const hz = (q) => q.holes && q.holes.map((h) => h.map(([u, v]) => f.at(u, v)));
       for (const q of M.solids) { prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q), PH && q.nl);
         if (PH && q.tex) { const o = f.at(0, 0), du = G.norm(G.sub(f.at(1000, 0), o)), dv = G.norm(G.sub(f.at(0, 1000), o)); fill(texBuf(q.tex), q.pts.map(([u, v]) => f.at(u, v)), [], () => q.z1 + 0.6, [0, 1, 0], null, (p) => [G.dot(G.sub(p, o), du) / 2000, G.dot(G.sub(p, o), dv) / 500]); } } /* pieds métal, plâtre… en mode Rendu */
-      for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round);
+      for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : PH && q.col ? hexLin(q.col) : col, q.round);
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
       for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round, hz(q));
@@ -457,6 +457,8 @@
     if (id === 'harper') return hexLin('#cdbfa9'); // velours côtelé beige
     if (/^treveris/.test(id)) return hexLin('#c49a6c');
     if (it.m === 'kingston') return hexLin('#d0aa7a'); // chêne clair
+    if (it.m === 'emma') return hexLin(PL.EMMA.col.find((x) => x[0] === PL.emmaCfg(s).col)[2]); /* tissu du lit Emma */
+    if (it.m === 'walia') return hexLin('#c09062'); /* placage chêne */
     if (it.m === 'arezzo') return hexLin('#b98552'); // manguier massif naturel
     if (it.m === 'billy') { const c = PL.billyCfg(it, s, 0); return hexLin((PL.BILLY_COL.find((x) => x[0] === c.col) || PL.BILLY_COL[0])[2]); }
     if (it.m === 'vitre') return hexLin('#b9bcbf');
