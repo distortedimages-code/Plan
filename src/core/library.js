@@ -150,6 +150,9 @@
     F('cf-new', 'Étagères', 'Bibliothèque New 50 × 160, 5 niveaux (Conforama)', 50, 19, { short: 'New', m: 'cab', cab: { H: 160, leg: 3, socle: true, rows: [['o', 1], ['o', 1], ['o', 1], ['o', 1], ['o', 1]] }, ref: 'conforama.fr · code H36523485' }),
     F('cf-soon', 'Étagères', 'Bibliothèque Soon 60 × 216, 5 étagères (Conforama)', 60, 40, { short: 'Soon', m: 'cab', cab: { H: 216, leg: 5, socle: true, rows: [['o', 1], ['o', 1], ['o', 1], ['o', 1], ['o', 1]] }, ref: 'conforama.fr · code W14626456' }),
     F('lack110', 'Étagères', 'Étagère murale 110 (type Lack)', 110, 26, { m: 'murale' }), F('lack30', 'Étagères', 'Étagère murale 30 (type Lack)', 30, 26, { m: 'murale' }),
+    // séparateur de pièce Tuenra (Amazon, captures envoyées) : 100 × 30 × 190 cm, colonne de 5 cases ouvertes de 30 cm (28,4 / 53,4 / 28,4 / 28,4 / 28,4 cm), plinthe 15 cm ;
+    // remplissage cadres géométriques noirs (3), tubes d'acier noirs (7) ou lattes avec patères et tablette ; chêne clair, bois foncé ou blanc ; colonne à gauche ou à droite
+    F('tuenra', 'Étagères', 'Séparateur de pièce Tuenra 100 × 30 × 190', 100, 30, { short: 'Séparateur', m: 'tuenra', ref: 'H 190 · colonne de 5 cases ouvertes · plinthe 15 cm' }),
     // cuisine du bon de commande : caissons 56 cm + façade 2 cm, socle 10 cm, caisson bas 78 cm, plan 3,9 cm (dessus à 91,9 cm)
     F('kfrigo60', 'Cuisine commandée', 'Colonne réfrigérateur intégré 60', 60, 58, { short: 'Frigo', m: 'kcol', k: 'frigo', ref: 'GR201178T1 · niche 178' }),
     F('kfour60', 'Cuisine commandée', 'Colonne four + micro-ondes 60', 60, 58, { short: 'Four', m: 'kcol', k: 'four', ref: 'GR201OM · four 60 + niche 38' }),
@@ -355,6 +358,29 @@
       for (let i = 1; i < n; i++) M.lines.push([[i * fw, -1, 2], [i * fw, -1, H - 2]]);
       M.plan.push({ pts: [[0, vf], [w, vf]], open: true });
       M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'dessus', top: true }];
+    },
+    // séparateur Tuenra : plinthe, dessus, colonne de 5 cases ouvertes des deux côtés, remplissage au choix dans le reste ; u en miroir quand la colonne est à droite
+    tuenra: (w, d, M, it, sh) => {
+      const c = PL.tuenraCfg(sh), WD = PL.TUENRA.fin.find((x) => x[0] === c.fin)[2], MET = '#1d1d1f', H = 1900, TT = 25, T = 18, ZB = c.motif === 'lattes' ? 100 : 150, zt = H - TT, CW = Math.min(300, w * 0.45), Wo = w - CW, vc = d / 2; M.h = H;
+      const X = (u) => (c.side === 'd' ? w - u : u), R = (u0, u1, v0, v1) => rect(Math.min(X(u0), X(u1)), v0, Math.max(X(u0), X(u1)), v1);
+      const box = (u0, u1, v0, v1, z0, z1, col) => M.solids.push({ pts: R(u0, u1, v0, v1), z0, z1, col });
+      box(0, w, 0, d, 0, ZB, WD); box(0, w, 0, d, zt, H, WD); box(0, T, 0, d, ZB, zt, WD); box(CW - T, CW, 0, d, ZB, zt, WD); /* plinthe, dessus, joues de la colonne */
+      const P = [284, 284, 284, 534, 284], k = (zt - ZB - 4 * T) / P.reduce((a, b) => a + b, 0); let z = ZB; M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'dessus', top: true, th: TT }];
+      P.forEach((ph, i) => { M.decks.push({ pts: R(T, CW - T, 0, d), z, name: `case ${i + 1}`, r: i, th: T }); z += ph * k; if (i < 4) { box(T, CW - T, 0, d, z, z + T, WD); z += T; } });
+      M.plan.push({ pts: [[X(CW), 0], [X(CW), d]], open: true });
+      if (c.motif === 'tubes') for (let i = 0; i < 7; i++) { const u = X(CW + (Wo * (i + 0.5)) / 7), o = ell(u, vc, 14, 14, 14); M.solids.push({ pts: o, z0: ZB, z1: zt, round: true, col: MET }); M.plan.push({ pts: o }); }
+      else if (c.motif === 'cadres') { /* 3 cadres en tube carré de 20 mm : carré en haut, rectangle étroit au milieu relié par deux barrettes, bande en bas */
+        const fw = Wo * 0.25, g = (Wo - 3 * fw) / 4, b = 20, fh = zt - ZB, v0 = vc - b / 2, v1 = vc + b / 2, bar = (u0, u1, z0, z1) => box(u0, u1, v0, v1, z0, z1, MET);
+        for (let i = 0; i < 3; i++) { const a = CW + g + i * (fw + g), e = a + fw, m = (a + e) / 2, iw = fw * 0.23, zA = ZB + fh * 0.16, zB = ZB + fh * 0.832, zi0 = ZB + fh * 0.28, zi1 = ZB + fh * 0.73;
+          bar(a, a + b, ZB, zt); bar(e - b, e, ZB, zt); bar(a + b, e - b, zt - b, zt); bar(a + b, e - b, ZB, ZB + b); bar(a + b, e - b, zA - b / 2, zA + b / 2); bar(a + b, e - b, zB - b / 2, zB + b / 2);
+          bar(m - iw, m - iw + b, zi0, zi1); bar(m + iw - b, m + iw, zi0, zi1); bar(m - iw + b, m + iw - b, zi1 - b, zi1); bar(m - iw + b, m + iw - b, zi0, zi0 + b); bar(m - b / 2, m + b / 2, zi1, zB - b / 2); bar(m - b / 2, m + b / 2, zA + b / 2, zi0);
+          M.plan.push({ pts: R(a, e, v0, v1) }); } }
+      else { /* lattes de 45 × 20, tablette à 70 cm, planche à patères devant (4 crochets noirs) */
+        const sw = 45, g = (Wo - 7 * sw) / 7;
+        for (let i = 0; i < 7; i++) { const a = CW + g / 2 + i * (sw + g); box(a, a + sw, vc - 10, vc + 10, ZB, zt, WD); M.plan.push({ pts: R(a, a + sw, vc - 10, vc + 10) }); }
+        box(CW, w, 15, d - 15, 680, 705, WD); M.decks.push({ pts: R(CW, w, 15, d - 15), z: 705, name: 'tablette', th: 25 });
+        const rv = vc - 10; box(CW, w - 20, rv - 18, rv, 1640, 1760, WD);
+        for (let i = 0; i < 4; i++) { const u = CW + (Wo * (i + 0.6)) / 4.2; box(u - 12, u + 12, rv - 24, rv - 18, 1665, 1735, MET); box(u - 5, u + 5, rv - 80, rv - 24, 1700, 1712, MET); box(u - 5, u + 5, rv - 92, rv - 80, 1700, 1745, MET); box(u - 5, u + 5, rv - 60, rv - 24, 1650, 1660, MET); box(u - 5, u + 5, rv - 70, rv - 60, 1650, 1680, MET); } } /* planche à patères, crochets doubles */
     },
     murale: (w, d, M) => { M.dash = true; M.h = 1450; M.solids.push({ pts: rect(0, 0, w, d), z0: 1400, z1: 1450 }); },
     // piano d'étude : joues jusqu'au sol, clavier 88 touches, caisse haute de 30 cm, pupitre, couvercle à 1,24 m, 3 pédales
@@ -1137,6 +1163,9 @@
     return r;
   };
   PL.ikeaLabel = (it, sh) => { const c = PL.ikeaCol(it, sh); return c ? c.name + (c.fname ? ', façades ' + c.fname : '') : ''; };
+  /* séparateur Tuenra : finition, remplissage et côté de la colonne, propres à chaque meuble posé (sh.tn) */
+  PL.TUENRA = { fin: [['chene', 'Chêne clair', '#b4834f'], ['fonce', 'Bois foncé', '#5f4130'], ['blanc', 'Blanc', '#f1f0ec']], motif: [['cadres', 'Cadres géométriques'], ['tubes', 'Tubes acier'], ['lattes', 'Lattes et patères']], side: [['g', 'Colonne à gauche'], ['d', 'Colonne à droite']] };
+  PL.tuenraCfg = (sh) => { const t = (sh && sh.tn) || {}, ok = (k, v, d) => (PL.TUENRA[k].some((x) => x[0] === v) ? v : d); return { fin: ok('fin', t.fin, 'chene'), motif: ok('motif', t.motif, 'cadres'), side: ok('side', t.side, 'd') }; };
   PL.furnModel = (id, w, d, sh, env) => { // env : { ceil } hauteur sous plafond (mm) de la pièce, pour les luminaires suspendus
     const it = furniture.find((x) => x.id === id); if (!it || !it.m || !MODELS[it.m]) return null;
     const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env);

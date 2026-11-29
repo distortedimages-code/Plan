@@ -726,6 +726,7 @@
       case 'azq': App.mutate(() => { s.az = +v; }); break;
       case 'plh': { const it = PL.lib.furniture.find((x) => x.id === s.lib); if (it) App.mutate(() => { App.stack.resizeTo(s, (it.w * 10 * +v) / it.ph, (it.d * 10 * +v) / it.ph); s.ph = +v; }); break; }
       case 'plpot': App.mutate(() => { s.pot = v; }); break;
+      case 'tn': { const [k, x] = v.split(':'); App.mutate(() => { s.tn = Object.assign({}, PL.tuenraCfg(s), { [k]: x }); }); break; }
       case 'pdt': App.mutate(() => { s.pdt = v; }); break;
       case 'icol': App.mutate(() => { s.icol = v; }); break;
       case 'ifront': App.mutate(() => { s.ifront = v; }); break;
