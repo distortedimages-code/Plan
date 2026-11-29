@@ -722,7 +722,7 @@
       case 'azq': App.mutate(() => { s.az = +v; }); break;
       case 'lon': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { on: v === '1' }); }); break;
       case 'lkq': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +v }); }); break;
-      case 'lumd': App.mutate(() => { App.stack.resizeTo(s, +v * 10, +v * 10); if (/Ø \d+/.test(s.name || '')) s.name = s.name.replace(/Ø \d+/, 'Ø ' + v); }); break;
+      case 'lumd': App.mutate(() => { App.stack.resizeTo(s, +v * 10, +v * 10); if (/Ø \d+/.test(s.name || '')) s.name = s.name.replace(/Ø \d+/, 'Ø ' + v); if (s.lib === 'stefania') s.name = s.name.replace(/\d+ lampes/, PL.stefN(+v * 10) + ' lampes'); }); break;
       case 'byh': case 'bytop': case 'bycol': case 'byw': case 'bydel': case 'byadd': App.mutate(() => App.stack.billyEdit(s, a, v)); break;
       case 'kmur': App.mutate(() => { s.kmur = v === '1'; }); break;
       case 'kzq': App.mutate(() => { s.kz = +v; }); break;

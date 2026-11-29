@@ -49,6 +49,7 @@
     // luminaire.fr : applique Lindby Cassian (réf. 9624507), plafonniers Boho beige/jute (réf. 10059317) et Rondo blanc TK Lighting (réf. 9050289) ; ampoules non fournies
     F('cassian', 'Luminaires', 'Applique Lindby Cassian 32 cm, plâtre blanc', 32, 12, { short: 'Applique', m: 'cassian', ceil: true, lum: { lm: 470 }, ref: 'H 13 · P 12 · E14 · éclaire vers le haut et le bas · hauteur réglable' }),
     F('boho', 'Luminaires', 'Plafonnier Boho beige/jute Ø 80', 80, 80, { short: 'Plafonnier', m: 'boho', ceil: true, lum: { lm: 1055 }, ref: 'H 28 · tissu et jute · E27 · Ø 40 ou 60 dans la fiche' }),
+    F('stefania', 'Luminaires', 'Plafonnier Lindby Stefania 3 lampes Ø 46, noir/or', 46, 46, { short: 'Plafonnier', m: 'stefania', ceil: true, lum: { lm: 1410 }, ref: 'luminaire.fr 9621465 · H 9,5 · métal et verre blanc · 3 × E14 · 5 ou 6 lampes dans la fiche' }),
     F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
@@ -291,6 +292,7 @@
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
     rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env),
+    stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
     kingston: (w, d, M, it, sh) => kingston(w, d, M, sh),
@@ -648,7 +650,8 @@
   }
   /* ---------- luminaires (luminaire.fr) : M.glow = parties qui s'illuminent (tissu, diffuseur), M.lamps = sources de lumière pour la visite en mode Rendu ---------- */
   PL.lumState = (s) => { const q = (s && s.lum) || {}, k = +q.k || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
-  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
+  PL.stefN = (D) => (D < 520 ? 3 : D < 630 ? 5 : 6); // Stefania : 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68
+  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
   PL.wallLampZ = (sh, def = 175) => Math.max(300, Math.min(2800, ((sh && +sh.az) || def) * 10)); // centre d'une applique au-dessus du sol (mm)
   PL.bohoH = (D) => Math.round(80 + 0.25 * D); // 280 mm pour Ø 800 ; autres diamètres à l'échelle
   // demi-lune : corde ch le long du mur (v = d), flèche sag vers la pièce
@@ -670,6 +673,27 @@
     M.glow = [{ pts: ell(cu, cv, r1, r1, 40), z0: C - h1, z1: C, round: true, col: '#ece5d6', k: 0.55 }, { pts: ell(cu, cv, r2, r2, 36), z0: C - H, z1: C - h1, round: true, col: '#b7966b', k: 0.28 },
       { pts: ell(cu, cv, r2 - 12, r2 - 12, 32), z0: C - H - 3, z1: C - H, round: true, col: '#f6f3ec', k: 1.6 }];
     M.lamps = [{ u: cu, v: cv, z: C - H - 35, kind: 'point', part: 1 }];
+  }
+  // plafonnier Lindby Stefania : patère bombée noire brossée d'or, bras en volutes avec des feuilles, tulipes de verre blanc couchées vers l'extérieur ;
+  // 9,5 cm d'épaisseur sous le plafond ; 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68 (hauteur des grands modèles supposée identique)
+  function stefania(w, d, M, env) {
+    const C = (env && env.ceil) || 2500, D = Math.min(w, d), n = PL.stefN(D), cu = w / 2, cv = d / 2, R = D / 2, GOLD = '#8d6b3c', BODY = '#3b2f27'; M.h = 0; M.fill = false; M.dash = true;
+    const P = (r, a) => [cu + r * Math.cos(a), cv + r * Math.sin(a)], rot = (pts, a, c) => pts.map(([x, y]) => [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]);
+    M.outline = ell(cu, cv, R, R, 40); M.plan.push({ pts: ell(cu, cv, 65, 65, 20) }); lumCross(M, cu, cv, 65);
+    M.solids.push({ pts: ell(cu, cv, 65, 65, 24), z0: C - 30, z1: C, round: true, col: BODY }, { pts: ell(cu, cv, 48, 48, 20), z0: C - 48, z1: C - 30, round: true, col: BODY }, { pts: ell(cu, cv, 12, 12, 10), z0: C - 60, z1: C - 48, round: true, col: GOLD });
+    const bar = (pts, z0, z1, wd, col) => { for (let i = 0; i < pts.length - 1; i++) { const [a, b] = [pts[i], pts[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * wd / 2, ny = (dx / l) * wd / 2; M.solids.push({ pts: [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]], z0, z1, col }); } };
+    const leaf = (c, a) => M.solids.push({ pts: rot(ell(0, 0, 24, 10, 10), a, c), z0: C - 58, z1: C - 52, round: true, col: GOLD });
+    for (let k = 0; k < n; k++) {
+      const a0 = (2 * Math.PI * k) / n + 0.3, rT = R - 120, arm = Array.from({ length: 10 }, (_, i) => { const t = i / 9; return P(40 + (rT - 40) * t, a0 + 0.38 * Math.sin(Math.PI * t)); });
+      bar(arm, C - 58, C - 50, 9, BODY); M.plan.push({ pts: arm, open: true, dash: true });
+      const curl = Array.from({ length: 8 }, (_, i) => { const t = i / 7; return P(55 + R * 0.38 * t, a0 - 0.5 - 0.9 * t * t); }); bar(curl, C - 56, C - 51, 6, BODY);
+      leaf(P(R * 0.32, a0 + 0.3), a0 + 1.2); leaf(curl[7], a0 - 1.6); leaf(P(R * 0.55, a0 + 0.22), a0 - 0.4);
+      // tulipe de verre blanc couchée, ouverte vers l'extérieur (trois tronçons de plus en plus larges)
+      const at = a0, base = P(R - 135, at); // la tulipe finit au bord du diamètre
+      for (const [r0, len, rr, z0, z1] of [[0, 45, 22, C - 82, C - 48], [40, 50, 33, C - 90, C - 40], [85, 45, 38, C - 95, C - 36]]) M.glow.push({ pts: rot(ell(r0 + len / 2, 0, len / 2, rr, 14), at, base), z0, z1, round: true, col: '#f3f1ec', k: 1.1 });
+      M.plan.push({ pts: rot(ell(65, 0, 65, 38, 16), at, base), dash: true });
+    }
+    M.lamps = [{ u: cu, v: cv, z: C - 85, kind: 'point', part: 1 }];
   }
   // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
   function rondo(w, d, M, env) {
