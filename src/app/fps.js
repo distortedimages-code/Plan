@@ -259,23 +259,35 @@
     const R = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }].map(m.fr.from); try { return minus(R, [m.s.pts]).filter((p) => Math.abs(G.area(p.outer)) > 5000); } catch (e) { return []; } };
   const buildStair = (B, m, Hc, rooms) => {
     const { s, pieces, risers, top, base, down, Hf } = m, P = s.pts, SC = stairCols(s), COL = SC.T;
-    const mid = s.stair && (s.stair.mid === 'muret' || s.stair.mid === 'plein') ? s.stair.mid : null, notch = mid ? notchOf(m) : [], midE = new Set();
+    const mid = s.stair && ['muret', 'plein', 'rampant'].includes(s.stair.mid) ? s.stair.mid : null, notch = mid ? notchOf(m) : [], midE = new Set();
     if (notch.length) { for (let i = 0; i < P.length; i++) if (notch.some((q) => G.distPointPoly(G.lerp(P[i], P[(i + 1) % P.length], 0.5), q.outer) < 3)) midE.add(i);
-      const h = mid === 'plein' ? Hc : Math.max(100, ((s.stair && s.stair.midH) || 100) * 10); // au-dessus du sol de l'étage du haut
-      for (const q of notch) prism(B, q.outer, 0, down ? h : Math.min(Hf + h, Hf + 2500), st.C.wall, false, q.holes); }
+      const h = mid === 'plein' ? Hc : Math.max(100, ((s.stair && s.stair.midH) || 100) * 10); // au-dessus du sol de l'étage du haut (muret) ou des marches (rampant)
+      if (mid !== 'rampant') for (const q of notch) prism(B, q.outer, 0, down ? h : Math.min(Hf + h, Hf + 2500), st.C.wall, false, q.holes);
+      else for (const q of notch) { // dessus en pente : à h au-dessus de la volée la plus haute de part et d'autre, du haut de l'escalier jusqu'au palier
+        const L = q.outer.map(m.fr.to), xs = L.map((p) => p.x), ys = L.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), alongX = x1 - x0 >= y1 - y0;
+        const len = alongX ? x1 - x0 : y1 - y0, hw = (alongX ? y1 - y0 : x1 - x0) / 2, c0 = alongX ? (y0 + y1) / 2 : (x0 + x1) / 2, N = Math.max(2, Math.ceil(len / 60));
+        const at = (sv, w) => m.fr.from(alongX ? { x: x0 + sv, y: c0 + w } : { x: c0 + w, y: y0 + sv }), zb = down ? base : 0, zs = [];
+        for (let i = 0; i <= N; i++) { const sv = (len * i) / N; let z = null; for (const sd of [-1, 1]) { const t = m.tOf(at(sv, sd * (hw + 90))); if (t != null) { const zz = base + (Hf * t) / m.L; z = z == null ? zz : Math.max(z, zz); } } zs.push(z); }
+        for (let i = 0; i <= N; i++) if (zs[i] == null) { let j = 1; while (j <= N && zs[i - j] == null && zs[i + j] == null) j++; zs[i] = zs[i - j] != null ? zs[i - j] : zs[i + j] != null ? zs[i + j] : 0; }
+        const zt = zs.map((z) => Math.max(zb + 50, z + h));
+        for (let i = 0; i < N; i++) { const sa = (len * i) / N, sb = (len * (i + 1)) / N, aL = at(sa, -hw), aR = at(sa, hw), bL = at(sb, -hw), bR = at(sb, hw), za = zt[i], zc = zt[i + 1];
+          quad(B, P3(aL, za), P3(aR, za), P3(bR, zc), P3(bL, zc), [0, 1, 0], st.C.wall);
+          for (const [p, q2, n] of [[aL, bL, -1], [aR, bR, 1]]) { const o = G.norm(G.sub(at(sa, n * hw * 2), at(sa, 0))); quad(B, P3(p, zb), P3(q2, zb), P3(q2, zc), P3(p, za), H3(o), st.C.wall); ln(P3(p, za), P3(q2, zc)); } }
+        for (const [i, sv, sg] of [[0, 0, -1], [N, len, 1]]) { const pL = at(sv, -hw), pR = at(sv, hw), o = G.norm(G.sub(at(sv + sg * 10, 0), at(sv, 0))); quad(B, P3(pL, zb), P3(pR, zb), P3(pR, zt[i]), P3(pL, zt[i]), H3(o), st.C.wall); ln(P3(pL, zt[i]), P3(pR, zt[i])); ln(P3(pL, zb), P3(pL, zt[i])); ln(P3(pR, zb), P3(pR, zt[i])); }
+      } }
     for (const pc of pieces) fill(B, pc.poly, [], () => top(pc.k), [0, 1, 0], COL);
     for (const r of risers) { const y0 = base + r.k * m.rise, y1 = top(r.k); quad(B, P3(r.a, y0), P3(r.b, y0), P3(r.b, y1), P3(r.a, y1), H3(r.back), SC.R); ln(P3(r.a, y1), P3(r.b, y1)); ln(P3(r.a, y0), P3(r.b, y0)); }
     // côtés : découpés aux extrémités des marches
     const ends = risers.flatMap((r) => [r.a, r.b]);
     for (let i = 0; i < P.length; i++) {
-      const a = P[i], b = P[(i + 1) % P.length], el = G.dist(a, b); if (el < 1 || (!down && midE.has(i))) continue; const d = G.norm(G.sub(b, a)); const o = outward(P, a, b);
+      const a = P[i], b = P[(i + 1) % P.length], el = G.dist(a, b); if (el < 1 || (midE.has(i) && (!down || mid === 'rampant'))) continue; const d = G.norm(G.sub(b, a)); const o = outward(P, a, b);
       const us = uniq([0, el, ...ends.filter((e) => G.distPointSeg(e, a, b) < 3).map((e) => G.dot(G.sub(e, a), d))], 0, el);
       const ks = [];
       for (let j = 0; j < us.length - 1; j++) { const mid = G.sub(G.add(a, G.mul(d, (us[j] + us[j + 1]) / 2)), G.mul(o, 4)); ks.push(m.kOf(mid)); }
       for (let j = 0; j < us.length - 1; j++) {
         const k = ks[j]; if (k == null) continue; const pa = G.add(a, G.mul(d, us[j])), pb = G.add(a, G.mul(d, us[j + 1])), h = top(k);
         if (down) quad(B, P3(pa, base), P3(pb, base), P3(pb, 0), P3(pa, 0), H3(o, -1), st.C.wall);
-        else quad(B, P3(pa, 0), P3(pb, 0), P3(pb, h), P3(pa, h), H3(o), SC.S);
+        else if (i !== m.open) quad(B, P3(pa, 0), P3(pb, 0), P3(pb, h), P3(pa, h), H3(o), SC.S); /* au départ, la première contremarche est déjà là : pas de face en double (scintillement) */
         ln(P3(pa, h), P3(pb, h));
         const hn = j + 1 < ks.length && ks[j + 1] != null ? top(ks[j + 1]) : 0; ln(P3(pb, h), P3(pb, hn));
         if (j === 0) ln(P3(pa, 0), P3(pa, h));
@@ -511,7 +523,8 @@
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
     const stairs = shapes.filter((s) => s.kind === 'escalier').map((s) => stairModel(aligned(s), Hf)).filter(Boolean); st.stairs = stairs;
-    const ups = stairs.filter((m) => !m.down).map((m) => m.s.pts), downs = stairs.filter((m) => m.down).map((m) => m.s.pts);
+    const ramp = (m) => (m.s.stair && m.s.stair.mid === 'rampant' ? notchOf(m).map((q) => q.outer) : []); // mur central en pente : le sol (étage) et le plafond (rez) s'ouvrent au-dessus
+    const ups = stairs.filter((m) => !m.down).flatMap((m) => [m.s.pts, ...ramp(m)]), downs = stairs.filter((m) => m.down).flatMap((m) => [m.s.pts, ...ramp(m)]);
     const uvf = (p) => [(p.x - bb.x0) / (bb.x1 - bb.x0), (p.y - bb.y0) / (bb.y1 - bb.y0)];
     const fps0 = shapes.filter((z) => z.kind === 'plafond' && z.drop > 0);
     for (const r of rooms) {
