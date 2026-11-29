@@ -164,7 +164,7 @@
   /* ---------- liste de courses ---------- */
   F.shopping = (fid) => {
     const cal = App.calepinage(fid); const P = cal.P || S.p.parquet; const rooms = App.rooms(fid).filter((r) => r.parquet !== false);
-    const floorLevel = ['porte', 'porte2', 'coulissante', 'galandage', 'passage', 'porte-fenetre', 'baie'];
+    const floorLevel = ['porte', 'porte2', 'coulissante', 'galandage', 'passage', 'porte-fenetre', 'baie', 'garage'];
     let plinth = 0, seuils = [], area = 0;
     for (const r of rooms) {
       const res = cal.results[r.id]; area += res ? res.area : Math.abs(G.area(r.pts));

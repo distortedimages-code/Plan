@@ -337,11 +337,12 @@
     if (o.type === 'velux') return null; // dans le rampant, pas dans le mur
     const g = App.ops.geo(r, o); if (!g) return null; const lib = PL.lib.openings.find((x) => x.id === o.type) || {};
     const win = ['fenetre', 'fixe', 'velux', 'sautdeloup'].includes(o.type);
-    const floorLevel = App.ops.DOORS.includes(o.type) || ['passage', 'porte-fenetre', 'baie'].includes(o.type); // une porte part du sol, même si elle était une fenêtre avant
+    const floorLevel = App.ops.DOORS.includes(o.type) || ['passage', 'porte-fenetre', 'baie', 'garage'].includes(o.type); // une porte part du sol, même si elle était une fenêtre avant
     const sill = floorLevel ? 0 : Math.max(0, Math.min(Hc - 100, o.sill ?? lib.sill ?? 0)), top = Math.max(sill + 100, Math.min(Hc, sill + (o.h || lib.h || 2040)));
     const tw = App.ops.twin(r, o), tg = tw && App.ops.geo(tw.room, tw.o);
-    const depth = tg ? Math.abs(G.dot(G.sub(tg.p0, g.p0), nin)) : 300;
-    return { o, g, lib, sill, top, u0: g.pos, u1: g.pos + g.w, win, tw, tg, depth, pass: !win && !!tg && o.type !== 'fixe' };
+    const xd = !tg && App.ext ? App.ext.wallDepth(r, o) : null, depth = tg ? Math.abs(G.dot(G.sub(tg.p0, g.p0), nin)) : xd || 300;
+    const out = xd && App.ext.DOORISH.includes(o.type) && st.ext !== false ? [G.add(g.p0, G.mul(nin, -xd)), G.add(g.p1, G.mul(nin, -xd))] : null; /* porte sur le dehors : on peut sortir */
+    return { o, g, lib, sill, top, u0: g.pos, u1: g.pos + g.w, win, tw, tg, depth, xq: out, pass: !win && (!!tg || !!out) && o.type !== 'fixe' };
   };
 
   const buildOpening = (B, r, I, W, nin) => {
@@ -374,6 +375,10 @@
           for (let j = 0; j < leaves; j++) { const a = G.lerp(g0, g1, j / leaves), b = G.lerp(g0, g1, (j + 1) / leaves); bar(a, toward(a, b, SW), z0, z1, 54); bar(toward(b, a, SW), b, z0, z1, 54); bar(a, b, z0, z0 + SW, 54); bar(a, b, z1 - SW, z1, 54); }
         }
       }
+    }
+    if (o.type === 'garage' && !tw) { // porte sectionnelle fermée, rainurée tous les 50 cm
+      const k = Math.max(20, depth * 0.6), a = G.add(p0, G.mul(out, k)), b = G.add(p1, G.mul(out, k)), th = G.mul(out, 40), GD = PH ? hexLin('#6c6f73') : st.C.furn;
+      prism(B, [a, b, G.add(b, th), G.add(a, th)], sill, top, GD); for (let z = sill + 500; z < top - 100; z += 500) ln(P3(G.add(a, G.mul(nin, 1)), z), P3(G.add(b, G.mul(nin, 1)), z));
     }
     // saut de loup : puits de lumière en béton devant la fenêtre, dehors (fond en caillebotis, 3 parois)
     if (o.type === 'sautdeloup' && !tw) {
@@ -517,6 +522,133 @@
     return st.env;
   };
 
+  /* ---------- dehors (App.ext) : façades de tous les étages, toiture, terrain, perrons ; vitrages des autres étages dans BG ---------- */
+  const EXTC = { crepi: '#e9e6df', socle: '#8e8c87', tuile: '#5a2219', rive: '#5f5a55', sous: '#efede8', terr: '#cdc9c1', glass: '#3a4954', door: '#3e4145', frame: '#45484c', marche: '#bdb8af', lin: '#f2f1ec', sol: '#6d7a58' };
+  /* face verticale : polygone (u, z) posé le long de A + d·u, tourné vers n */
+  const vface = (B, A, d, n, contour, holes, col) => {
+    const V2 = (q) => new T.Vector2(q[0], q[1]); const all = contour.concat(...holes); let f;
+    try { f = T.ShapeUtils.triangulateShape(contour.map(V2), holes.map((h) => h.map(V2))); } catch (e) { return; }
+    const P = (q) => P3(G.add(A, G.mul(d, q[0])), q[1]), hint = H3(n);
+    for (const [i, j, k] of f) { const q = [all[i], all[j], all[k]]; if (q.some((x) => !x)) continue; tri(B, P(q[0]), P(q[1]), P(q[2]), hint, col); }
+  };
+  const thick = (P) => { let per = 0; for (let i = 0; i < P.length; i++) per += G.dist(P[i], P[(i + 1) % P.length]); return per ? (2 * Math.abs(G.area(P))) / per : 0; };
+  /* A moins C, cases d'équerre (vide si C couvre tout A) */
+  const diff = (A, C) => {
+    const fr = OR.frame(OR.angleOf(A)), a = OR.square(A.map(fr.to)), c = OR.square(C.map(fr.to)); if (!a || !c) return [];
+    const xs = OR.coords(a.concat(c).map((p) => p.x)), ys = OR.coords(a.concat(c).map((p) => p.y));
+    const loops = OR.trace(xs, ys, (x, y) => G.pointInPoly({ x, y }, a) && !G.pointInPoly({ x, y }, c));
+    return loops.filter((l) => G.area(l) > 0).map((o) => ({ outer: o.map(fr.from), holes: loops.filter((h) => G.area(h) < 0 && G.pointInPoly(G.centroid(h), o)).map((h) => h.map(fr.from)) }));
+  };
+  const buildExterior = (B, BG, OC, VX) => {
+    const X = App.ext; if (!X || !X.cfg().on) return false; const cfg = X.cfg(), cur = st.fid, L = X.floors();
+    const C = (h, plain) => (PH ? hexLin(h) : plain || st.C.wall), GL = PH ? hexLin(EXTC.glass) : [0.62, 0.66, 0.7];
+    const info = L.map((f) => { const O = X.outer(f.id); if (!O) return null; const sh = X.shift(f.id, cur); return { f, O: O.map((p) => G.add(p, sh)), sh, z: X.zOf(f.id, cur), Hc: (f.ceiling || 250) * 10, T: X.T(f.id) }; }).filter(Boolean);
+    const me = info.find((F) => F.f.id === cur); if (!me) return false;
+    const TR = X.terrain(cur), tz = TR ? TR.f : () => -500, zG = TR ? TR.mid : -500, R = X.roof(cur), topId = L[L.length - 1].id, surf = [], gaps = [], ramps = [], trench = [];
+    const vel = R ? (VX.length ? VX : X.veluxes(cur)) : [];
+    info.forEach((F, idx) => {
+      const mine = F.f.id === cur, isTop = F.f.id === topId && !!R, zb = idx === 0 ? Math.min((TR ? TR.min : zG) - 600, F.z - SLAB) : F.z - SLAB, zt = F.z + F.Hc;
+      const wc = C((F.f.level ?? 0) < 0 ? EXTC.socle : EXTC.crepi), ops = X.openings(F.f.id), n = F.O.length;
+      for (let k = 0; k < n; k++) {
+        const A = F.O[k], Bp = F.O[(k + 1) % n], Lk = G.dist(A, Bp); if (Lk < 5) continue; const d = G.mul(G.sub(Bp, A), 1 / Lk), nout = outward(F.O, A, Bp);
+        let top = [[0, zt], [Lk, zt]];
+        if (isTop) {
+          const N = Math.max(2, Math.ceil(Lk / 40)), smp = []; for (let i = 0; i <= N; i++) { const u = (Lk * i) / N, z = X.wallTop(R, G.add(A, G.mul(d, u))); smp.push([u, Math.max(F.z + 150, z == null ? zt : z)]); }
+          top = smp.filter((q, i) => i === 0 || i === smp.length - 1 || Math.abs((q[1] - smp[i - 1][1]) / (q[0] - smp[i - 1][0]) - (smp[i + 1][1] - q[1]) / (smp[i + 1][0] - q[0])) > 1e-4);
+        }
+        const topAt = (u) => { for (let i = 0; i < top.length - 1; i++) if (u <= top[i + 1][0] + 1e-6) return top[i][1] + ((top[i + 1][1] - top[i][1]) * (u - top[i][0])) / Math.max(1e-6, top[i + 1][0] - top[i][0]); return top[top.length - 1][1]; };
+        const hs = [];
+        for (const op of ops.filter((x) => x.k === k)) { const lim = Math.min(topAt(op.u0), topAt(op.u1), ...top.filter((q) => q[0] > op.u0 && q[0] < op.u1).map((q) => q[1])) - 30; const zs = F.z + op.sill, ze = Math.min(F.z + op.top, lim); if (ze - zs < 60 || op.u1 - op.u0 < 60) continue; hs.push({ op, u0: Math.max(1, op.u0), u1: Math.min(Lk - 1, op.u1), zs: Math.max(zb + 1, zs), ze }); }
+        vface(B, A, d, nout, [[0, zb], [Lk, zb], ...top.slice().reverse()], hs.map((h) => [[h.u0, h.zs], [h.u1, h.zs], [h.u1, h.ze], [h.u0, h.ze]]), wc);
+        for (const h of hs) if (h.op.garage) ramps.push({ A, d, nout, u0: h.u0, u1: h.u1, z: F.z + h.op.sill, mine });
+        const At = (u, z) => P3(G.add(A, G.mul(d, u)), z);
+        ln(At(0, Math.max(zb, tz(A))), At(0, top[0][1])); for (let i = 0; i < top.length - 1; i++) ln(At(top[i][0], top[i][1]), At(top[i + 1][0], top[i + 1][1]));
+        for (const h of hs) {
+          const p0 = G.add(A, G.mul(d, h.u0)), p1 = G.add(A, G.mul(d, h.u1)); ln(P3(p0, h.zs), P3(p1, h.zs)); ln(P3(p0, h.ze), P3(p1, h.ze)); ln(P3(p0, h.zs), P3(p0, h.ze)); ln(P3(p1, h.zs), P3(p1, h.ze));
+          if (mine) { if (h.op.door) gaps.push({ k, u0: h.u0, u1: h.u1, op: h.op }); const zg0 = tz(p0), zg1 = tz(p1); if (!h.op.door && h.op.o.type !== 'sautdeloup' && Math.max(zg0, zg1) > h.zs + 20) { const e0 = G.add(p0, G.mul(nout, 60)), e1 = G.add(p1, G.mul(nout, 60)); quad(B, P3(e0, h.zs - 50), P3(e1, h.zs - 50), P3(e1, Math.min(zg1, h.ze + 400)), P3(e0, Math.min(zg0, h.ze + 400)), H3(nout, -1), C('#5d4b3b', [0.45, 0.45, 0.45])); } continue; } // l'étage visité a ses propres embrasures ; une fenêtre enterrée donne sur la terre
+          const e = 130, inn = G.mul(nout, -e), q0 = G.add(p0, inn), q1 = G.add(p1, inn), FR = C(EXTC.frame, [0.5, 0.5, 0.5]);
+          quad(B, P3(p0, h.zs), P3(q0, h.zs), P3(q0, h.ze), P3(p0, h.ze), H3(d), wc); quad(B, P3(p1, h.zs), P3(q1, h.zs), P3(q1, h.ze), P3(p1, h.ze), H3(d, -1), wc);
+          quad(B, P3(p0, h.ze), P3(p1, h.ze), P3(q1, h.ze), P3(q0, h.ze), [0, -1, 0], wc); quad(B, P3(p0, h.zs), P3(p1, h.zs), P3(q1, h.zs), P3(q0, h.zs), [0, 1, 0], C(EXTC.terr));
+          quad(h.op.glass ? BG : B, P3(q0, h.zs), P3(q1, h.zs), P3(q1, h.ze), P3(q0, h.ze), H3(nout), h.op.glass ? GL : C(h.op.garage ? '#6c6f73' : EXTC.door, [0.55, 0.55, 0.55])); if (h.op.garage) for (let z = h.zs + 500; z < h.ze - 100; z += 500) ln(P3(G.add(q0, G.mul(nout, 2)), z), P3(G.add(q1, G.mul(nout, 2)), z));
+          if (h.op.glass) { /* dormant et montants, anthracite côté rue */
+            const b = 55, f0 = G.add(q0, G.mul(nout, 2)), f1 = G.add(q1, G.mul(nout, 2)), th = G.mul(nout, 50), box = (a, c, z0, z1) => prism(B, [a, c, G.add(c, th), G.add(a, th)], z0, z1, FR, false, null, true);
+            box(f0, G.add(f0, G.mul(d, b)), h.zs, h.ze); box(G.add(f1, G.mul(d, -b)), f1, h.zs, h.ze); box(f0, f1, h.ze - b, h.ze); box(f0, f1, h.zs, h.zs + b);
+            const lv = h.op.o.type === 'fixe' ? 1 : App.ops.leaves(h.op.o); for (let j = 1; j < lv; j++) { const m = G.lerp(f0, f1, j / lv); box(G.add(m, G.mul(d, -b * 0.6)), G.add(m, G.mul(d, b * 0.6)), h.zs, h.ze); }
+          }
+        }
+      }
+      // planchers vus de dehors : terrasse sur l'étage du dessous, sous-face d'un étage en débord
+      if (idx > 0) { const Lo = info[idx - 1];
+        for (const part of diff(Lo.O, F.O)) if (thick(part.outer) > 80) { const z = Lo.z + Lo.Hc; fill(B, part.outer, part.holes, () => z, [0, 1, 0], C(EXTC.terr)); if (z <= 1 && z > -1500) surf.push({ poly: part.outer, z }); }
+        for (const part of diff(F.O, Lo.O)) if (thick(part.outer) > 80) fill(B, part.outer, part.holes, () => F.z - SLAB, [0, -1, 0], C(EXTC.sous));
+      }
+    });
+    // toiture : pans (faîtage, croupes), rives et égouts, sous-faces des débords, pignon du volume haut au-dessus du bas
+    if (R) {
+      const fr = R.fr, LP = (q) => fr.from(q), mineTop = topId === cur, TU = C(EXTC.tuile, [0.8, 0.8, 0.8]), RV = C(EXTC.rive, [0.7, 0.7, 0.7]), SO = C(EXTC.sous);
+      const nrm = (q) => { const v = G.sub(LP({ x: -q.a, y: -q.b }), LP({ x: 0, y: 0 })); return [v.x, 1, -v.y]; };
+      for (const v of R.vols) {
+        for (const fc of X.facets(v)) {
+          const poly = fc.poly.map(LP), hz = (p) => { const q = fr.to(p); return X.zPlane(fc.q, q.x, q.y); };
+          fill(B, poly, mineTop ? vel.filter((w) => w.qo.every((p) => G.pointInPoly(p, poly))).map((w) => w.qo) : [], hz, nrm(fc.q), TU);
+          for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], m = fr.to(G.lerp(a, b, 0.5)); ln(P3(a, hz(a)), P3(b, hz(b)));
+            const sd = Math.abs(m.y - v.oy0) < 1 ? { x: 0, y: -1 } : Math.abs(m.y - v.oy1) < 1 ? { x: 0, y: 1 } : Math.abs(m.x - v.ox0) < 1 ? { x: -1, y: 0 } : Math.abs(m.x - v.ox1) < 1 ? { x: 1, y: 0 } : null;
+            if (sd) quad(B, P3(a, hz(a) - fc.q.t), P3(b, hz(b) - fc.q.t), P3(b, hz(b)), P3(a, hz(a)), H3(G.sub(LP(sd), LP({ x: 0, y: 0 }))), RV); }
+        }
+        for (const oh of X.overhangs(v)) for (const fc of X.facets(v, oh)) { const hz = (p) => { const q = fr.to(p); return X.zPlane(fc.q, q.x, q.y) - fc.q.t; }; fill(B, fc.poly.map(LP), [], hz, [0, -1, 0], SO); }
+      }
+      for (const j of X.junctions(R)) {
+        const A = LP({ x: j.x, y: 0 }), d = G.sub(LP({ x: j.x, y: 1 }), A), n = G.mul(G.sub(LP({ x: 1, y: 0 }), LP({ x: 0, y: 0 })), j.dir);
+        const pts = j.up.map((q) => [q.y, q.z]).concat(j.dn.slice().reverse().map((q) => [q.y, q.z])).filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1);
+        if (pts.length >= 3) vface(B, A, d, n, pts, [], C(EXTC.crepi));
+      }
+      // fenêtres de toit : trémie habillée (étage visité) ou vitrage posé sur la couverture
+      for (const w of vel) {
+        const zo = (p) => X.roofAt(R, p), FR = C(EXTC.frame, [0.5, 0.5, 0.5]), r1 = G.offset(w.qo, 70), r2 = G.offset(w.qo, -70), ring = Math.abs(G.area(r1)) > Math.abs(G.area(r2)) ? r1 : r2, oz = w.qo.map(zo); if (oz.some((z) => z == null)) continue;
+        const raised = (p) => zo(p) + 60;
+        if (ring && ring.length === 4 && Math.abs(G.area(ring)) > Math.abs(G.area(w.qo))) { fill(B, ring, [w.qo], raised, [0, 1, 0], FR); for (const R2 of [ring, w.qo]) for (let i = 0; i < 4; i++) { const a = R2[i], b = R2[(i + 1) % 4], c = G.centroid(w.qo), m = G.lerp(a, b, 0.5); quad(B, P3(a, zo(a)), P3(b, zo(b)), P3(b, raised(b)), P3(a, raised(a)), H3(G.norm(R2 === ring ? G.sub(m, c) : G.sub(c, m))), FR); } }
+        if (mineTop && VX.includes(w)) {
+          const sl = st.slopes[w.r.id] || [], Hc = App.feat.ceiling(w.r) * 10, zi = (p) => Math.min(Hc, ...sl.filter((z) => z.inside(p)).map((z) => z.hAt(p))) - 6, c = G.centroid(w.q.concat(w.qo));
+          for (let i = 0; i < 4; i++) { const a = w.q[i], b = w.q[(i + 1) % 4], a2 = w.qo[i], b2 = w.qo[(i + 1) % 4]; quad(B, P3(a, zi(a)), P3(b, zi(b)), P3(b2, zo(b2)), P3(a2, zo(a2)), H3(G.norm(G.sub(c, G.lerp(a, b, 0.5)))), C(EXTC.lin)); ln(P3(a, zi(a)), P3(b, zi(b))); }
+        } else fill(BG, w.qo, [], (p) => zo(p) + 45, [0, 1, 0], GL);
+      }
+    }
+    // gouttières et descentes (zinc) le long des égouts
+    if (R) { const fr = R.fr, LP = (q) => fr.from(q), ZN = C('#9b9da0', [0.75, 0.75, 0.75]);
+      for (const v of R.vols) for (const sd of [-1, 1]) {
+        const y = sd < 0 ? v.oy0 : v.oy1, ze = Math.min(...v.planes.filter((q) => q.side === (sd < 0 ? 'S' : 'N')).map((q) => X.zPlane(q, (v.x0 + v.x1) / 2, y))), yo = y + sd * 110;
+        prism(B, [LP({ x: v.ox0, y }), LP({ x: v.ox1, y }), LP({ x: v.ox1, y: yo }), LP({ x: v.ox0, y: yo })], ze - 260, ze - 150, ZN, false, null, true);
+        for (const xx of [v.x0 + 160, v.x1 - 160]) { const c0 = LP({ x: xx, y: (sd < 0 ? v.y0 : v.y1) + sd * 70 }), ring = []; for (let k = 0; k < 10; k++) ring.push({ x: c0.x + 45 * Math.cos((k * Math.PI) / 5), y: c0.y + 45 * Math.sin((k * Math.PI) / 5) }); prism(B, ring, tz(c0) - 50, ze - 200, ZN, true, null, true); }
+      } }
+    // rampe d'accès devant une porte de garage enterrée : pente 18 %, murs de soutènement en L de chaque côté
+    for (const rp of ramps) {
+      const P = (u, s2) => G.add(G.add(rp.A, G.mul(rp.d, u)), G.mul(rp.nout, s2)), um = (rp.u0 + rp.u1) / 2, drop = tz(P(um, 0)) - rp.z; if (drop < 300) continue;
+      const Lr = Math.min(9000, Math.max(3000, drop / 0.18)), zEnd = tz(P(um, Lr)), a = rp.u0 - 300, b = rp.u1 + 300, w = 200, CO = C('#b7b5b0', [0.85, 0.85, 0.85]);
+      const zR = (q) => { const s2 = Math.max(0, Math.min(Lr, G.dot(G.sub(q, rp.A), rp.nout))); return rp.z + ((zEnd - rp.z) * s2) / Lr; };
+      const poly = [P(a, 0), P(b, 0), P(b, Lr), P(a, Lr)]; fill(B, poly, [], zR, [0, 1, 0], C('#7f7d79', [0.8, 0.8, 0.8])); surf.push({ poly, zf: zR });
+      for (const [u1, u2] of [[a - w, a], [b, b + w]]) { const top = Math.max(tz(P(u1, 0)), tz(P(u1, Lr)), tz(P(u2, 0))) + 100; prism(B, [P(u1, 0), P(u2, 0), P(u2, Lr), P(u1, Lr)], rp.z - 300, top, CO); st.segs.push([P(u1 === a - w ? a : b, 0), P(u1 === a - w ? a : b, Lr)]); }
+      trench.push([P(a - w, 0), P(b + w, 0), P(b + w, Lr), P(a - w, Lr)]);
+    }
+    // perrons devant les portes de l'étage visité qui donnent sur un sol plus bas
+    const outZ0 = (p) => { let z = tz(p); for (const s2 of surf) if (!s2.zf && G.pointInPoly(p, s2.poly)) z = Math.max(z, s2.z); return z; };
+    for (const gp of gaps) {
+      const A = me.O[gp.k], Bp = me.O[(gp.k + 1) % me.O.length], d = G.norm(G.sub(Bp, A)), nout = outward(me.O, A, Bp), mid = G.add(A, G.mul(d, (gp.u0 + gp.u1) / 2)), zo = outZ0(G.add(mid, G.mul(nout, 900)));
+      const D = -zo; if (D < 70) continue; const nst = Math.max(1, Math.round((D - 20) / 170)), rise = (D - 20) / nst, w0 = gp.u0 - 150, w1 = gp.u1 + 150, ST = C(EXTC.marche, [0.85, 0.85, 0.85]);
+      for (let i = 0; i < nst; i++) {
+        const s0 = i === 0 ? 0 : 700 + (i - 1) * 300, s1 = i === 0 ? 700 : s0 + 300, ztp = -20 - i * rise, P = (u, s) => G.add(G.add(A, G.mul(d, u)), G.mul(nout, s)), poly = [P(w0, s0), P(w1, s0), P(w1, s1), P(w0, s1)];
+        prism(B, poly, zo - 40, ztp, ST); surf.push({ poly, z: ztp });
+      }
+    }
+    // terrain : la maison y est découpée à la hauteur où il la coupe
+    const gf = info.find((F) => zG >= F.z - SLAB - 1 && zG <= F.z + F.Hc) || info[0], c0 = G.centroid(me.O), E = 60000;
+    let hole = [gf.O]; if (trench.length) { const fr = OR.frame(OR.angleOf(gf.O)), A2 = OR.square(gf.O.map(fr.to)), Ts = trench.map((t) => OR.square(t.map(fr.to))); if (A2 && Ts.every(Boolean)) { const all = A2.concat(...Ts), xs = OR.coords(all.map((p) => p.x)), ys = OR.coords(all.map((p) => p.y)), lp = OR.trace(xs, ys, (x, y) => G.pointInPoly({ x, y }, A2) || Ts.some((t) => G.pointInPoly({ x, y }, t))).filter((l) => G.area(l) > 0).map((l) => l.map(fr.from)); if (lp.length) hole = lp; } } /* la tranchée de la rampe est creusée dans le terrain */
+    fill(B, [{ x: c0.x - E, y: c0.y - E }, { x: c0.x + E, y: c0.y - E }, { x: c0.x + E, y: c0.y + E }, { x: c0.x - E, y: c0.y + E }], hole, tz, [0, 1, 0], PH ? hexLin(EXTC.sol) : st.C.ground);
+    // dehors praticable : murs de façade (sauf les portes), sol et perrons
+    const n = me.O.length;
+    for (let k = 0; k < n; k++) { const A = me.O[k], Bp = me.O[(k + 1) % n], Lk = G.dist(A, Bp), d = G.mul(G.sub(Bp, A), 1 / Math.max(1e-6, Lk)); let cu = 0; for (const gp of gaps.filter((x) => x.k === k).sort((a, b) => a.u0 - b.u0)) { if (gp.u0 - cu > 1) st.segs.push([G.add(A, G.mul(d, cu)), G.add(A, G.mul(d, gp.u0))]); cu = gp.u1; } if (Lk - cu > 1) st.segs.push([G.add(A, G.mul(d, cu)), Bp]); }
+    st.ext = { O: me.O, zG, tz, surf, c: c0, bb: G.bbox(me.O), gaps: gaps.length };
+    return true;
+  };
   const build = () => {
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
@@ -530,13 +662,15 @@
     const ups = stairs.filter((m) => !m.down).flatMap((m) => [m.s.pts, ...ramp(m)]), downs = stairs.filter((m) => m.down).flatMap((m) => [m.s.pts, ...ramp(m)]);
     const uvf = (p) => [(p.x - bb.x0) / (bb.x1 - bb.x0), (p.y - bb.y0) / (bb.y1 - bb.y0)];
     const fps0 = shapes.filter((z) => z.kind === 'plafond' && z.drop > 0);
+    const X = App.ext, xon = !!(X && X.cfg().on), FLs = xon ? X.floors() : [], VX = xon && FLs.length && FLs[FLs.length - 1].id === fid ? X.veluxes(fid) : []; /* fenêtres de toit percées dans le rampant et la couverture */
     for (const r of rooms) {
       const Hc = App.feat.ceiling(r) * 10, n = r.pts.length, wc = PH ? paintCol(r) : st.C.wall;
-      if (OC) { const big = G.offset(r.pts, G.area(r.pts) > 0 ? -260 : 260); if (big && big.length > 2) { prism(OC, big, Hc, Hc + 320, [0.5, 0.5, 0.5]); prism(OC, big, -320, -2, [0.5, 0.5, 0.5]); } }
+      const vx = VX.filter((w) => w.r.id === r.id), hulls = vx.map((w) => w.hull);
+      if (OC) { const big = G.offset(r.pts, G.area(r.pts) > 0 ? -260 : 260); if (big && big.length > 2) { prism(OC, big, Hc, Hc + 320, [0.5, 0.5, 0.5], false, hulls.filter((h) => h.every((p) => G.pointInPoly(p, big)))); prism(OC, big, -320, -2, [0.5, 0.5, 0.5]); } }
       for (const part of minus(r.pts, downs)) fill(FL, part.outer, part.holes, () => 0, [0, 1, 0], null, uvf);
-      for (const part of minus(r.pts, ups)) fill(B, part.outer, part.holes, () => Hc, [0, -1, 0], st.C.ceil);
+      for (const part of minus(r.pts, ups.concat(hulls))) fill(B, part.outer, part.holes, () => Hc, [0, -1, 0], st.C.ceil);
       const sl = slopesOf(r, Hc); st.slopes[r.id] = sl;
-      for (const z of sl) { fill(B, z.poly, [], z.hAt, [0, -1, 0], st.C.ceil); for (let i = 0; i < z.poly.length; i++) { const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length]; ln(P3(a, z.hAt(a)), P3(b, z.hAt(b))); } }
+      for (const z of sl) { fill(B, z.poly, vx.filter((w) => w.q.every((p) => G.pointInPoly(p, z.poly))).map((w) => w.q), z.hAt, [0, -1, 0], st.C.ceil); for (let i = 0; i < z.poly.length; i++) { const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length]; ln(P3(a, z.hAt(a)), P3(b, z.hAt(b))); } }
       // faux plafonds : plafond abaissé de l'épaisseur, avec les côtés du coffrage là où il ne touche pas un mur
       for (const z of fps0.filter((x) => x.drop > 0)) for (const Z of inter(r.pts, z.pts)) {
         const h = Hc - z.drop * 10; if (h <= 300) continue;
@@ -558,10 +692,10 @@
         const Wp = App.ops.wall(r, (i - 1 + n) % n); if (Math.abs(G.cross(Wp.d, W.d)) > 0.1 || G.dot(Wp.d, W.d) < 0) ln(P3(W.a, 0), P3(W.a, sl.length ? Math.min(Hc, ...sl.filter((z) => z.inside(W.a)).map((z) => z.hAt(W.a))) : Hc));
         // obstacles : le mur moins les passages
         let cur = 0; const pass = ops.filter((o) => o.pass).sort((p, q) => p.u0 - q.u0);
-        for (const o of pass) { if (o.u0 - cur > 1) st.segs.push([G.add(W.a, G.mul(W.d, cur)), G.add(W.a, G.mul(W.d, o.u0))]); cur = Math.max(cur, o.u1); const t0 = G.dist(o.tg.p0, o.g.p0) < G.dist(o.tg.p1, o.g.p0) ? o.tg.p0 : o.tg.p1, t1 = t0 === o.tg.p0 ? o.tg.p1 : o.tg.p0; st.segs.push([o.g.p0, t0], [o.g.p1, t1]); st.doors.push([o.g.p0, o.g.p1, t1, t0]); }
+        for (const o of pass) { if (o.u0 - cur > 1) st.segs.push([G.add(W.a, G.mul(W.d, cur)), G.add(W.a, G.mul(W.d, o.u0))]); cur = Math.max(cur, o.u1); const tp0 = o.tg ? o.tg.p0 : o.xq[0], tp1 = o.tg ? o.tg.p1 : o.xq[1], t0 = G.dist(tp0, o.g.p0) < G.dist(tp1, o.g.p0) ? tp0 : tp1, t1 = t0 === tp0 ? tp1 : tp0; st.segs.push([o.g.p0, t0], [o.g.p1, t1]); st.doors.push([o.g.p0, o.g.p1, t1, t0]); }
         if (W.el - cur > 1) st.segs.push([G.add(W.a, G.mul(W.d, cur)), W.b]);
         for (const I of ops) buildOpening(B, r, I, W, nin);
-        for (const o of (r.openings || []).filter((x) => x.wall === i && x.type === 'velux')) {
+        for (const o of (r.openings || []).filter((x) => x.wall === i && x.type === 'velux' && !vx.some((w) => w.o.oid === x.oid))) {
           const g = App.ops.geo(r, o); if (!g) continue; const dv = (o.h || 980) * 0.72, s0 = 150;
           const hAt = (p) => Math.min(Hc, ...sl.filter((z) => z.inside(p)).map((z) => z.hAt(p))) - 6;
           const at = (p, k) => G.add(p, G.mul(nin, k)), ins = (a, b, e) => G.add(a, G.mul(G.norm(G.sub(b, a)), e));
@@ -582,9 +716,10 @@
     }
     for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) if (i !== m.open) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]); // on entre dans l'escalier par le bas (ou par l'arrivée, à l'étage)
     st.segs.push(...st.leaves);
-    // dehors : un sol à perte de vue
-    const lvl = f.level || 0, gy = lvl > 0 ? -lvl * Hf - 150 : -150, cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2, E = 90000;
-    quad(B, P3({ x: cx - E, y: cy - E }, gy), P3({ x: cx + E, y: cy - E }, gy), P3({ x: cx + E, y: cy + E }, gy), P3({ x: cx - E, y: cy + E }, gy), [0, 1, 0], PH ? hexLin('#6d7a58') : st.C.ground);
+    // dehors : façades, toit et terrain (sinon un sol à perte de vue)
+    st.ext = null; const BG = mk(); let hasExt = false; try { hasExt = buildExterior(B, BG, OC, VX); } catch (e) { console.warn('extérieur', e); st.ext = null; }
+    if (!hasExt) { const lvl = f.level || 0, gy = lvl > 0 ? -lvl * Hf - 150 : -150, cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2, E = 90000;
+      quad(B, P3({ x: cx - E, y: cy - E }, gy), P3({ x: cx + E, y: cy - E }, gy), P3({ x: cx + E, y: cy + E }, gy), P3({ x: cx - E, y: cy + E }, gy), [0, 1, 0], PH ? hexLin('#6d7a58') : st.C.ground); }
     // maillages
     const geo = (A, withUv) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(A.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(A.n, 3)); if (A.c.length) g.setAttribute('color', new T.Float32BufferAttribute(A.c, 3)); if (withUv) g.setAttribute('uv', new T.Float32BufferAttribute(A.uv, 2)); return g; };
     const matOpts = { specular: 0x000000, shininess: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.FrontSide, shadowSide: T.DoubleSide };
@@ -593,10 +728,11 @@
       const std = (o) => new T.MeshStandardMaterial(Object.assign({ roughness: 0.92, metalness: 0, envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.FrontSide, shadowSide: T.DoubleSide }, o));
       meshes = [new T.Mesh(geo(B), std({ vertexColors: true })), new T.Mesh(geo(BF), std({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.85 })), new T.Mesh(geo(FL, true), std({ map: floorTextureRender(fid, rooms, bb, App.calepinage(fid)), roughness: 0.5, envMapIntensity: 0.9 }))];
       if (BM.p.length) meshes.push(new T.Mesh(geo(BM), std({ color: 0xe9eef1, metalness: 1, roughness: 0.04, envMapIntensity: 1.3 })));
+      if (BG.p.length) meshes.push(new T.Mesh(geo(BG), std({ vertexColors: true, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.6 }))); /* vitrages vus de dehors */
       for (const t of Object.values(st.texB)) if (t.B.p.length) meshes.push(new T.Mesh(geo(t.B, true), std({ map: pdtTexture(t.key), roughness: t.key === 'blanc' || t.key === 'noir' ? 0.7 : 0.55, envMapIntensity: 0.8 })));
       for (const g of Object.values(st.glowB)) { if (!g.B.p.length) continue; g.mat = std({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.6, emissive: 0x000000 }); const me = new T.Mesh(geo(g.B), g.mat); me.userData.glow = true; meshes.push(me); }
       st.envMats = meshes.map((m) => m.material); for (const m of st.envMats) m.userData.env0 = m.envMapIntensity;
-    } else meshes = [new T.Mesh(geo(B), new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts))), new T.Mesh(geo(FL, true), new T.MeshPhongMaterial(Object.assign({ map: floorTexture(fid, rooms, bb, App.calepinage(fid)) }, matOpts)))];
+    } else { meshes = [new T.Mesh(geo(B), new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts))), new T.Mesh(geo(FL, true), new T.MeshPhongMaterial(Object.assign({ map: floorTexture(fid, rooms, bb, App.calepinage(fid)) }, matOpts)))]; if (BG.p.length) meshes.push(new T.Mesh(geo(BG), new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts)))); }
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(st.L, 3));
     const lines = new T.LineSegments(lg, PH ? new T.LineBasicMaterial({ color: 0x24221f, transparent: true, opacity: 0.22, depthWrite: false }) : new T.LineBasicMaterial({ color: 0x000000 }));
     lines.visible = !PH || st.edges; st.lines = lines;
@@ -706,7 +842,9 @@
   /* ---------- déplacement : cercle contre segments, on glisse le long des murs ---------- */
   const closest = (p, a, b) => { const d = G.sub(b, a), l2 = G.dot(d, d); const t = l2 ? Math.max(0, Math.min(1, G.dot(G.sub(p, a), d) / l2)) : 0; return G.add(a, G.mul(d, t)); };
   const clearance = (p) => { let m = Infinity; for (const [a, b] of st.segs) m = Math.min(m, G.dist(p, closest(p, a, b))); return m; };
-  const walkable = (p) => st.rooms.some((r) => G.pointInPoly(p, r.pts)) || st.doors.some((q) => G.pointInPoly(p, q)) || (st.stairs || []).some((m) => G.pointInPoly(p, m.s.pts));
+  const outside = (p) => !!(st.ext && p && !G.pointInPoly(p, st.ext.O) && Math.abs(p.x - st.ext.c.x) < 45000 && Math.abs(p.y - st.ext.c.y) < 45000);
+  const walkable = (p) => st.rooms.some((r) => G.pointInPoly(p, r.pts)) || st.doors.some((q) => G.pointInPoly(p, q)) || (st.stairs || []).some((m) => G.pointInPoly(p, m.s.pts)) || outside(p);
+  const outZ = (p) => { if (!outside(p)) return null; let z = st.ext.tz(p), ramp = null; for (const s of st.ext.surf) if (G.pointInPoly(p, s.poly)) { if (s.zf) ramp = s.zf(p); else z = Math.max(z, s.z); } return ramp != null ? ramp : z; }; /* dehors : terrain, terrasse ou marche sous les pieds */
   const collide = (p) => { for (let it = 0; it < 4; it++) { let moved = false; for (const [a, b] of st.segs) { const q = closest(p, a, b), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy); if (d < RAD && d > 1e-6) { const k = (RAD - d) / d; p.x += dx * k; p.y += dy * k; moved = true; } } if (!moved) break; } return p; };
   const roomAt = (p) => st.rooms.find((r) => G.pointInPoly(p, r.pts));
   const ceilingAt = (p) => { const r = roomAt(p); if (!r) return (App.floor().ceiling || 250) * 10; let h = App.feat.ceiling(r) * 10; for (const z of st.slopes[r.id] || []) if (z.inside(p)) h = Math.min(h, z.hAt(p)); return h; };
@@ -882,7 +1020,7 @@
     st.el.insertAdjacentHTML('beforeend', `
       <div class="fps-tl"><button class="fps-x" data-f="close" aria-label="Quitter la visite">✕</button><div class="fps-room"><b></b></div></div>
       <div class="fps-tr"><canvas class="fps-map" aria-label="Plan de situation"></canvas></div>
-      <div class="fps-br">${fl.length > 1 ? `<div class="fps-seg">${fl.map((f) => `<button data-fl="${f.id}">${App.esc ? App.esc(f.name) : f.name}</button>`).join('')}</div>` : ''}
+      <div class="fps-br">${fl.length > 1 || App.ext ? `<div class="fps-seg">${fl.length > 1 ? fl.map((f) => `<button data-fl="${f.id}">${App.esc ? App.esc(f.name) : f.name}</button>`).join('') : ''}${App.ext ? '<button data-f="out" title="Sortir devant la maison">Dehors</button>' : ''}</div>` : ''}
         <div class="fps-seg"><button data-f="sun">Soleil</button><button data-f="grain" aria-pressed="false">Gros grain</button></div>
         <div class="fps-seg"><button data-f="mode" aria-pressed="false" title="Couleurs, ombres douces, lumière du jour">Rendu</button><button data-f="panel" aria-expanded="false">Réglages</button><button data-f="lights" aria-expanded="false" title="Luminaires et moment de la journée">Lumières</button><button data-f="shot" title="Image haute définition à enregistrer">Photo</button></div></div>
       <div class="fps-panel" hidden></div>
@@ -892,6 +1030,8 @@
       const b = e.target.closest('button'); if (!b) return; const f = b.dataset.f, v = b.dataset.v;
       if (b.dataset.fl) { setFloor(b.dataset.fl); return; }
       if (f === 'close') V.close();
+      else if (f === 'out') goOutside();
+      else if (f === 'xset') { const k = b.dataset.k; App.ext.set(k, k === 'croupe' ? (v ? v.split(',') : []) : v); rebuild(); refreshPanel(); }
       else if (f === 'sun') { st.sunStep = (st.sunStep + 1) % 8; placeSun(); }
       else if (f === 'grain') { st.scale = st.scale === 1 ? 0.5 : 1; b.setAttribute('aria-pressed', st.scale < 1); resize(); }
       else if (f === 'mode') setMode(st.mode === 'rendu' ? 'trait' : 'rendu');
@@ -933,6 +1073,8 @@
       const t = e.target; if (t.dataset.r === 'paint') { setPaint(t.value); return; }
       if (t.dataset.lon) { const id = t.dataset.lon; st.lampLive[id] = Object.assign({}, lampQ(id), { on: t.checked }); applyLamps(); persistLamps([id]); panelEl().querySelectorAll(`[data-lon="${id}"]`).forEach((x) => { x.checked = t.checked; }); return; }
       if (t.dataset.lk || t.dataset.li) { persistLamps([t.dataset.lk || t.dataset.li]); return; }
+      if (t.dataset.x) { const v = parseFloat(String(t.value).replace(',', '.')); if (isFinite(v)) { App.ext.set(t.dataset.x, Math.max(+t.min, Math.min(+t.max, v))); rebuild(); refreshPanel(); } return; }
+      if (t.dataset.k === 'ext') { App.ext.set('on', t.checked); const p = st.pos; rebuild(); if (!t.checked && p && !walkable(p)) setFloor(st.fid); refreshPanel(); return; }
       if (t.dataset.k === 'vert') { st.vert = t.checked; st.dirty = true; savePrefs(); }
       else if (t.dataset.k === 'edges') { st.edges = t.checked; if (st.lines) st.lines.visible = st.mode !== 'rendu' || st.edges; st.dirty = true; savePrefs(); }
     });
@@ -960,8 +1102,19 @@
       <label class="fps-chk"><input type="checkbox" data-k="edges"${st.edges ? ' checked' : ''}> Arêtes au crayon</label>
       <h4>Murs${r ? ' · ' + esc(r.name || 'pièce') : ''}</h4>
       ${r ? `<div class="fps-sw">${V.PAINTS.map(([n, h]) => sw('paint', n, h, ph === h)).join('')}<label class="fps-pick" title="Autre couleur"><input type="color" data-r="paint" value="${ph}" aria-label="Autre couleur"><span>+</span></label></div><p class="fps-note">${esc(nameOf(V.PAINTS, ph) || 'Couleur libre')} · ${ph}</p>` : `<p class="fps-note">Placez-vous dans une pièce pour choisir sa peinture.</p>`}
-      <h4>Parquet</h4><div class="fps-sw">${V.WOODS.map(([n, h]) => sw('wood', n, h, wd === h)).join('')}</div><p class="fps-note">${esc(nameOf(V.WOODS, wd) || 'Teinte libre')} · lames du calepinage</p>` : `<p class="fps-note">Le mode Rendu ajoute les couleurs des murs, le parquet, les ombres douces et l'exposition.</p>`}`;
+      <h4>Parquet</h4><div class="fps-sw">${V.WOODS.map(([n, h]) => sw('wood', n, h, wd === h)).join('')}</div><p class="fps-note">${esc(nameOf(V.WOODS, wd) || 'Teinte libre')} · lames du calepinage</p>` : `<p class="fps-note">Le mode Rendu ajoute les couleurs des murs, le parquet, les ombres douces et l'exposition.</p>`}${extHTML()}`;
   };
+  /* maison vue de dehors : murs de façade, terrain, toiture (App.ext) */
+  const extHTML = () => {
+    const X = App.ext; if (!X) return ''; const c = X.cfg(), R = c.on ? X.roof(st.fid) : null, num = (k, l, u, min, max) => `<label class="fps-num"><span>${l}</span><input type="number" inputmode="decimal" data-x="${k}" value="${c[k]}" min="${min}" max="${max}"><em>${u}</em></label>`;
+    const ends = R ? [R.ends.x0, R.ends.x1] : ['ouest', 'est'], cr = c.croupe || [];
+    return `<h4>Maison vue de dehors</h4><label class="fps-chk"><input type="checkbox" data-k="ext"${c.on ? ' checked' : ''}> Murs extérieurs, toit et terrain</label>
+      ${c.on ? `<div class="fps-nums">${num('tUp', 'Murs de façade', 'cm', 10, 80)}${num('tDown', 'Murs du sous-sol', 'cm', 10, 80)}${num('ground', 'Terrain sous le rez, ouest', 'cm', -100, 300)}${num('groundE', 'Terrain sous le rez, est', 'cm', -100, 300)}${num('pitch', 'Pente du toit', '°', 15, 60)}${num('knee', 'Pied-droit (étage)', 'cm', 0, 250)}${num('over', 'Débord d\'égout', 'cm', 0, 120)}</div>
+      <p class="fps-lab">Demi-croupe</p><div class="fps-chips">${chipX('croupe', '', 'Aucune', !cr.length)}${ends.map((e) => chipX('croupe', e, 'Côté ' + e, cr.includes(e) && cr.length === 1)).join('')}${chipX('croupe', ends.join(','), 'Des deux côtés', ends.every((e) => cr.includes(e)))}</div>
+      ${cr.length ? num('croupeH', 'Départ de la croupe', 'cm', 50, 600) : ''}
+      <p class="fps-note">Cotes par défaut tirées des plans : murs 20 + isolant = 38 cm, charpente 45°, pied-droit 1,43 m, débord 50 cm. Les portes sur le dehors s'ouvrent : on peut sortir, ou toucher « Dehors ».</p>` : ''}`;
+  };
+  const chipX = (k, v, l, on) => `<button data-f="xset" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
   const kName = (k) => (k <= 2900 ? 'chaud' : k <= 3500 ? 'blanc chaud' : k <= 4500 ? 'neutre' : 'froid');
   const dayLabel = (v) => `${v} % · ${v >= 75 ? 'plein jour' : v >= 35 ? 'fin de journée' : v >= 8 ? 'soirée' : 'nuit'}`;
   const lightsHTML = () => {
@@ -996,6 +1149,13 @@
   };
   const closeOverlays = () => { if (st.el.querySelector('.fps-shot')) { closeShot(); return true; } const el = panelEl(); if (el && !el.hidden) { togglePanel(false); return true; } return false; };
   const rebuild = () => { dispose(); build(); st.dirty = true; };
+  /* « Dehors » : au rez-de-chaussée, devant la façade sud, à bonne distance pour voir toute la maison */
+  const goOutside = () => {
+    const X = App.ext; if (!X) return; if (!X.cfg().on) { X.set('on', true); }
+    const g0 = X.ground(); if (st.fid !== g0.id || !st.ext) setFloor(g0.id); if (!st.ext) return;
+    const b = st.ext.bb, c = st.ext.c, p = { x: c.x - 0.18 * (b.x1 - b.x0), y: b.y0 - Math.max(9000, 1.15 * (b.y1 - b.y0)) }, d = G.sub(c, p);
+    st.pos = p; st.yaw = Math.atan2(-d.x, d.y); st.pitch = 0.16; st.fz = st.ext.tz(p); st.eye = st.fz + st.eyeH; st.dirty = true; label(); refreshPanel();
+  };
   const setMode = (m) => { st.mode = m; savePrefs(); applyLook(); resize(); rebuild(); refreshPanel(); };
   const setPaint = (hex) => { const r = st.pos && roomAt(st.pos); if (!r || !/^#[0-9a-f]{6}$/i.test(hex)) return; App.mutate(() => { r.paint = { hex: hex.toLowerCase() }; }); rebuild(); refreshPanel(); };
   const setWood = (hex) => { App.mutate((P) => { P.render = Object.assign({}, P.render, { wood: hex }); }); rebuild(); refreshPanel(); };
@@ -1095,7 +1255,16 @@
     for (const s of App.shapesOn(r.floor || st.fid)) { if (s.kind !== 'meuble' || !G.pointInPoly(G.centroid(s.pts), r.pts)) continue; const it = PL.lib.furniture.find((x) => x.id === s.lib); const lb = it && PL.ikeaLabel(it, s); if (lb) { const t = `${it.name.replace(/\s*\((IKEA|type [^)]*)\)$/, '')} (IKEA ${PL.IKEA[it.ik].n}) : ${lb.charAt(0).toLowerCase() + lb.slice(1)}`; if (!L.includes(t)) L.push(t); } }
     return L.length ? `Meubles IKEA à reconnaître, avec leur vrai coloris : ${L.join(' ; ')}.` : '';
   };
-  V.prompt = () => { // prompt d'image fidèle à la capture : géométrie figée, matériaux et lumière décrits
+  const extPrompt = () => { /* vue de dehors : façades, toit, terrain */
+    const c = App.ext.cfg();
+    return [`Transforme cette image 3D en photographie d'architecture réaliste d'une maison individuelle neuve en Alsace, vue de l'extérieur.`,
+      "Garde exactement le même cadrage, la même perspective et la même géométrie : volumes, toit, fenêtres, portes, escaliers et murets restent à leur place, avec leurs proportions. N'ajoute ni ne retire aucune ouverture.",
+      `Matériaux : façades en crépi blanc cassé sur isolation extérieure, soubassement gris, toit à ${c.pitch}° en tuiles à côtes rouge flammé brun, débords de toit avec sous-face blanche, gouttières et descentes en zinc, menuiseries blanches à l'intérieur et anthracite à l'extérieur, porte de garage sectionnelle grise, murs de soutènement en béton.`,
+      "Abords : terrain en pente douce, gazon et terre fraîchement remuée, ciel naturel, lumière du jour douce.",
+      `Style : photo d'architecte, objectif ${Math.round(st.focal)} mm${st.vert ? ', verticales bien droites' : ''}, netteté naturelle, aucun texte ni filigrane.`].join('\n');
+  };
+  V.prompt = () => {
+    if (st && st.pos && outside(st.pos)) return extPrompt(); // prompt d'image fidèle à la capture : géométrie figée, matériaux et lumière décrits
     const r = st.pos && roomAt(st.pos), ph = paintHex(r), pn = (r && r.paint && r.paint.name && (r.paint.ref ? r.paint.name + ' (Unikalo ' + r.paint.ref + ')' : r.paint.name)) || nameOf(V.PAINTS, ph), wn = nameOf(V.WOODS, V.wood());
     const sol = r && r.parquet === false ? 'carrelage clair 60 × 60 cm' : `parquet en lames, teinte ${(wn || 'chêne naturel').toLowerCase()}`;
     return [`Transforme cette image 3D en photographie d'intérieur réaliste${r && r.name ? ` (${r.name.toLowerCase()})` : ''}.`,
@@ -1111,7 +1280,7 @@
     App.toast && App.toast(ok ? 'Prompt copié : collez-le avec l\'image dans l\'IA.' : 'Copie impossible ici.');
   };
 
-  const label = () => { const r = st.pos && roomAt(st.pos); const b = st.el.querySelector('.fps-room b'); const t = onStair(st.pos) ? 'Escalier' : r ? r.name || 'Pièce' : 'Passage'; if (b.textContent !== t) b.textContent = t; };
+  const label = () => { const r = st.pos && roomAt(st.pos); const b = st.el.querySelector('.fps-room b'); const t = onStair(st.pos) ? 'Escalier' : r ? r.name || 'Pièce' : outside(st.pos) ? 'Dehors' : 'Passage'; if (b.textContent !== t) b.textContent = t; };
   const resize = () => {
     if (!st || st.cap) return; const w = window.innerWidth, h = window.innerHeight, pr = st.mode === 'rendu' ? Math.min(window.devicePixelRatio || 1, 1.5) : st.scale; st.R.setPixelRatio(pr); st.R.setSize(w, h, true);
     sizeTargets(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr))); st.cam.aspect = w / h; applyFov();
@@ -1139,7 +1308,8 @@
   const onUp = (e) => { const p = st && st.ptr.get(e.pointerId); if (!p) return; st.ptr.delete(e.pointerId); if (p.joy) { st.joy = null; st.el.querySelector('.fps-joy').style.display = 'none'; } };
 
   /* plan de situation */
-  const mapFit = () => { const mp = st.el.querySelector('.fps-map'), bb = st.bb, W = mp.width, H = mp.height, pad = 8 * (W / mp.clientWidth || 1); const k = Math.min((W - 2 * pad) / (bb.x1 - bb.x0), (H - 2 * pad) / (bb.y1 - bb.y0)); return { mp, k, ox: (W - (bb.x1 - bb.x0) * k) / 2 - bb.x0 * k, oy: (H + (bb.y1 - bb.y0) * k) / 2 + bb.y0 * k }; };
+  const mapBox = () => { const b = st.bb; if (!st.ext || !outside(st.pos)) return b; const p = st.pos, m = 2500; return { x0: Math.min(b.x0, p.x - m), y0: Math.min(b.y0, p.y - m), x1: Math.max(b.x1, p.x + m), y1: Math.max(b.y1, p.y + m) }; }; /* dehors : la carte s'élargit jusqu'à soi */
+  const mapFit = () => { const mp = st.el.querySelector('.fps-map'), bb = mapBox(), W = mp.width, H = mp.height, pad = 8 * (W / mp.clientWidth || 1); const k = Math.min((W - 2 * pad) / (bb.x1 - bb.x0), (H - 2 * pad) / (bb.y1 - bb.y0)); return { mp, k, ox: (W - (bb.x1 - bb.x0) * k) / 2 - bb.x0 * k, oy: (H + (bb.y1 - bb.y0) * k) / 2 + bb.y0 * k }; };
   const mapToWorld = (e) => { if (!st.bb) return null; const f = mapFit(), r = f.mp.getBoundingClientRect(), s = f.mp.width / r.width; return { x: ((e.clientX - r.left) * s - f.ox) / f.k, y: (f.oy - (e.clientY - r.top) * s) / f.k }; };
   const drawMap = () => {
     if (!st.bb) return; const f = mapFit(), x = f.mp.getContext('2d'), W = f.mp.width, H = f.mp.height, d = W / (f.mp.clientWidth || W);
@@ -1147,6 +1317,7 @@
     x.clearRect(0, 0, W, H); x.lineWidth = d; x.strokeStyle = ink;
     const tp = (p) => [p.x * f.k + f.ox, f.oy - p.y * f.k];
     for (const r of st.rooms) { x.beginPath(); r.pts.forEach((p, i) => { const [a, b] = tp(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.stroke(); }
+    if (st.ext) { x.save(); x.setLineDash([3 * d, 2 * d]); x.beginPath(); st.ext.O.forEach((p, i) => { const [a, b] = tp(p); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.stroke(); x.restore(); }
     if (!st.pos) return; const [px, py] = tp(st.pos), fx = -Math.sin(st.yaw), fy = -Math.cos(st.yaw), a = Math.atan2(fy, fx) /* écran : y vers le bas */, L = 26 * d;
     x.fillStyle = red; x.globalAlpha = 0.28; x.beginPath(); x.moveTo(px, py); x.arc(px, py, L, a - 0.55, a + 0.55); x.closePath(); x.fill(); x.globalAlpha = 1;
     x.beginPath(); x.arc(px, py, 3.2 * d, 0, Math.PI * 2); x.fill();
@@ -1166,7 +1337,7 @@
       const old = st.pos, p = collide({ x: old.x + (f.x * fwd + r.x * side) * sp, y: old.y + (f.y * fwd + r.y * side) * sp });
       if (walkable(p)) st.pos = p; st.dirty = true; stairHop(); label();
     }
-    if (st.pos) { const os = onStair(st.pos); if (os && os.z != null) st.fz = os.z; else if (!os) st.fz = 0; const target = os ? st.fz + st.eyeH : Math.max(700, Math.min(st.eyeH, ceilingAt(st.pos) - 140)); if (Math.abs(target - st.eye) > 1) { st.eye += (target - st.eye) * Math.min(1, dt * 6); st.dirty = true; } }
+    if (st.pos) { const os = onStair(st.pos), oz = os ? null : outZ(st.pos); if (os && os.z != null) st.fz = os.z; else if (oz != null) st.fz = oz; else if (!os) st.fz = 0; const target = os || oz != null ? st.fz + st.eyeH : Math.max(700, Math.min(st.eyeH, ceilingAt(st.pos) - 140)); if (Math.abs(target - st.eye) > 1) { st.eye += (target - st.eye) * Math.min(1, dt * 6); st.dirty = true; } }
     if (!st.dirty || !st.pos) return; st.dirty = false;
     setCam(); renderFrame(null); drawMap();
     if (st.panelRoom !== (roomAt(st.pos) || {}).id) refreshPanel(); // les teintes du panneau suivent la pièce où l'on est
