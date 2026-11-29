@@ -36,12 +36,13 @@
   };
   const outward = (poly, a, b) => { const d = G.norm(G.sub(b, a)); let o = { x: d.y, y: -d.x }; if (G.pointInPoly(G.add(G.lerp(a, b, 0.5), G.mul(o, 2)), poly)) o = G.mul(o, -1); return o; };
   /* prisme vertical : côtés, dessus (et dessous s'il décolle du sol), arêtes */
-  const prism = (B, poly, y0, y1, col, smooth, holes) => {
+  const prism = (B, poly, y0, y1, col, smooth, holes, nol) => {
     const n = poly.length; if (n < 3 || y1 - y0 < 1) return; holes = (holes || []).filter((h) => h.length >= 3);
     const ring = (R, sg) => { // côtés d'un contour (sg −1 : un trou, faces tournées vers son intérieur)
       const m = R.length;
       for (let i = 0; i < m; i++) { const a = R[i], b = R[(i + 1) % m]; if (G.dist(a, b) < 0.5) continue; const o = G.mul(outward(R, a, b), sg); quad(B, P3(a, y0), P3(b, y0), P3(b, y1), P3(a, y1), H3(o), col); }
       const corner = (i) => { const a = R[(i + m - 1) % m], b = R[i], c = R[(i + 1) % m], u = G.sub(b, a), v = G.sub(c, b); return Math.abs(Math.atan2(G.cross(u, v), G.dot(u, v))) > 0.2 || !(G.dist(a, b) > 0.5 && G.dist(b, c) > 0.5); }; /* arête verticale aux vrais angles seulement (pas le long d'un arrondi) */
+      if (nol) return; /* feuillage : pas de traits en mode Rendu */
       for (let i = 0; i < m; i++) { const a = R[i], b = R[(i + 1) % m]; ln(P3(a, y1), P3(b, y1)); ln(P3(a, y0), P3(b, y0)); if (!smooth && corner(i)) ln(P3(a, y0), P3(a, y1)); }
       if (smooth) for (const k of [0, Math.round(m / 4), Math.round(m / 2), Math.round((3 * m) / 4)]) ln(P3(R[k % m], y0), P3(R[k % m], y1));
     };
@@ -130,7 +131,7 @@
     const M = PL.furnModel && PL.furnModel(id, w, d, s, { ceil: Hc }); // meubles modélisés (bibliothèque), luminaires accrochés au plafond de la pièce
     if (M) {
       const hz = (q) => q.holes && q.holes.map((h) => h.map(([u, v]) => f.at(u, v)));
-      for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q)); /* pieds métal, plâtre… en mode Rendu */
+      for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q), PH && q.nl); /* pieds métal, plâtre… en mode Rendu */
       for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round);
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène

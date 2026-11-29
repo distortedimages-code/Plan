@@ -56,6 +56,18 @@
     F('nymane', 'Luminaires', 'Lampe de chevet NYMÅNE blanche (IKEA)', 24, 24, { short: 'NYMÅNE', m: 'lampe', lp: 'nymane', put: true, lum: { lm: 806 }, ref: 'H 33 · Ø 24 · pied Ø 18 · verre dépoli dessus et dessous' }),
     F('agathilda', 'Luminaires', 'Lampe champignon AGATHILDA, opaline et marbre (La Redoute)', 22.3, 22.3, { short: 'AGATHILDA', m: 'lampe', lp: 'agathilda', put: true, lum: { lm: 450 }, ref: 'H 27 · chapeau Ø 22,3 × 12,8 · pied Ø 6,9 · G9' }),
     // luminaire.fr réf. 9050028 : Rondo beige Ø 45 × 13, métal et textile, liseré caramel en haut et en bas, diffuseur blanc, 4 × E27 (15 W LED max)
+    // plantes (silhouettes simplifiées, à l'échelle) ; les petites se posent sur un meuble
+    F('euphorbe', 'Plantes', 'Euphorbe trigona (cactus cathédrale), pot crème', 55, 55, { short: 'Euphorbe', m: 'plante', pl: 'euphorbe', ph: 190, phs: [120, 160, 190, 220], pot: 'creme', ref: 'colonnes à 3 arêtes, petites feuilles · pot céramique crème Ø 30 · hauteur au choix' }),
+    F('monstera', 'Plantes', 'Monstera deliciosa', 90, 90, { short: 'Monstera', m: 'plante', pl: 'monstera', ph: 110, phs: [70, 110, 150], pot: 'blanc', ref: 'grandes feuilles percées · pot Ø 28' }),
+    F('ficus-lyrata', 'Plantes', 'Ficus lyrata (figuier lyre)', 70, 70, { short: 'Ficus', m: 'plante', pl: 'ficus', ph: 160, phs: [110, 160, 200], pot: 'panier', ref: 'tronc et grandes feuilles en violon · pot Ø 30' }),
+    F('sansevieria', 'Plantes', 'Sansevieria (langue de belle-mère)', 35, 35, { short: 'Sansevieria', m: 'plante', pl: 'sansevieria', ph: 70, phs: [40, 70, 100], pot: 'noir', put: true, ref: 'feuilles en lame dressées · pot Ø 20' }),
+    F('zamioculcas', 'Plantes', 'Zamioculcas (plante ZZ)', 55, 55, { short: 'Zamioculcas', m: 'plante', pl: 'zz', ph: 70, phs: [45, 70, 95], pot: 'creme', put: true, ref: 'tiges garnies de folioles brillantes · pot Ø 22' }),
+    F('aloe', 'Plantes', 'Aloe vera (plante grasse)', 40, 40, { short: 'Aloe', m: 'plante', pl: 'aloe', ph: 45, phs: [30, 45, 60], pot: 'terre', put: true, ref: 'rosette de feuilles charnues · pot Ø 20' }),
+    F('cierge', 'Plantes', 'Cactus cierge à bras (Cereus)', 30, 30, { short: 'Cactus', m: 'plante', pl: 'cierge', ph: 90, phs: [50, 90, 140], pot: 'terre', put: true, ref: 'colonne à côtes et deux bras · pot Ø 18' }),
+    F('cactus-boule', 'Plantes', 'Cactus boule (Echinocactus)', 25, 25, { short: 'Cactus', m: 'plante', pl: 'boule', ph: 25, phs: [18, 25, 35], pot: 'terre', put: true, ref: 'boule à côtes, couronne dorée · pot Ø 21' }),
+    F('crassula', 'Plantes', 'Crassula ovata (arbre de jade, plante grasse)', 35, 35, { short: 'Crassula', m: 'plante', pl: 'crassula', ph: 45, phs: [30, 45, 70], pot: 'creme', put: true, ref: 'tronc, branches et feuilles rondes · pot Ø 20' }),
+    F('echeveria', 'Plantes', 'Echeveria en coupelle (plante grasse)', 15, 15, { short: 'Echeveria', m: 'plante', pl: 'echeveria', ph: 12, phs: [10, 12], pot: 'blanc', put: true, ref: 'rosette bleutée · coupelle Ø 14' }),
+    F('haworthia', 'Plantes', 'Haworthia (petite plante grasse)', 12, 12, { short: 'Haworthia', m: 'plante', pl: 'haworthia', ph: 15, phs: [12, 15], pot: 'blanc', put: true, ref: 'petite rosette pointue · pot Ø 9' }),
     // plafonnier LED « 5 têtes » en feuilles (Amazon, captures envoyées) : Ø 58 × H 8, fer forgé blanc et acrylique, 3000/4000/6000 K ; chaque tête = deux feuilles ajourées
     F('fleur5', 'Luminaires', 'Plafonnier LED feuilles, 5 têtes, blanc (Ø 58)', 58, 58, { short: 'Plafonnier', m: 'fleur5', ceil: true, lum: { lm: 4500, k: 4000 }, ref: 'Ø 58 × H 8 · fer forgé blanc et acrylique · LED 3000, 4000 ou 6000 K' }),
     F('rondo-beige', 'Luminaires', 'Plafonnier Rondo beige Ø 45 (TK Lighting)', 45, 45, { short: 'Plafonnier', m: 'rondo', rc: { fab: '#dbc8a6', trim: '#ad8155', dif: '#f6f2ea' }, ceil: true, lum: { lm: 1880 }, ref: 'H 13 · tissu beige, liseré caramel, diffuseur blanc · 4 × E27 · Ø 45, 60 ou 80 dans la fiche' }),
@@ -302,6 +314,7 @@
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
     rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env, it),
     fleur5: (w, d, M, it, sh, env) => fleur5(w, d, M, env),
+    plante: (w, d, M, it, sh) => plante(w, d, M, it, sh),
     stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
     lampe: (w, d, M, it, sh) => lampe(w, d, M, it, sh),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
@@ -732,6 +745,97 @@
     }
   }
   // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
+  /* ---------- plantes : silhouettes simplifiées (tiges en tronçons empilés, feuilles en plaques fines), à l'échelle ---------- */
+  const prng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const POTS = { creme: ['#e8dfcc', '#d6c9b0'], terre: ['#b86a45', '#a25a39'], blanc: ['#f1f0ec', '#e2e0da'], noir: ['#2e2e2e', '#262626'], panier: ['#c8a676', '#a98a5c'] };
+  PL.POTS = [['creme', 'Céramique crème'], ['terre', 'Terre cuite'], ['blanc', 'Blanc'], ['noir', 'Noir'], ['panier', 'Panier tressé']];
+  PL.plantH = (it, sh) => { const hs = it.phs || [it.ph], v = sh && +sh.ph; return (hs.includes(v) ? v : it.ph) * 10; };
+  const PROF = { lens: (u) => Math.sin(Math.PI * u), oval: (u) => Math.pow(Math.sin(Math.PI * u), 0.6), heart: (u) => Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.55), fiddle: (u) => Math.pow(Math.sin(Math.PI * Math.pow(u, 1.3)), 0.7) * (0.55 + 0.5 * u), spoon: (u) => Math.pow(Math.sin(Math.PI * Math.pow(u, 1.4)), 0.8), petal: (u) => Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 0.7) };
+  const leafPts = (x, y, a, L, W, prof, N = 10) => { const up = [], lo = []; for (let i = 0; i <= N; i++) { const u = i / N, h = (W / 2) * Math.max(0.02, prof(u)); up.push([u * L, h]); if (i > 0 && i < N) lo.push([u * L, -h]); } const c = Math.cos(a), s = Math.sin(a); return up.concat(lo.reverse()).map(([p, q]) => [x + p * c - q * s, y + p * s + q * c]); };
+  const star = (x, y, ro, ri, n, rot) => { const o = []; for (let k = 0; k < 2 * n; k++) { const a = rot + (k * Math.PI) / n, r = k % 2 ? ri : ro; o.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); } return o; };
+  function plante(w, d, M, it, sh) {
+    const H = PL.plantH(it, sh), k = H / (it.ph * 10), kp = Math.sqrt(k), cu = w / 2, cv = d / 2, R = Math.min(w, d) / 2;
+    const rand = prng([...it.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)), pc = POTS[(sh && sh.pot) || it.pot] || POTS.terre, S = (q) => M.solids.push(Object.assign(q, { nl: true })), TAU = Math.PI * 2;
+    M.h = H; M.fill = false; M.outline = ell(cu, cv, R, R, 32); M.plan.push({ pts: ell(cu, cv, R, R, 32), dash: true });
+    const cyl = (x, y, r, z0, z1, col, n = 16) => S({ pts: ell(x, y, r, r, n), z0, z1, round: true, col });
+    const plate = (pts, z, t, col, holes) => S({ pts, holes, z0: z, z1: z + t, col });
+    const pot = (rT, rB, Hp, ribs) => { rT *= kp; rB *= kp; Hp *= kp; const n = ribs ? Math.max(4, Math.round(Hp / 36)) : 4;
+      for (let i = 0; i < n; i++) cyl(cu, cv, rB + (rT - rB) * ((i + 0.5) / n) - (ribs && i % 2 ? 3 : 0), (Hp * i) / n, (Hp * (i + 1)) / n, ribs && i % 2 ? pc[1] : pc[0], 28);
+      S({ pts: ell(cu, cv, rT + 3, rT + 3, 28), holes: [ell(cu, cv, rT - 9, rT - 9, 28)], z0: Hp - 14, z1: Hp + 2, round: true, col: pc[0] }); cyl(cu, cv, rT - 9, Hp - 40, Hp - 28, '#4a3b2d', 24);
+      M.plan.push({ pts: ell(cu, cv, rT + 3, rT + 3, 28) }); return { top: Hp - 28, r: rT - 12 }; };
+    // tige en tronçons empilés de p0 à p1 ([x, y, z]) ; r et col peuvent dépendre de la position (f) ou du tronçon (j) ; shape : section autre qu'un rond
+    const stem = (p0, p1, r, col, n, shape) => { for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, x = p0[0] + (p1[0] - p0[0]) * f, y = p0[1] + (p1[1] - p0[1]) * f, za = p0[2] + ((p1[2] - p0[2]) * i) / n, zb = p0[2] + ((p1[2] - p0[2]) * (i + 1)) / n, rr = typeof r === 'function' ? r(f) : r;
+      S({ pts: shape ? shape(x, y, rr, f) : ell(x, y, rr, rr, 10), z0: Math.min(za, zb), z1: Math.max(za, zb, Math.min(za, zb) + 6), round: !shape, col: typeof col === 'function' ? col(i) : col }); } };
+    // feuille inclinée : bandes successives de la base à la pointe, chacune un peu plus haute (slope > 0) ou plus basse (< 0)
+    const tilt = (x, y, a, L, W, prof, z, t, slope, col, holes, nb = 6) => { const c = Math.cos(a), sn = Math.sin(a), T = ([p, q]) => [x + p * c - q * sn, y + p * sn + q * c], tb = Math.max(t, (Math.abs(slope) * L) / nb + 1.5); // bandes jointives : pas de jour entre deux marches
+      for (let b = 0; b < nb; b++) { const u0 = b / nb, u1 = (b + 1) / nb, up = [], lo = [];
+        for (let i = 0; i <= 3; i++) { const u = u0 + ((u1 - u0) * i) / 3, h = (W / 2) * Math.max(0.03, prof(u)); up.push([u * L, h]); lo.push([u * L, -h]); }
+        const hs = (holes || []).filter((hp) => { const cx = hp.reduce((m, q) => m + q[0], 0) / hp.length; return cx >= u0 * L && cx < u1 * L; }).map((hp) => hp.map(T));
+        plate(up.concat(lo.reverse()).map(T), z + slope * L * ((u0 + u1) / 2) - (slope < 0 ? 0 : tb - t), tb, col, hs.length ? hs : undefined); }
+      return leafPts(x, y, a, L, W, prof, 12); };
+    const tangLens = (x, y, a, wd, th) => leafPts(x - (Math.cos(a) * wd) / 2, y - (Math.sin(a) * wd) / 2, a, wd, Math.max(4, th), PROF.lens, 8);
+    const pl = it.pl;
+    if (pl === 'euphorbe') { // euphorbe trigona : colonnes à trois arêtes, petites feuilles en cuillère sur le haut des arêtes, tuteur en bambou
+      const p = pot(150, 128, 300, true), z0 = p.top, Ht = H - z0; cyl(cu + 40 * kp, cv - 30 * kp, 6, z0, z0 + Ht * 0.55, '#c9b07a', 8);
+      for (let i = 0; i < 14; i++) {
+        const a = rand() * TAU, rr = Math.sqrt(rand()) * p.r * 0.7, x0 = cu + Math.cos(a) * rr, y0 = cv + Math.sin(a) * rr, hh = Ht * (i === 0 ? 1 : i === 1 ? 0.92 : 0.36 + rand() * 0.55), lean = (30 + rand() * 70) * k, la = a + (rand() - 0.5) * 0.8;
+        const x1 = x0 + Math.cos(la) * lean, y1 = y0 + Math.sin(la) * lean, rot = rand() * 2, rS = (24 + rand() * 12) * kp, n = Math.max(4, Math.round(hh / 150));
+        stem([x0, y0, z0], [x1, y1, z0 + hh], (f) => rS * (1 - 0.4 * f), (j) => (j % 2 ? '#41723a' : '#3b6a33'), n, (x, y, r) => star(x, y, r, r * 0.55, 3, rot));
+        const nL = Math.round(8 + rand() * 8);
+        for (let j = 0; j < nL; j++) { const f = 0.42 + (0.58 * (j + rand() * 0.7)) / nL, zl = z0 + hh * f, xs = x0 + (x1 - x0) * f, ys = y0 + (y1 - y0) * f, aa = rot + Math.floor(rand() * 3) * (TAU / 3) + (rand() - 0.5) * 0.6, r2 = rS * (1 - 0.4 * f);
+          tilt(xs + Math.cos(aa) * r2, ys + Math.sin(aa) * r2, aa, (55 + rand() * 22) * kp, (22 + rand() * 8) * kp, PROF.spoon, zl, 3, 0.7, rand() < 0.5 ? '#6e9e4c' : '#7aa85a', null, 4); }
+      }
+    } else if (pl === 'monstera') { // feuilles en cœur percées, au bout de longs pétioles
+      const p = pot(140, 115, 260, false), z0 = p.top;
+      for (let i = 0; i < 9; i++) {
+        const f = rand(), a = i * 2.4 + rand() * 0.4, L = (300 + 110 * rand()) * k, zl = z0 + (H - z0 - 30) * (0.42 + 0.58 * f), rb = Math.max(40 * k, (R - L - 10) * (1 - 0.55 * f)), bx = cu + Math.cos(a) * rb, by = cv + Math.sin(a) * rb;
+        stem([cu + Math.cos(a) * 20 * k, cv + Math.sin(a) * 20 * k, z0], [bx, by, zl], 9 * kp, '#4b7a3a', Math.max(4, Math.round((zl - z0) / 90)));
+        const hole = (u, side) => ell(u * L, side * L * 0.2, L * 0.028, L * 0.085, 10);
+        const pts = tilt(bx, by, a, L, L * 0.9, PROF.heart, zl, 4, -0.38, i % 2 ? '#2f6a36' : '#2a5e30', [0.3, 0.47, 0.64].flatMap((u) => [hole(u, 1), hole(u, -1)]), 12); M.plan.push({ pts });
+      }
+    } else if (pl === 'ficus') { // figuier lyre : tronc, grandes feuilles en violon étagées en spirale
+      const p = pot(150, 125, 300, false), z0 = p.top, zt = z0 + (H - z0) * 0.5, tx = cu + 20 * k, ty = cv - 10 * k;
+      stem([cu, cv, z0], [tx, ty, zt], 17 * kp, '#7b6c58', 5); stem([tx, ty, zt], [cu + 8 * k, cv, H - 160 * k], (f) => 11 * kp * (1 - 0.4 * f), '#6f7a4a', 5);
+      for (let i = 0; i < 32; i++) { const f = i / 31, a = i * 2.39996, zl = z0 + (H - z0 - 40) * (0.32 + 0.68 * f) + rand() * 25, L = (210 + 70 * rand()) * k * (1 - 0.22 * f), rb = 25 * k + (1 - f) * 50 * k;
+        const bx = cu + 14 * k + Math.cos(a) * rb, by = cv - 5 * k + Math.sin(a) * rb, pts = tilt(bx, by, a + (rand() - 0.5) * 0.4, L, L * 0.62, PROF.fiddle, zl, 4, 0.55 - 0.5 * rand(), i % 2 ? '#3f6f31' : '#4a7d38', null, 9); if (i % 3 === 0) M.plan.push({ pts }); }
+    } else if (pl === 'sansevieria') { // feuilles en lame dressées, de plus en plus fines vers la pointe, rayées de vert clair
+      const p = pot(100, 85, 200, false), z0 = p.top;
+      for (let i = 0; i < 10; i++) { const a = rand() * TAU, rr = rand() * p.r * 0.6, x0 = cu + Math.cos(a) * rr, y0 = cv + Math.sin(a) * rr, hh = (H - z0) * (0.55 + 0.45 * rand()), rot = rand() * Math.PI, lean = rand() * 45 * k, W0 = (55 + rand() * 20) * kp;
+        stem([x0, y0, z0], [x0 + Math.cos(a) * lean, y0 + Math.sin(a) * lean, z0 + hh], (f) => W0 * (1 - 0.8 * f * f), (j) => ['#2f5b35', '#4a784c', '#3a6840'][j % 3], 6, (x, y, wd) => tangLens(x, y, rot, wd, wd * 0.16)); }
+    } else if (pl === 'zz') { // zamioculcas : tiges arquées garnies de folioles ovales brillantes
+      const p = pot(110, 92, 220, true), z0 = p.top;
+      for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8 + rand() * 0.5, hh = (H - z0) * (0.6 + 0.4 * rand()), lean = (60 + rand() * 80) * k, x1 = cu + Math.cos(a) * lean, y1 = cv + Math.sin(a) * lean;
+        stem([cu + Math.cos(a) * 15 * k, cv + Math.sin(a) * 15 * k, z0], [x1, y1, z0 + hh], (f) => 8 * kp * (1 - 0.4 * f), '#3d5f2c', 6);
+        for (let j = 0; j < 6; j++) { const f = 0.3 + (0.7 * j) / 6, xs = cu + (x1 - cu) * f, ys = cv + (y1 - cv) * f, zl = z0 + hh * f;
+          for (const sd of [1, -1]) tilt(xs, ys, a + sd * (Math.PI / 2 - 0.5), (60 + rand() * 15) * k, 28 * k, PROF.oval, zl + (sd > 0 ? 0 : 8), 3, 0.35, sd > 0 ? '#2c5a28' : '#386c31', null, 3); }
+        plate(leafPts(x1, y1, a, 58 * k, 26 * k, PROF.oval, 8), z0 + hh, 3, '#2c5a28'); }
+    } else if (pl === 'aloe') { // rosette de feuilles charnues qui montent puis s'écartent
+      const p = pot(100, 80, 170, false), z0 = p.top;
+      for (let i = 0; i < 13; i++) { const a = i * 2.4, len = (140 + rand() * 45) * k, zt = z0 + (H - z0) * (0.55 + 0.45 * rand()), W0 = 46 * kp, col = i % 2 ? '#7d9e6a' : '#8fae7b';
+        for (let s = 0; s < 6; s++) { const fa = s / 6, fb = (s + 1) / 6, f = (fa + fb) / 2, rr = len * Math.pow(f, 1.6); S({ pts: tangLens(cu + Math.cos(a) * rr, cv + Math.sin(a) * rr, a + Math.PI / 2, W0 * (1 - 0.85 * f), W0 * 0.38 * (1 - 0.7 * f)), z0: z0 + (zt - z0) * Math.sqrt(fa), z1: z0 + (zt - z0) * Math.sqrt(fb), col }); } }
+    } else if (pl === 'cierge') { // cactus colonne à côtes, deux bras coudés
+      const p = pot(90, 75, 160, false), z0 = p.top, col = (j) => (j % 2 ? '#4f7d40' : '#45713a'), rib = (x, y, r) => star(x, y, r, r * 0.84, 8, 0), r0 = 48 * kp;
+      stem([cu, cv, z0], [cu, cv, H - 50 * k], r0, col, 6, rib); stem([cu, cv, H - 50 * k], [cu, cv, H], (f) => r0 * (0.85 - 0.55 * f), col, 2, rib);
+      for (const [a, zA, hA] of [[0.4, 0.42, 0.26], [3.5, 0.56, 0.18]]) { const zb = z0 + (H - z0) * zA, ex = cu + Math.cos(a) * 92 * k, ey = cv + Math.sin(a) * 92 * k;
+        stem([cu + Math.cos(a) * 40 * k, cv + Math.sin(a) * 40 * k, zb], [ex, ey, zb + 55 * k], 30 * kp, col, 3, rib); stem([ex, ey, zb + 55 * k], [ex, ey, zb + 55 * k + (H - z0) * hA], (f) => 32 * kp * (1 - 0.3 * f * f), col, 4, rib); }
+    } else if (pl === 'boule') { // cactus boule doré : sphère à côtes à moitié enterrée, couronne jaune
+      const p = pot(105, 88, 110, false), rb = Math.min(R - 12, (H - p.top) / 1.65), zc = H - rb;
+      for (let i = 0; i < 9; i++) { const t0 = -0.55 + (i * 2.12) / 9, t1 = -0.55 + ((i + 1) * 2.12) / 9, za = Math.max(p.top, zc + rb * Math.sin(t0)), zb = zc + rb * Math.sin(t1), r = rb * Math.cos((t0 + t1) / 2); if (zb > za + 2) S({ pts: star(cu, cv, r, r * 0.9, 18, 0), z0: za, z1: zb, col: i % 2 ? '#5d8a3e' : '#527d36' }); }
+      cyl(cu, cv, rb * 0.22, H - 6, H, '#d8c56a', 18);
+    } else if (pl === 'echeveria') { // rosette en coupelle : couronnes de pétales charnus, de plus en plus petites vers le cœur
+      const p = pot(70, 55, 60, false), z0 = p.top;
+      [[10, 58, 30, 0, '#8fb09d'], [9, 46, 26, 9, '#9cbaa7'], [8, 34, 22, 18, '#a9c4b2'], [6, 22, 16, 27, '#b7cdbd']].forEach(([n, L, W, dz, col], r) => { for (let j = 0; j < n; j++) plate(leafPts(cu, cv, (j * TAU) / n + r * 0.31, L * kp, W * kp, PROF.petal, 8), z0 + dz * kp, 8 * kp, col); });
+    } else if (pl === 'crassula') { // arbre de jade : tronc épais, branches, grappes de feuilles rondes et charnues
+      const p = pot(100, 85, 170, true), z0 = p.top, zt = z0 + (H - z0) * 0.45; stem([cu, cv, z0], [cu, cv, zt], 20 * kp, '#7a7650', 3);
+      for (let b = 0; b < 4; b++) { const a = b * 1.7 + rand(), ex = cu + Math.cos(a) * (60 + rand() * 40) * k, ey = cv + Math.sin(a) * (60 + rand() * 40) * k, ez = z0 + (H - z0) * (0.72 + 0.2 * rand());
+        stem([cu, cv, zt], [ex, ey, ez], (f) => 12 * kp * (1 - 0.4 * f), '#6f7148', 4);
+        for (let l = 0; l < 10; l++) { const aa = rand() * TAU, rr = rand() * 22 * k; plate(leafPts(ex + Math.cos(aa) * rr, ey + Math.sin(aa) * rr, aa, (32 + rand() * 10) * kp, 23 * kp, PROF.oval, 8), ez - 40 * k + rand() * 70 * k, 9 * kp, l % 2 ? '#4c7d3c' : '#5a8a45'); } }
+    } else if (pl === 'haworthia') { // petite rosette de feuilles pointues dressées
+      const p = pot(45, 38, 80, false), z0 = p.top;
+      for (let i = 0; i < 14; i++) { const a = i * 2.4, len = (26 + rand() * 14) * k, zt = z0 + (H - z0) * (0.6 + 0.4 * rand());
+        for (let s = 0; s < 3; s++) { const f = (s + 0.5) / 3, rr = len * f; S({ pts: tangLens(cu + Math.cos(a) * rr, cv + Math.sin(a) * rr, a + Math.PI / 2, 18 * kp * (1 - 0.7 * f), 6 * kp), z0: z0 + ((zt - z0) * s) / 3, z1: z0 + ((zt - z0) * (s + 1)) / 3, col: i % 2 ? '#3f6b45' : '#4d7a52' }); } }
+    }
+  }
   /* plafonnier LED en feuilles : 5 têtes de deux feuilles ajourées (une grande, une petite) en moulinet autour d'une patère ronde ;
      chaque feuille est un anneau en amande, un peu courbé : cerclage métal blanc et dessous en acrylique qui s'allume */
   function fleur5(w, d, M, env) {
