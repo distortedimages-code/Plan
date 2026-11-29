@@ -2325,6 +2325,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
     F('treveris-table', 'Tables', 'Table extensible Treveris 220-320 × 95, chêne (Sklum)', 220, 95, { short: 'Treveris', m: 'trevtable', ref: 'H 76 · 2 rallonges de 50 cm · jusqu\'à 12 pers.' }),
     F('tableronde', 'Tables', 'Table ronde Ø 110', 110, 110, { round: true }), F('basse', 'Tables', 'Table basse 90 × 55', 90, 55), F('basseverre', 'Tables', 'Table basse chêne et verre 80 × 80', 80, 80, { short: 'Table basse', m: 'basseverre' }), F('chaise', 'Tables', 'Chaise', 45, 52),
+    // Sklum Bianca (réf. 181903, vendue aussi par 2 ou 4) : chêne verni, assise ronde rembourrée en bouclé, dossier cintré de 16 cm ; H 76,5 · assise à 51 · pieds en carré de 32 cm
+    F('bianca', 'Tables', 'Chaise Bianca, chêne et bouclé (Sklum)', 49, 44, { short: 'Bianca', m: 'bianca', ref: 'H 76,5 · assise à 51 cm · dossier cintré 16 cm · pieds Ø 3,5' }),
     // bureaux IKEA (cotes des fiches produit)
     F('micke105', 'Bureau', 'Bureau Micke 105 × 50 (IKEA)', 105, 50, { short: 'Micke', m: 'desk', dk: { H: 75, top: 20, L: { t: 'panneau' }, R: { t: 'caisson', w: 37, rows: [['o', 1], ['o', 1]] }, drawer: [[0, 1]], back: 45 } }),
     F('micke73', 'Bureau', 'Bureau Micke 73 × 50 (IKEA)', 73, 50, { short: 'Micke', m: 'desk', dk: { H: 75, top: 20, L: { t: 'panneau' }, R: { t: 'panneau' }, drawer: [[0.07, 0.93]], back: 45 } }),
@@ -2887,6 +2889,25 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     kpdt: (w, d, M, it, sh) => { M.fill = false; M.h = 919; const f = PL.pdt(sh); M.solids.push({ pts: rect(0, 0, w, d), z0: 880, z1: 919, col: f.side, tex: f.key }); },
     kplaque: (w, d, M) => { M.h = 925; M.solids.push({ pts: rect(0, 0, w, d), z0: 919, z1: 925 }); for (const [cu, cv, r] of [[w * 0.25, d * 0.3, 95], [w * 0.25, d * 0.72, 95], [w * 0.62, d * 0.5, 120], [w * 0.86, d * 0.5, 75]]) { const c = ell(cu, cv, r, r, 20); M.plan.push({ pts: c }); M.lines.push(...ring3(c, 926)); } },
     kevier: (w, d, M, it) => { const mu = it.k === 'D' ? (u) => w - u : (u) => u; M.h = 921; M.solids.push({ pts: rect(0, 0, w, d), z0: 919, z1: 921 }); const bac = rect(mu(50), 70, mu(w * 0.52), d - 70); M.plan.push({ pts: bac }); M.lines.push(...ring3(bac, 922)); for (let k = 1; k <= 5; k++) { const v = 90 + ((d - 180) * k) / 6; M.plan.push({ pts: [[mu(w * 0.58), v], [mu(w - 50), v]], open: true }); M.lines.push([[mu(w * 0.58), v, 922], [mu(w - 50), v, 922]]); } tap(mu(w * 0.29), d - 35, 921, M); },
+    /* chaise Bianca : 4 pieds ronds en carré de 32 cm, ceinture d'assise, coussin rond en bouclé (dessus à 51 cm), pieds arrière prolongés
+       jusqu'au dossier cintré de 16 cm aux bouts arrondis, fixé derrière eux ; le dossier est à v = d */
+    bianca: (w, d, M, it, sh) => {
+      const c = PL.biancaCfg(sh), WD = PL.BIANCA.wood.find((x) => x[0] === c.wood)[2], FB = PL.BIANCA.fab.find((x) => x[0] === c.fab)[2], cu = w / 2, cv = d / 2, k = Math.min(142, w / 2 - 30, d / 2 - 30), r = 18, H = 765;
+      const se = (a, b, inset, n = 40) => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2, ct = Math.cos(t), st = Math.sin(t); return [cu + Math.sign(ct) * Math.pow(Math.abs(ct), 2 / 2.6) * (a - inset), cv + Math.sign(st) * Math.pow(Math.abs(st), 2 / 2.6) * (b - inset)]; }); /* coussin en super-ellipse */
+      M.h = H; M.outline = se(w / 2, d / 2, 0);
+      for (const [du, dv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) M.solids.push({ pts: ell(cu + du * k, cv + dv * k, r, r, 14), z0: 0, z1: dv > 0 ? 735 : 440, round: true, col: WD });
+      const rail = (u0, v0, u1, v1) => M.solids.push({ pts: rect(Math.min(u0, u1), Math.min(v0, v1), Math.max(u0, u1), Math.max(v0, v1)), z0: 375, z1: 440, col: WD });
+      rail(cu - k - 11, cv - k, cu - k + 11, cv + k); rail(cu + k - 11, cv - k, cu + k + 11, cv + k); rail(cu - k, cv - k - 11, cu + k, cv - k + 11); rail(cu - k, cv + k - 11, cu + k, cv + k + 11); /* ceinture */
+      M.solids.push({ pts: se(w / 2, d / 2, 8), z0: 440, z1: 455, col: WD }, { pts: se(w / 2, d / 2, 0), z0: 455, z1: 495, round: true, col: FB }, { pts: se(w / 2, d / 2, 18), z0: 495, z1: 510, round: true, col: FB }); /* contreplaqué, coussin, bord arrondi */
+      const Rb = 600, vi = cv + k + r + 2, vc = vi - Math.sqrt(Rb * Rb - k * k), hw = Math.min(210, w / 2 - 35), rr = 80, zm = H - 80, T = 15; /* dossier : arc de rayon 60 cm derrière les montants */
+      const at = (u, rad) => [u, vc + Math.sqrt(rad * rad - (u - cu) * (u - cu))], band = (ua, ub, n) => { const f = [], b = []; for (let i = 0; i <= n; i++) { const u = ua + ((ub - ua) * i) / n; f.push(at(u, Rb)); b.push(at(u, Rb + T)); } return f.concat(b.reverse()); };
+      const hc = hw - rr; M.solids.push({ pts: band(cu - hc, cu + hc, 16), z0: zm - rr, z1: zm + rr, round: true, col: WD }); /* partie droite du dossier, d'un seul tenant */
+      for (const sg of [-1, 1]) for (let i = 0; i < 16; i++) { const e0 = (rr * i) / 16, e1 = (rr * (i + 1)) / 16, em = (e0 + e1) / 2, dz = Math.sqrt(Math.max(0, rr * rr - em * em)), u0 = cu + sg * (hc + e0), u1 = cu + sg * (hc + e1);
+        M.solids.push({ pts: band(Math.min(u0, u1), Math.max(u0, u1), 1), z0: zm - dz, z1: zm + dz, col: WD, nl: true }); } /* bouts arrondis en fines tranches */
+      const prof = []; for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + (Math.PI * i) / 12; prof.push([cu + hc + rr * Math.cos(a), zm + rr * Math.sin(a)]); } for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 + (Math.PI * i) / 12; prof.push([cu - hc + rr * Math.cos(a), zm + rr * Math.sin(a)]); }
+      for (let i = 0; i < prof.length; i++) { const [ua, za] = prof[i], [ub, zb] = prof[(i + 1) % prof.length]; M.lines.push([[ua, at(ua, Rb)[1] - 1, za], [ub, at(ub, Rb)[1] - 1, zb]]); } /* contour du dossier */
+      const arc = Array.from({ length: 13 }, (_, i) => { const u = cu - hw + (2 * hw * i) / 12; return [u, vc + Math.sqrt(Rb * Rb - (u - cu) * (u - cu))]; }); M.plan.push({ pts: arc, open: true }, { pts: arc.map(([u, v]) => [u, v + T]).reverse().concat([]), open: true }, { pts: se(w / 2, d / 2, 18) });
+    },
     /* Primalight : caisson blanc, façades de 18 mm à joints de 3 mm, poignées barres en métal brossé ; la façade est à v = 0, le dos au mur (v = d) */
     prima: (w, d, M, it, sh) => {
       const WH = '#f0efeb', P = it.pr, hg = sh && sh.hg === 'd' ? 'd' : 'g', T = 18, gap = 3;
@@ -3519,6 +3540,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   PL.primaHaut = (sh) => Math.max(600, Math.min(2400, ((sh && +sh.az) || 145) * 10));
   PL.RIGA = { col: [['blanc', 'Blanc', '#ecebe6'], ['noir', 'Noir', '#2c2c2e']], tap: [['chrome', 'Mitigeur chromé'], ['noir', 'Mitigeur noir'], ['sans', 'Sans mitigeur']] };
   PL.rigaCfg = (sh) => { const t = (sh && sh.rg) || {}; return { col: PL.RIGA.col.some((x) => x[0] === t.col) ? t.col : 'blanc', tap: PL.RIGA.tap.some((x) => x[0] === t.tap) ? t.tap : 'chrome' }; };
+  /* chaise Bianca : bois et tissu (sh.bi) */
+  PL.BIANCA = { wood: [['naturel', 'Chêne naturel', '#c8955c'], ['fonce', 'Bois foncé', '#6e4a2f']], fab: [['creme', 'Bouclé beige crème', '#e5dfd3'], ['sauge', 'Bouclé vert sauge', '#9ca58b'], ['ble', 'Bouclé brun blé', '#a8865f']] };
+  PL.biancaCfg = (sh) => { const t = (sh && sh.bi) || {}, ok = (k, v, d) => (PL.BIANCA[k].some((x) => x[0] === v) ? v : d); return { wood: ok('wood', t.wood, 'naturel'), fab: ok('fab', t.fab, 'creme') }; };
   /* lit Emma Original : coloris du tissu, matelas et oreillers affichés ou non (sh.em) */
   PL.EMMA = { col: [['beige', 'Beige', '#c9bfae'], ['gris', 'Gris foncé', '#4b4b4e']], mat: [['1', 'Avec matelas'], ['0', 'Sommier nu']] };
   PL.emmaCfg = (sh) => { const t = (sh && sh.em) || {}; return { col: PL.EMMA.col.some((x) => x[0] === t.col) ? t.col : 'beige', mat: t.mat !== '0' }; };
@@ -5716,6 +5740,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'azq': App.mutate(() => { s.az = +v; }); break;
       case 'lgt': App.mutate(() => { s.lgt = v; }); break;
       case 'phg': App.mutate(() => { s.hg = v; }); break;
+      case 'bia': { const [k, x] = v.split(':'); App.mutate(() => { s.bi = Object.assign({}, PL.biancaCfg(s), { [k]: x }); }); break; }
       case 'riga': { const [k, x] = v.split(':'), c = PL.rigaCfg(s); App.mutate(() => { s.rg = Object.assign({ col: c.col, tap: c.tap }, { [k]: x }); }); break; }
       case 'plh': { const it = PL.lib.furniture.find((x) => x.id === s.lib); if (it) App.mutate(() => { App.stack.resizeTo(s, (it.w * 10 * +v) / it.ph, (it.d * 10 * +v) / it.ph); s.ph = +v; }); break; }
       case 'plpot': App.mutate(() => { s.pot = v; }); break;
@@ -7430,6 +7455,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         h += `<h3>Finition du plan de travail</h3><div class="chips sm">${PL.PDT.map(([k, l, c]) => `<button data-a="pdt" data-v="${k}" aria-pressed="${f.key === k}"><span class="dc-sw" style="background:${c};width:14px;height:14px;margin-right:6px"></span>${l}</button>`).join('')}</div>${n > 1 ? `<div class="row"><button class="btn sm" data-a="pdtall">Appliquer aux ${n} plans de travail</button></div>` : ''}<p class="hint2">Bois massif en lamelles de 4 cm aboutées, veinage dans la longueur (visible dans la visite 3D, mode Rendu). Le bon de commande indique du chêne.</p>`; }
       if (it && it.m === 'plante') { const hh = PL.plantH(it, s) / 10, pt = s.pot || it.pot;
         h += `<h3>Hauteur</h3><div class="chips sm">${(it.phs || [it.ph]).map((v) => `<button data-a="plh" data-v="${v}" aria-pressed="${hh === v}">${v} cm</button>`).join('')}</div><h3>Pot</h3><div class="chips sm">${PL.POTS.map(([v, l]) => `<button data-a="plpot" data-v="${v}" aria-pressed="${pt === v}">${l}</button>`).join('')}</div><p class="hint2">Hauteur totale, pot compris. Silhouette simplifiée, à l'échelle${it.put ? ' ; elle se pose aussi sur un meuble' : ''}.</p>`; }
+      if (it && it.m === 'bianca') { const c = PL.biancaCfg(s), ch = (k, L) => `<div class="chips sm">${L.map((x) => `<button data-a="bia" data-v="${k}:${x[0]}" aria-pressed="${c[k] === x[0]}"><span class="ik-sw" style="background:${x[2]}"></span>${x[1]}</button>`).join('')}</div>`;
+        h += `<h3>Chaise Bianca</h3>${ch('wood', PL.BIANCA.wood)}${ch('fab', PL.BIANCA.fab)}<p class="hint2">49 × 44 cm, 76,5 cm de haut, assise à 51 cm. Chêne verni, coussin en bouclé sur contreplaqué, dossier cintré de 16 cm. Le dossier est du côté du dos de la chaise sur le plan ; « Pivoter » la tourne face à la table.</p>`; }
       if (it && it.m === 'prima') { const hg = s.hg === 'd' ? 'd' : 'g';
         if (it.pr !== 'evier80') h += `<h3>Porte</h3><div class="chips sm">${[['g', 'Charnières à gauche'], ['d', 'Charnières à droite']].map(([v, l]) => `<button data-a="phg" data-v="${v}" aria-pressed="${hg === v}">${l}</button>`).join('')}</div>`;
         if (it.pr === 'haut60') { const z0 = PL.primaHaut(s) / 10; h += `<h3>Hauteur de pose</h3><div class="field"><label>Bas du meuble au-dessus du sol</label><div class="unit"><input data-c="az" inputmode="decimal" value="${fmt(z0 * 10)}"><span>cm</span></div></div><div class="chips sm">${[130, 140, 145, 150, 160].map((v) => `<button data-a="azq" data-v="${v}" aria-pressed="${Math.abs(z0 - v) < 0.5}">${v}</button>`).join('')}</div><p class="hint2">Haut du meuble à ${fmt(z0 * 10 + 600)} cm. Au-dessus d'un plan de travail à 88 cm, on laisse souvent 55 à 60 cm : bas du meuble vers 145 cm.</p>`; }
@@ -9022,6 +9049,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'kingston') return hexLin('#d0aa7a'); // chêne clair
     if (it.m === 'emma') return hexLin(PL.EMMA.col.find((x) => x[0] === PL.emmaCfg(s).col)[2]); /* tissu du lit Emma */
     if (it.m === 'walia') return hexLin('#c09062'); /* placage chêne */
+    if (it.m === 'bianca') return hexLin(PL.BIANCA.fab.find((x) => x[0] === PL.biancaCfg(s).fab)[2]); /* bouclé de la chaise */
     if (it.m === 'prima') return hexLin('#f0efeb'); /* blanc mat Primalight */
     if (it.m === 'riga') return hexLin(PL.RIGA.col.find((x) => x[0] === PL.rigaCfg(s).col)[2]); /* granit */
     if (it.m === 'lightess') return hexLin(PL.LIGHTESS.find((x) => x[0] === PL.lightessCfg(s))[2]); /* métal de l'applique */

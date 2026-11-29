@@ -726,6 +726,7 @@
       case 'azq': App.mutate(() => { s.az = +v; }); break;
       case 'lgt': App.mutate(() => { s.lgt = v; }); break;
       case 'phg': App.mutate(() => { s.hg = v; }); break;
+      case 'bia': { const [k, x] = v.split(':'); App.mutate(() => { s.bi = Object.assign({}, PL.biancaCfg(s), { [k]: x }); }); break; }
       case 'riga': { const [k, x] = v.split(':'), c = PL.rigaCfg(s); App.mutate(() => { s.rg = Object.assign({ col: c.col, tap: c.tap }, { [k]: x }); }); break; }
       case 'plh': { const it = PL.lib.furniture.find((x) => x.id === s.lib); if (it) App.mutate(() => { App.stack.resizeTo(s, (it.w * 10 * +v) / it.ph, (it.d * 10 * +v) / it.ph); s.ph = +v; }); break; }
       case 'plpot': App.mutate(() => { s.pot = v; }); break;
