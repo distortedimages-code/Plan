@@ -2273,6 +2273,11 @@ details[open] summary::after{content:"–"}
     F('cassian', 'Luminaires', 'Applique Lindby Cassian 32 cm, plâtre blanc', 32, 12, { short: 'Applique', m: 'cassian', ceil: true, lum: { lm: 470 }, ref: 'H 13 · P 12 · E14 · éclaire vers le haut et le bas · hauteur réglable' }),
     F('boho', 'Luminaires', 'Plafonnier Boho beige/jute Ø 80', 80, 80, { short: 'Plafonnier', m: 'boho', ceil: true, lum: { lm: 1055 }, ref: 'H 28 · tissu et jute · E27 · Ø 40 ou 60 dans la fiche' }),
     F('stefania', 'Luminaires', 'Plafonnier Lindby Stefania 3 lampes Ø 46, noir/or', 46, 46, { short: 'Plafonnier', m: 'stefania', ceil: true, lum: { lm: 1410 }, ref: 'luminaire.fr 9621465 · H 9,5 · métal et verre blanc · 3 × E14 · 5 ou 6 lampes dans la fiche' }),
+    // lampes de chevet (à poser sur un chevet, une commode, un bureau…) : cotes IKEA (ÅRSTID, LAMPAN, NYMÅNE) et La Redoute (AGATHILDA)
+    F('arstid', 'Luminaires', 'Lampe de chevet ÅRSTID, abat-jour blanc (IKEA)', 22, 22, { short: 'ÅRSTID', m: 'lampe', lp: 'arstid', put: true, lum: { lm: 806 }, ref: 'H 55 · abat-jour Ø 22 · pied Ø 15 · E27' }),
+    F('lampan', 'Luminaires', 'Lampe de chevet LAMPAN blanche (IKEA)', 19, 19, { short: 'LAMPAN', m: 'lampe', lp: 'lampan', put: true, lum: { lm: 250 }, ref: 'H 29 · abat-jour Ø 19 · pied Ø 13 · E14' }),
+    F('nymane', 'Luminaires', 'Lampe de chevet NYMÅNE blanche (IKEA)', 24, 24, { short: 'NYMÅNE', m: 'lampe', lp: 'nymane', put: true, lum: { lm: 806 }, ref: 'H 33 · Ø 24 · pied Ø 18 · verre dépoli dessus et dessous' }),
+    F('agathilda', 'Luminaires', 'Lampe champignon AGATHILDA, opaline et marbre (La Redoute)', 22.3, 22.3, { short: 'AGATHILDA', m: 'lampe', lp: 'agathilda', put: true, lum: { lm: 450 }, ref: 'H 27 · chapeau Ø 22,3 × 12,8 · pied Ø 6,9 · G9' }),
     F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
@@ -2516,6 +2521,7 @@ details[open] summary::after{content:"–"}
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
     rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env),
     stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
+    lampe: (w, d, M, it, sh) => lampe(w, d, M, it, sh),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
     kingston: (w, d, M, it, sh) => kingston(w, d, M, sh),
@@ -2693,6 +2699,7 @@ details[open] summary::after{content:"–"}
       if (inn) { M.lines.push(...inn.map((p, k2) => { const q = inn[(k2 + 1) % inn.length]; return [[p[0], -1, p[1]], [q[0], -1, q[1]]]; }));
         const iw = w - 2 * fr, ih = Hm - 2 * fr; for (const [a0, b0, a1, b1] of [[0.18, 0.55, 0.42, 0.78], [0.3, 0.42, 0.62, 0.72]]) M.lines.push([[fr + iw * a0, -1, z0 + fr + ih * b0], [fr + iw * a1, -1, z0 + fr + ih * b1]]); }
       M.plan.push({ pts: [[0, d / 2], [w, d / 2]], open: true });
+      if (sh && sh.halo) { M.halo = { face: out, u0: 0, u1: w, z0, z1: z0 + Hm, v: d, shape: mi.shape, r: mi.r || 80 }; M.lamps = [{ u: w / 2, v: -90, z: cz, kind: 'point', part: 1 }]; } // rétroéclairage LED : halo sur le mur et un peu de lumière devant
     },
     // pied d'enceinte : embase, colonne, plateau 20 × 23 cm ; le plateau monte pour mettre le tweeter à hauteur d'oreille
     pied: (w, d, M, it, sh) => {
@@ -2874,7 +2881,7 @@ details[open] summary::after{content:"–"}
   /* ---------- luminaires (luminaire.fr) : M.glow = parties qui s'illuminent (tissu, diffuseur), M.lamps = sources de lumière pour la visite en mode Rendu ---------- */
   PL.lumState = (s) => { const q = (s && s.lum) || {}, k = +q.k || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
   PL.stefN = (D) => (D < 520 ? 3 : D < 630 ? 5 : 6); // Stefania : 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68
-  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
+  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : it && it.m === 'mir' ? 600 : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
   PL.wallLampZ = (sh, def = 175) => Math.max(300, Math.min(2800, ((sh && +sh.az) || def) * 10)); // centre d'une applique au-dessus du sol (mm)
   PL.bohoH = (D) => Math.round(80 + 0.25 * D); // 280 mm pour Ø 800 ; autres diamètres à l'échelle
   // demi-lune : corde ch le long du mur (v = d), flèche sag vers la pièce
@@ -2917,6 +2924,30 @@ details[open] summary::after{content:"–"}
       M.plan.push({ pts: rot(ell(65, 0, 65, 38, 16), at, base), dash: true });
     }
     M.lamps = [{ u: cu, v: cv, z: C - 85, kind: 'point', part: 1 }];
+  }
+  // lampes de chevet posées (z = 0 au plateau du support) : pied, tige, abat-jour en tissu, plastique, verre ou opaline qui s'illumine
+  const disc = (cu, cv, r, z0, z1, col, n = 20) => ({ pts: ell(cu, cv, r, r, n), z0, z1, round: true, col });
+  function lampe(w, d, M, it, sh) {
+    const cu = w / 2, cv = d / 2, k = it.lp; M.fill = false; M.outline = ell(cu, cv, Math.min(w, d) / 2, Math.min(w, d) / 2, 28); M.plan.push({ pts: M.outline }); lumCross(M, cu, cv, Math.min(w, d) / 4);
+    const S = (q) => M.solids.push(q), Gl = (q, kk, col) => M.glow.push(Object.assign(q, { k: kk, col }));
+    if (k === 'arstid') { // pied et tige laiton (ou nickel), abat-jour cylindre en polyester blanc de 22 cm sur 22
+      const met = sh && sh.fin === 'nickel' ? '#b9bcbf' : '#b8945a'; M.h = 550;
+      S(disc(cu, cv, 75, 0, 14, met)); S(disc(cu, cv, 9, 14, 345, met, 12)); S(disc(cu, cv, 14, 330, 345, met, 12));
+      Gl(disc(cu, cv, 110, 330, 550, null, 32), 0.95, '#f2eee6');
+      M.lamps = [{ u: cu, v: cv, z: 320, kind: 'spot', dir: -1, angle: 1.05, part: 0.55, gain: 1.6 }, { u: cu, v: cv, z: 560, kind: 'spot', dir: 1, angle: 0.95, part: 0.45, gain: 1.6 }];
+    } else if (k === 'lampan') { // pied conique en plastique blanc, abat-jour conique qui s'illumine tout entier
+      M.h = 290; S(disc(cu, cv, 65, 0, 40, '#f1f0ec')); S(disc(cu, cv, 48, 40, 80, '#f1f0ec')); S(disc(cu, cv, 30, 80, 115, '#f1f0ec'));
+      Gl(disc(cu, cv, 95, 115, 175, null, 28), 1.0, '#f6f3ec'); Gl(disc(cu, cv, 80, 175, 235, null, 26), 1.0, '#f6f3ec'); Gl(disc(cu, cv, 62, 235, 290, null, 24), 1.0, '#f6f3ec');
+      M.lamps = [{ u: cu, v: cv, z: 300, kind: 'point', part: 1 }];
+    } else if (k === 'nymane') { // pied et dôme en métal blanc, verre dépoli dessus et dessous : la lumière part vers le haut et vers le bas
+      M.h = 330; S(disc(cu, cv, 90, 0, 18, '#ecebe7')); S(disc(cu, cv, 9, 18, 200, '#ecebe7', 12)); S(disc(cu, cv, 120, 212, 312, '#ecebe7', 32));
+      Gl(disc(cu, cv, 112, 200, 212, null, 30), 1.7, '#f6f4ef'); Gl(disc(cu, cv, 108, 312, 330, null, 30), 1.7, '#f6f4ef');
+      M.lamps = [{ u: cu, v: cv, z: 190, kind: 'spot', dir: -1, angle: 1.1, part: 0.5, gain: 1.6 }, { u: cu, v: cv, z: 340, kind: 'spot', dir: 1, angle: 1.1, part: 0.5, gain: 1.6 }];
+    } else { // AGATHILDA : pied en marbre noir, chapeau de champignon en opaline
+      M.h = 270; S(disc(cu, cv, 34.5, 0, 142, '#2c2b2a', 16)); const R = Math.min(w, d) / 2;
+      for (const [z0, z1, f] of [[142, 172, 1], [172, 205, 0.96], [205, 235, 0.84], [235, 256, 0.64], [256, 270, 0.38]]) Gl(disc(cu, cv, R * f, z0, z1, null, 30), 1.2, '#f6f4ef');
+      M.lamps = [{ u: cu, v: cv, z: 185, kind: 'point', part: 1 }];
+    }
   }
   // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
   function rondo(w, d, M, env) {
@@ -5305,7 +5336,10 @@ details[open] summary::after{content:"–"}
       case 'tvzq': App.mutate(() => { s.tvz = +v; }); break;
       case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
       case 'miroir': App.mutate(() => { s.miroir = v === '1'; }); break;
+      case 'lfin': App.mutate(() => { s.fin = v; }); break;
+      case 'mhalo': App.mutate(() => { s.halo = v === '1'; }); break;
       case 'azq': App.mutate(() => { s.az = +v; }); break;
+      case 'azref': App.mutate(() => { if (v === 'marche') { s.azRef = 'marche'; if (!s.az || +s.az === 175) s.az = 190; } else { delete s.azRef; if (+s.az > 200) s.az = 175; } }); break;
       case 'lon': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { on: v === '1' }); }); break;
       case 'lkq': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +v }); }); break;
       case 'lumd': App.mutate(() => { App.stack.resizeTo(s, +v * 10, +v * 10); if (/Ø \d+/.test(s.name || '')) s.name = s.name.replace(/Ø \d+/, 'Ø ' + v); if (s.lib === 'stefania') s.name = s.name.replace(/\d+ lampes/, PL.stefN(+v * 10) + ' lampes'); }); break;
@@ -6994,18 +7028,24 @@ details[open] summary::after{content:"–"}
       if (it && it.m === 'walkin' && !(it.wi && it.wi.glass)) h += `<p class="hint2">Receveur seul, à fleur du carrelage, bonde centrée. La taille se règle dans Dimensions ; ajoutez une « Vitre de douche fixe » à part et posez-la où vous voulez.</p>`;
       if (it && it.m === 'harper') { const st = PL.harperState(s);
         h += `<h3>Canapé Harper</h3><div class="chips">${[['g', 'Méridienne à gauche'], ['d', 'Méridienne à droite']].map(([v, l]) => `<button data-a="mer" data-v="${v}" aria-pressed="${st.mer === v}">${l}</button>`).join('')}</div><div class="chips">${[['0', 'Canapé'], ['1', 'Couchage déplié']].map(([v, l]) => `<button data-a="lit" data-v="${v}" aria-pressed="${st.lit === (v === '1')}">${l}</button>`).join('')}</div><p class="hint2">Couchage de 140 × 205 cm : la banquette se tire vers l'avant et on retire les coussins de dossier. Coffre de rangement dans la méridienne. Gauche et droite s'entendent face au canapé.</p>`; }
-      if (it && it.m === 'cassian') { const zc = PL.wallLampZ(s);
-        h += `<h3>Hauteur de l'applique</h3><div class="field"><label>Centre au-dessus du sol</label><div class="unit"><input data-c="az" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${[150, 160, 170, 175, 180, 190, 200].map((v) => `<button data-a="azq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div><p class="hint2">Haut à ${fmt(zc + 65)} cm, bas à ${fmt(zc - 65)} cm. On pose souvent une applique entre 160 et 180 cm (plus bas à côté d'un lit, vers 120 à 140).</p>`; }
+      if (it && it.m === 'cassian') { const zc = PL.wallLampZ(s), su = App.fps && App.fps.stepUnder ? App.fps.stepUnder(s) : null, mk = !!(su && s.azRef === 'marche');
+        h += `<h3>Hauteur de l'applique</h3>`;
+        if (su) h += `<div class="chips sm">${[['sol', 'Depuis le sol'], ['marche', 'Depuis les marches']].map(([v, l]) => `<button data-a="azref" data-v="${v}" aria-pressed="${(v === 'marche') === mk}">${l}</button>`).join('')}</div>`;
+        h += `<div class="field"><label>${mk ? 'Centre au-dessus de la marche' : 'Centre au-dessus du sol'}</label><div class="unit"><input data-c="az" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${(mk ? [170, 180, 190, 200, 210, 220] : [150, 160, 170, 175, 180, 190, 200]).map((v) => `<button data-a="azq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>`;
+        if (mk) { const zs = Math.round(su.z / 10), tot = zc + su.z; h += `<p class="hint2">Contre l'escalier, au droit de la marche ${su.k + 1} sur ${su.n} en partant du bas (dessus à ${fmt(Math.abs(su.z))} cm ${su.down ? 'sous le' : 'au-dessus du'} sol de l'étage). Centre de l'applique à ${fmt(tot)} cm ${tot < 0 ? 'sous le' : 'au-dessus du'} sol de l'étage${zs > 0 && tot > (S.p.floors.find((f) => f.id === s.floor) || {}).ceiling * 10 ? ', dans la trémie' : ''}. Elle suit la marche si vous la faites glisser le long du mur. Dans un escalier, on la pose souvent entre 180 et 200 cm au-dessus des marches.</p>`; }
+        else h += `<p class="hint2">Haut à ${fmt(zc + 65)} cm, bas à ${fmt(zc - 65)} cm. On pose souvent une applique entre 160 et 180 cm (plus bas à côté d'un lit, vers 120 à 140).${su ? ' Elle est contre l\'escalier : « Depuis les marches » mesure la hauteur depuis la marche en dessous.' : ''}</p>`; }
       if (it && it.m === 'stefania') { const f = frame(s), D = f ? Math.round(Math.min(f.w, f.d) / 10) : it.w, n = PL.stefN(D * 10);
         h += `<h3>Modèle</h3><div class="chips sm">${[[3, 46], [5, 58], [6, 68]].map(([k, v]) => `<button data-a="lumd" data-v="${v}" aria-pressed="${n === k}">${k} lampes · Ø ${v}</button>`).join('')}</div><p class="hint2">${n} tulipes de verre blanc (E14), 9,5 cm sous le plafond${n > 3 ? ' (hauteur supposée comme le 3 lampes)' : ''}.</p>`; }
       if (it && (it.m === 'boho' || it.m === 'rondo')) { const f = frame(s), D = f ? Math.round(Math.min(f.w, f.d) / 10) : it.w, sizes = it.m === 'boho' ? [40, 60, 80] : [30, 45, 50, 60, 80];
         h += `<h3>Diamètre</h3><div class="chips sm">${sizes.map((v) => `<button data-a="lumd" data-v="${v}" aria-pressed="${Math.abs(D - v) < 1}">Ø ${v}</button>`).join('')}</div><p class="hint2">${it.m === 'boho' ? `Ø ${D} × ${fmt(PL.bohoH(D * 10))} cm. Seul le Ø 80 × 28 est au catalogue : les autres tailles sont à l'échelle.` : `Ø ${D} × 13 cm (hauteur relevée pour les Ø 50 et 80).`}</p>`; }
-      if (it && it.lum) { const f = frame(s), q = PL.lumState(s), lm = PL.lumNominal(it, f ? f.w : it.w * 10, f ? f.d : it.d * 10), kn = q.k <= 2900 ? 'chaud' : q.k <= 3500 ? 'blanc chaud' : q.k <= 4500 ? 'neutre' : 'froid';
+      if (it && it.lp === 'arstid') h += `<h3>Pied</h3><div class="chips">${[['laiton', 'Laiton'], ['nickel', 'Nickelé']].map(([v, l]) => `<button data-a="lfin" data-v="${v}" aria-pressed="${(s.fin || 'laiton') === v}">${l}</button>`).join('')}</div>`;
+      if (it && it.m === 'mir') h += `<h3>Éclairage du miroir</h3><div class="chips">${[['0', 'Sans éclairage'], ['1', 'LED derrière (halo)']].map(([v, l]) => `<button data-a="mhalo" data-v="${v}" aria-pressed="${!!s.halo === (v === '1')}">${l}</button>`).join('')}</div><p class="hint2">Un ruban LED derrière le miroir dessine un halo de lumière sur le mur, visible dans la visite 3D en mode Rendu.</p>`;
+      if (it && (it.lum || (it.m === 'mir' && s.halo))) { const f = frame(s), q = PL.lumState(s), lm = PL.lumNominal(it, f ? f.w : it.w * 10, f ? f.d : it.d * 10), kn = q.k <= 2900 ? 'chaud' : q.k <= 3500 ? 'blanc chaud' : q.k <= 4500 ? 'neutre' : 'froid';
         h += `<h3>Lumière</h3><div class="chips">${[['1', 'Allumée'], ['0', 'Éteinte']].map(([v, l]) => `<button data-a="lon" data-v="${v}" aria-pressed="${q.on === (v === '1')}">${l}</button>`).join('')}</div>`
           + `<div class="field"><label>Chaleur · ${q.k} K, ${kn}</label><input type="range" min="2200" max="6500" step="100" value="${q.k}" data-c="lk" aria-label="Température de couleur"></div>`
           + `<div class="chips sm">${[[2700, '2700 K'], [3000, '3000 K'], [4000, '4000 K'], [5000, '5000 K'], [6500, '6500 K']].map(([v, l]) => `<button data-a="lkq" data-v="${v}" aria-pressed="${q.k === v}">${l}</button>`).join('')}</div>`
           + `<div class="field"><label>Intensité · ${q.i} %</label><input type="range" min="5" max="100" step="5" value="${q.i}" data-c="li" aria-label="Intensité"></div>`
-          + `<p class="hint2">Environ ${Math.round((lm * q.i) / 100)} lumens${it.m === 'pendel3' ? '' : ' (ampoule au choix, non fournie)'}. On voit la lumière dans la visite 3D en mode Rendu : le bouton Lumières y règle aussi le moment de la journée.</p>`; }
+          + `<p class="hint2">Environ ${Math.round((lm * q.i) / 100)} lumens${it.m === 'pendel3' || it.m === 'mir' ? '' : ' (ampoule au choix, non fournie)'}. On voit la lumière dans la visite 3D en mode Rendu : le bouton Lumières y règle aussi le moment de la journée.</p>`; }
       if (it && it.m === 'billy') { const f = frame(s), c = PL.billyCfg(it, s, f ? f.w : it.w * 10), Wt = c.mods.reduce((a, m) => a + m.w, 0), dr = PL.billyDoors(c);
         h += `<h3>${esc(PL.billyName(c).replace(' (IKEA)', ''))}</h3><div class="chips">${[106, 202].map((v) => `<button data-a="byh" data-v="${v}" aria-pressed="${c.h === v}">${v} cm</button>`).join('')}${c.h === 202 ? `<button data-a="bytop" data-v="${c.top ? 0 : 1}" aria-pressed="${c.top}">Surmeuble + 35</button>` : ''}</div>`
           + `<div class="chips sm">${PL.BILLY_COL.map(([v, l]) => `<button data-a="bycol" data-v="${v}" aria-pressed="${c.col === v}">${l}</button>`).join('')}</div>`
@@ -7886,6 +7926,7 @@ details[open] summary::after{content:"–"}
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
       for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round);
+      if (PH && M.halo) st.halos.push({ sid: s.id, f, h: M.halo, zo: ZO }); // miroir rétroéclairé : halo sur le mur
       if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1 }); } }
       return;
     }
@@ -7941,9 +7982,64 @@ details[open] summary::after{content:"–"}
       for (let it = 0; it < 28; it++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return (lo + hi) / 2;
     };
     const kOf = (p) => { const t = tOf(p); return t == null ? null : Math.max(0, Math.min(n - 1, Math.floor(t / step))); };
-    return { s, n, rise, base, top, pieces, risers, kOf, down, Hf };
+    const bot = fr.from(lay.path[0]), topP = fr.from(lay.path[lay.path.length - 1]), P = s.pts, ent = down ? topP : bot; let open = -1, od = Infinity;
+    for (let i = 0; i < P.length; i++) { const dd = G.distPointSeg(ent, P[i], P[(i + 1) % P.length]); if (dd < od) { od = dd; open = i; } }
+    return { s, n, rise, base, top, pieces, risers, kOf, tOf, L, bot, topP, open, down, Hf };
   };
 
+  /* marche sous un objet posé contre le mur d'un escalier (applique) : hauteur du dessus de la marche, depuis le sol de l'étage */
+  const stepAt = (s, list) => {
+    const c = G.centroid(s.pts); let best = null;
+    for (const m of list) {
+      const P = m.s.pts; let p = null;
+      if (G.pointInPoly(c, P)) p = c;
+      else { let bd = 400; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ab = G.sub(b, a), L2 = G.dot(ab, ab); if (L2 < 1) continue; const t = Math.max(0.02, Math.min(0.98, G.dot(G.sub(c, a), ab) / L2)), q = G.add(a, G.mul(ab, t)), dd = G.dist(c, q); if (dd < bd) { const ins = G.mul(outward(P, a, b), -30); bd = dd; p = G.add(q, ins); } } }
+      if (!p) continue; const k = m.kOf(p); if (k == null) continue; const dd = G.dist(c, p);
+      if (!best || dd < best.dd) best = { dd, k, n: m.n, z: m.top(k), down: m.down, stair: m.s };
+    }
+    return best;
+  };
+  /* l'escalier vu de l'autre étage : même volée, en haut (trémie, « descend ») ou en bas (« monte ») ; off : décalage du plan d'un étage à l'autre */
+  const lvl = (f) => f.level ?? 0;
+  const nextFloor = (fid, up) => { const f0 = S.p.floors.find((x) => x.id === fid); if (!f0) return null; return S.p.floors.filter((x) => (up ? lvl(x) > lvl(f0) : lvl(x) < lvl(f0))).sort((a, b) => (up ? lvl(a) - lvl(b) : lvl(b) - lvl(a)))[0] || null; };
+  /* une volée dessinée sur deux étages : si le départ n'a été réglé que d'un côté, l'autre le reprend (sinon un escalier en U peut partir du mauvais côté) */
+  const aligned = (s) => {
+    if (!s.stair || s.stair.userSet) return s; const down = s.stair.dir === 'descend', f = nextFloor(s.floor, !down); if (!f) return s;
+    const o = App.shapesOn(f.id).find((x) => x.kind === 'escalier' && x.stair && x.stair.userSet && x.stair.start && (x.stair.dir === 'descend') !== down && G.dist(G.centroid(x.pts), G.centroid(s.pts)) < 3000);
+    if (!o) return s; const off = G.sub(G.centroid(s.pts), G.centroid(o.pts));
+    return Object.assign({}, s, { stair: Object.assign({}, s.stair, { start: G.add(o.stair.start, off) }) });
+  };
+  const linkOf = (m, fid) => {
+    const f0 = S.p.floors.find((x) => x.id === fid); if (!f0) return null;
+    const f = nextFloor(fid, !m.down); if (!f) return null;
+    const Hf2 = (f.ceiling || 250) * 10 + SLAB; let best = null;
+    for (const o of App.shapesOn(f.id)) {
+      if (o.kind !== 'escalier' || (o.stair && o.stair.dir === 'descend') === m.down) continue; const m2 = stairModel(aligned(o), Hf2); if (!m2) continue;
+      const a = G.sub(m2.bot, m.bot), b = G.sub(m2.topP, m.topP), off = G.mul(G.add(a, b), 0.5), dd = Math.hypot(off.x, off.y) + G.dist(a, b);
+      if (dd < 4000 && (!best || dd < best.dd)) best = { dd, m2, off, rev: G.dist(a, b) > 0.6 * m.L };
+    }
+    return { f, Hf2, m2: best && !best.rev ? best.m2 : null, off: best ? best.off : { x: 0, y: 0 } };
+  };
+  const onStair = (p) => { if (!p || !st.stairs) return null; for (const m of st.stairs) if (G.pointInPoly(p, m.s.pts)) { const t = m.tOf(p); return { m, t, z: t == null ? null : m.base + (m.Hf * t) / m.L }; } return null; };
+  /* au milieu de la volée (ou au bout s'il n'y a pas d'escalier en face), on passe à l'étage relié */
+  const stairHop = () => {
+    const o = onStair(st.pos); if (!o || o.t == null || (st.hopP && G.dist(st.pos, st.hopP) < 350)) return; st.hopP = null;
+    const { m, t } = o, k = linkOf(m, st.fid); if (!k) return;
+    const go = k.m2 ? (m.down ? t < 0.45 * m.L : t > 0.55 * m.L) : (m.down ? t < 250 : t > m.L - 250); if (!go) return;
+    let p = G.add(st.pos, k.off);
+    if (!k.m2) { const e = m.down ? m.bot : m.topP, d = G.norm(G.sub(e, m.down ? m.topP : m.bot)); p = G.add(G.add(e, G.mul(d, 450)), k.off); }
+    const rel = st.eye - o.z; setFloor(k.f.id, null, p);
+    if (!k.m2 && (!walkable(st.pos) || onStair(st.pos) || clearance(st.pos) < RAD)) { // pas de trémie dessinée de ce côté : on sort à côté
+      let q = null; for (let r = 150; r <= 3000 && !q; r += 150) for (let a = 0; a < 24; a++) { const c = { x: p.x + Math.cos((a * Math.PI) / 12) * r, y: p.y + Math.sin((a * Math.PI) / 12) * r }; if (walkable(c) && !onStair(c) && clearance(c) > RAD + 20) { q = c; break; } }
+      if (q) st.pos = q;
+    }
+    st.hopP = Object.assign({}, st.pos); const o2 = onStair(st.pos); st.eye = (o2 && o2.z != null ? o2.z : 0) + rel; st.fz = o2 && o2.z != null ? o2.z : 0;
+    App.toast && App.toast(k.f.name);
+  };
+  V.stepUnder = (s) => {
+    const f = S.p.floors.find((x) => x.id === s.floor); if (!f) return null; const Hf = (f.ceiling || 250) * 10 + SLAB;
+    return stepAt(s, App.shapesOn(s.floor).filter((o) => o.kind === 'escalier').map((o) => stairModel(aligned(o), Hf)).filter(Boolean));
+  };
   const buildStair = (B, m, Hc, rooms) => {
     const { s, pieces, risers, top, base, down, Hf } = m, P = s.pts, COL = st.C.stair;
     for (const pc of pieces) fill(B, pc.poly, [], () => top(pc.k), [0, 1, 0], COL);
@@ -8189,11 +8285,11 @@ details[open] summary::after{content:"–"}
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.lumList = []; st.lights = []; st.envMats = [];
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
-    const stairs = shapes.filter((s) => s.kind === 'escalier').map((s) => stairModel(s, Hf)).filter(Boolean); st.stairs = stairs;
+    const stairs = shapes.filter((s) => s.kind === 'escalier').map((s) => stairModel(aligned(s), Hf)).filter(Boolean); st.stairs = stairs;
     const ups = stairs.filter((m) => !m.down).map((m) => m.s.pts), downs = stairs.filter((m) => m.down).map((m) => m.s.pts);
     const uvf = (p) => [(p.x - bb.x0) / (bb.x1 - bb.x0), (p.y - bb.y0) / (bb.y1 - bb.y0)];
     const fps0 = shapes.filter((z) => z.kind === 'plafond' && z.drop > 0);
@@ -8237,11 +8333,16 @@ details[open] summary::after{content:"–"}
       }
     }
     for (const m of stairs) buildStair(B, m, Hc0, rooms);
+    for (const m of stairs) { // appliques accrochées dans la cage, posées depuis l'autre étage : on les voit aussi d'ici
+      const k = linkOf(m, fid); if (!k || !k.m2) continue;
+      for (const s of App.shapesOn(k.f.id)) { if (s.azRef !== 'marche' || s.kind !== 'meuble') continue; const u = stepAt(s, [k.m2]); if (!u) continue;
+        const c = Object.assign({}, s, { pts: s.pts.map((q) => G.sub(q, k.off)) }); ZO = u.z + (m.down ? -k.m2.Hf : m.Hf); furniture(BF, c, Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0; }
+    }
     for (const s of shapes) if (['meuble', 'poteau', 'forme', 'exclusion'].includes(s.kind)) {
-      const home = rooms.find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)); ZO = App.stack ? App.stack.zOf(s) : 0; furniture(BF, s, home ? App.feat.ceiling(home) * 10 : Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0;
+      const home = rooms.find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)); ZO = App.stack ? App.stack.zOf(s) : 0; if (s.azRef === 'marche') { const u = stepAt(s, stairs); if (u) ZO += u.z; } furniture(BF, s, home ? App.feat.ceiling(home) * 10 : Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0;
       if (!(s.kind === 'exclusion' && s.lib === 'tremie') && !/^douche/.test(s.lib || '') && !(App.stack && App.stack.ceil(s))) for (let i = 0; i < s.pts.length; i++) st.segs.push([s.pts[i], s.pts[(i + 1) % s.pts.length]]);
     }
-    for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]);
+    for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) if (i !== m.open) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]); // on entre dans l'escalier par le bas (ou par l'arrivée, à l'étage)
     st.segs.push(...st.leaves);
     // dehors : un sol à perte de vue
     const lvl = f.level || 0, gy = lvl > 0 ? -lvl * Hf - 150 : -150, cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2, E = 90000;
@@ -8263,7 +8364,7 @@ details[open] summary::after{content:"–"}
     for (const o of meshes) { o.castShadow = !o.userData.glow; o.receiveShadow = true; } // tissu et diffuseurs laissent passer la lumière de leur lampe
     const occ = new T.Mesh(geo(OC), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); occ.castShadow = true; // invisible : il ne fait que de l'ombre
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
-    if (PH) makeLights(grp); placeSun(); return true;
+    if (PH) { makeHalos(grp); makeLights(grp); } placeSun(); return true;
   };
 
   /* ---------- luminaires et lumière du jour (mode Rendu) ---------- */
@@ -8288,9 +8389,29 @@ details[open] summary::after{content:"–"}
     }
     applyLamps();
   };
+  /* halo d'un miroir rétroéclairé : dégradé doux de la forme du miroir, ajouté à la lumière du mur derrière lui */
+  const haloTex = (h, W, H, Gp) => {
+    const k = 256 / Math.max(W + 2 * Gp, H + 2 * Gp), c = document.createElement('canvas'); c.width = Math.ceil((W + 2 * Gp) * k); c.height = Math.ceil((H + 2 * Gp) * k);
+    const x = c.getContext('2d'), X = Gp * k - 10000, Y = Gp * k, w = W * k, hh = H * k;
+    const path = () => { x.beginPath(); if (h.shape === 'round') x.ellipse(X + w / 2, Y + hh / 2, w / 2, hh / 2, 0, 0, Math.PI * 2); else { const r = h.shape === 'pill' ? Math.min(w, hh) / 2 : h.shape === 'rrect' ? Math.min(h.r * k, w / 2, hh / 2) : 0; if (x.roundRect) x.roundRect(X, Y, w, hh, r); else x.rect(X, Y, w, hh); } };
+    x.fillStyle = '#fff'; x.shadowColor = '#fff'; x.shadowOffsetX = 10000; // seule l'ombre floue est dessinée, ramenée dans le cadre
+    for (const [b, a] of [[Gp * k * 0.95, 1], [Gp * k * 0.4, 0.85]]) { x.shadowBlur = b; x.globalAlpha = a; path(); x.fill(); }
+    return new T.CanvasTexture(c);
+  };
+  const makeHalos = (grp) => {
+    for (const H of st.halos) {
+      const { f, h } = H, W = h.u1 - h.u0, Hh = h.z1 - h.z0, Gp = Math.max(120, Math.min(260, Math.min(W, Hh) * 0.35)), v = h.v - 1;
+      const C = [[h.u0 - Gp, h.z0 - Gp, 0, 0], [h.u1 + Gp, h.z0 - Gp, 1, 0], [h.u1 + Gp, h.z1 + Gp, 1, 1], [h.u0 - Gp, h.z1 + Gp, 0, 1]], pos = [], uv = [];
+      for (const i of [0, 1, 2, 0, 2, 3]) { const [u, z, a, b] = C[i], p = f.at(u, v); pos.push(p.x / 1000, (z + H.zo) / 1000, -p.y / 1000); uv.push(a, b); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      const mat = new T.MeshBasicMaterial({ map: haloTex(h, W, Hh, Gp), color: 0x000000, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+      const me = new T.Mesh(g, mat); me.renderOrder = 2; grp.add(me); st.haloMeshes.push({ sid: H.sid, me, mat });
+    }
+  };
   const applyLamps = () => {
     if (!st || st.mode !== 'rendu') return; let tot = 0;
     for (const { o, L } of st.lights) { const q = lampQ(L.sid), c = kelvin(q.k), on = q.on ? q.i / 100 : 0; o.color.setRGB(c[0], c[1], c[2]); o.intensity = LAMP_I * (L.lm / 1000) * on * L.gain; tot += L.lm * on; }
+    for (const H of st.haloMeshes || []) { const q = lampQ(H.sid), c = kelvin(q.k), a = q.on ? (0.75 * q.i) / 100 : 0; H.mat.color.setRGB(c[0] * a, c[1] * a, c[2] * a); }
     for (const g of Object.values(st.glowB || {})) if (g.mat) { const q = lampQ(g.sid), c = kelvin(q.k), on = q.on ? q.i / 100 : 0; g.mat.emissive.setRGB(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); g.mat.emissiveIntensity = g.k * on; }
     st.bounce = Math.min(0.08, (tot / 1000) * 0.005); levels(); // lumière renvoyée par les murs, à peu près
   };
@@ -8327,7 +8448,7 @@ details[open] summary::after{content:"–"}
   /* ---------- déplacement : cercle contre segments, on glisse le long des murs ---------- */
   const closest = (p, a, b) => { const d = G.sub(b, a), l2 = G.dot(d, d); const t = l2 ? Math.max(0, Math.min(1, G.dot(G.sub(p, a), d) / l2)) : 0; return G.add(a, G.mul(d, t)); };
   const clearance = (p) => { let m = Infinity; for (const [a, b] of st.segs) m = Math.min(m, G.dist(p, closest(p, a, b))); return m; };
-  const walkable = (p) => st.rooms.some((r) => G.pointInPoly(p, r.pts)) || st.doors.some((q) => G.pointInPoly(p, q));
+  const walkable = (p) => st.rooms.some((r) => G.pointInPoly(p, r.pts)) || st.doors.some((q) => G.pointInPoly(p, q)) || (st.stairs || []).some((m) => G.pointInPoly(p, m.s.pts));
   const collide = (p) => { for (let it = 0; it < 4; it++) { let moved = false; for (const [a, b] of st.segs) { const q = closest(p, a, b), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy); if (d < RAD && d > 1e-6) { const k = (RAD - d) / d; p.x += dx * k; p.y += dy * k; moved = true; } } if (!moved) break; } return p; };
   const roomAt = (p) => st.rooms.find((r) => G.pointInPoly(p, r.pts));
   const ceilingAt = (p) => { const r = roomAt(p); if (!r) return (App.floor().ceiling || 250) * 10; let h = App.feat.ceiling(r) * 10; for (const z of st.slopes[r.id] || []) if (z.inside(p)) h = Math.min(h, z.hAt(p)); return h; };
@@ -8414,9 +8535,9 @@ details[open] summary::after{content:"–"}
     if (st.mode !== 'rendu') { R.setRenderTarget(st.rt); R.render(st.scene, st.cam); st.quad.material = st.post; R.setRenderTarget(target); R.render(st.pScene, st.pCam); return; }
     R.setRenderTarget(st.rtR); R.render(st.scene, st.cam);
     if (st.aoOK) { // passe des normales (sans ciel ni traits), puis occlusion en demi-résolution
-      const bg = st.scene.background, lv = st.lines ? st.lines.visible : false; st.scene.background = null; st.scene.overrideMaterial = st.normMat; if (st.lines) st.lines.visible = false;
+      const bg = st.scene.background, lv = st.lines ? st.lines.visible : false; st.scene.background = null; st.scene.overrideMaterial = st.normMat; if (st.lines) st.lines.visible = false; for (const H of st.haloMeshes || []) H.me.visible = false;
       R.setRenderTarget(st.rtN); R.setClearColor(0x8080ff, 1); R.clear(); R.render(st.scene, st.cam); R.setClearColor(0xffffff, 1);
-      st.scene.overrideMaterial = null; st.scene.background = bg; if (st.lines) st.lines.visible = lv;
+      st.scene.overrideMaterial = null; st.scene.background = bg; if (st.lines) st.lines.visible = lv; for (const H of st.haloMeshes || []) H.me.visible = true;
       const u = st.aoMat.uniforms; u.uProj.value.copy(st.cam.projectionMatrix); u.uInvProj.value.copy(st.cam.projectionMatrixInverse); st.quad.material = st.aoMat; R.setRenderTarget(st.rtAO); R.render(st.pScene, st.pCam); }
     const c = st.compMat.uniforms; c.uNear.value = st.cam.near; c.uFar.value = st.cam.far; c.uPx.value.set(1 / st.rtR.width, 1 / st.rtR.height); c.uAOpx.value.set(1 / st.rtAO.width, 1 / st.rtAO.height);
     st.quad.material = st.compMat; R.setRenderTarget(target); R.render(st.pScene, st.pCam);
@@ -8484,12 +8605,13 @@ details[open] summary::after{content:"–"}
   V.debug = () => st;
 
   const dispose = () => { if (!st.grp) return; st.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); st.scene.remove(st.grp); st.grp = null; };
-  const setFloor = (fid, roomId) => {
+  const setFloor = (fid, roomId, at) => {
     const prev = st.pos ? Object.assign({}, st.pos) : null; st.fid = fid; dispose(); st.sunBase = null;
     if (!build()) { st.rooms = []; st.segs = []; label(); App.toast && App.toast('Aucune pièce à visiter sur cet étage.'); return; }
     const sel = roomId ? st.rooms.find((r) => r.id === roomId) : null;
     const keep = !sel && prev && walkable(prev) && clearance(prev) > RAD ? prev : null;
-    if (keep) { st.pos = keep; st.eye = Math.min(st.eyeH, ceilingAt(keep) - 140); }
+    if (at) { st.pos = at; st.eye = Math.min(st.eyeH, ceilingAt(at) - 140); }
+    else if (keep) { st.pos = keep; st.eye = Math.min(st.eyeH, ceilingAt(keep) - 140); }
     else spawnIn(sel || st.rooms.slice().sort((a, b) => Math.abs(G.area(b.pts)) - Math.abs(G.area(a.pts)))[0]);
     st.el.querySelectorAll('[data-fl]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.fl === fid));
     const ld = st.el.querySelector('.fps-load'); if (ld) ld.remove();
@@ -8725,7 +8847,7 @@ details[open] summary::after{content:"–"}
     App.toast && App.toast(ok ? 'Prompt copié : collez-le avec l\'image dans l\'IA.' : 'Copie impossible ici.');
   };
 
-  const label = () => { const r = st.pos && roomAt(st.pos); const b = st.el.querySelector('.fps-room b'); const t = r ? r.name || 'Pièce' : 'Passage'; if (b.textContent !== t) b.textContent = t; };
+  const label = () => { const r = st.pos && roomAt(st.pos); const b = st.el.querySelector('.fps-room b'); const t = onStair(st.pos) ? 'Escalier' : r ? r.name || 'Pièce' : 'Passage'; if (b.textContent !== t) b.textContent = t; };
   const resize = () => {
     if (!st || st.cap) return; const w = window.innerWidth, h = window.innerHeight, pr = st.mode === 'rendu' ? Math.min(window.devicePixelRatio || 1, 1.5) : st.scale; st.R.setPixelRatio(pr); st.R.setSize(w, h, true);
     sizeTargets(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr))); st.cam.aspect = w / h; applyFov();
@@ -8778,9 +8900,9 @@ details[open] summary::after{content:"–"}
       const l = Math.hypot(fwd, side); if (l > 1) { fwd /= l; side /= l; }
       const sp = WALK * (k.ShiftLeft || k.ShiftRight ? 1.9 : 1) * dt, f = { x: -Math.sin(st.yaw), y: Math.cos(st.yaw) }, r = { x: Math.cos(st.yaw), y: Math.sin(st.yaw) };
       const old = st.pos, p = collide({ x: old.x + (f.x * fwd + r.x * side) * sp, y: old.y + (f.y * fwd + r.y * side) * sp });
-      if (walkable(p)) st.pos = p; st.dirty = true; label();
+      if (walkable(p)) st.pos = p; st.dirty = true; stairHop(); label();
     }
-    if (st.pos) { const target = Math.max(700, Math.min(st.eyeH, ceilingAt(st.pos) - 140)); if (Math.abs(target - st.eye) > 1) { st.eye += (target - st.eye) * Math.min(1, dt * 6); st.dirty = true; } }
+    if (st.pos) { const os = onStair(st.pos); if (os && os.z != null) st.fz = os.z; else if (!os) st.fz = 0; const target = os ? st.fz + st.eyeH : Math.max(700, Math.min(st.eyeH, ceilingAt(st.pos) - 140)); if (Math.abs(target - st.eye) > 1) { st.eye += (target - st.eye) * Math.min(1, dt * 6); st.dirty = true; } }
     if (!st.dirty || !st.pos) return; st.dirty = false;
     setCam(); renderFrame(null); drawMap();
     if (st.panelRoom !== (roomAt(st.pos) || {}).id) refreshPanel(); // les teintes du panneau suivent la pièce où l'on est

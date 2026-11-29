@@ -719,7 +719,10 @@
       case 'tvzq': App.mutate(() => { s.tvz = +v; }); break;
       case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
       case 'miroir': App.mutate(() => { s.miroir = v === '1'; }); break;
+      case 'lfin': App.mutate(() => { s.fin = v; }); break;
+      case 'mhalo': App.mutate(() => { s.halo = v === '1'; }); break;
       case 'azq': App.mutate(() => { s.az = +v; }); break;
+      case 'azref': App.mutate(() => { if (v === 'marche') { s.azRef = 'marche'; if (!s.az || +s.az === 175) s.az = 190; } else { delete s.azRef; if (+s.az > 200) s.az = 175; } }); break;
       case 'lon': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { on: v === '1' }); }); break;
       case 'lkq': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +v }); }); break;
       case 'lumd': App.mutate(() => { App.stack.resizeTo(s, +v * 10, +v * 10); if (/Ø \d+/.test(s.name || '')) s.name = s.name.replace(/Ø \d+/, 'Ø ' + v); if (s.lib === 'stefania') s.name = s.name.replace(/\d+ lampes/, PL.stefN(+v * 10) + ' lampes'); }); break;

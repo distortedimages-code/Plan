@@ -50,6 +50,11 @@
     F('cassian', 'Luminaires', 'Applique Lindby Cassian 32 cm, plâtre blanc', 32, 12, { short: 'Applique', m: 'cassian', ceil: true, lum: { lm: 470 }, ref: 'H 13 · P 12 · E14 · éclaire vers le haut et le bas · hauteur réglable' }),
     F('boho', 'Luminaires', 'Plafonnier Boho beige/jute Ø 80', 80, 80, { short: 'Plafonnier', m: 'boho', ceil: true, lum: { lm: 1055 }, ref: 'H 28 · tissu et jute · E27 · Ø 40 ou 60 dans la fiche' }),
     F('stefania', 'Luminaires', 'Plafonnier Lindby Stefania 3 lampes Ø 46, noir/or', 46, 46, { short: 'Plafonnier', m: 'stefania', ceil: true, lum: { lm: 1410 }, ref: 'luminaire.fr 9621465 · H 9,5 · métal et verre blanc · 3 × E14 · 5 ou 6 lampes dans la fiche' }),
+    // lampes de chevet (à poser sur un chevet, une commode, un bureau…) : cotes IKEA (ÅRSTID, LAMPAN, NYMÅNE) et La Redoute (AGATHILDA)
+    F('arstid', 'Luminaires', 'Lampe de chevet ÅRSTID, abat-jour blanc (IKEA)', 22, 22, { short: 'ÅRSTID', m: 'lampe', lp: 'arstid', put: true, lum: { lm: 806 }, ref: 'H 55 · abat-jour Ø 22 · pied Ø 15 · E27' }),
+    F('lampan', 'Luminaires', 'Lampe de chevet LAMPAN blanche (IKEA)', 19, 19, { short: 'LAMPAN', m: 'lampe', lp: 'lampan', put: true, lum: { lm: 250 }, ref: 'H 29 · abat-jour Ø 19 · pied Ø 13 · E14' }),
+    F('nymane', 'Luminaires', 'Lampe de chevet NYMÅNE blanche (IKEA)', 24, 24, { short: 'NYMÅNE', m: 'lampe', lp: 'nymane', put: true, lum: { lm: 806 }, ref: 'H 33 · Ø 24 · pied Ø 18 · verre dépoli dessus et dessous' }),
+    F('agathilda', 'Luminaires', 'Lampe champignon AGATHILDA, opaline et marbre (La Redoute)', 22.3, 22.3, { short: 'AGATHILDA', m: 'lampe', lp: 'agathilda', put: true, lum: { lm: 450 }, ref: 'H 27 · chapeau Ø 22,3 × 12,8 · pied Ø 6,9 · G9' }),
     F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
@@ -293,6 +298,7 @@
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
     rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env),
     stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
+    lampe: (w, d, M, it, sh) => lampe(w, d, M, it, sh),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
     kingston: (w, d, M, it, sh) => kingston(w, d, M, sh),
@@ -470,6 +476,7 @@
       if (inn) { M.lines.push(...inn.map((p, k2) => { const q = inn[(k2 + 1) % inn.length]; return [[p[0], -1, p[1]], [q[0], -1, q[1]]]; }));
         const iw = w - 2 * fr, ih = Hm - 2 * fr; for (const [a0, b0, a1, b1] of [[0.18, 0.55, 0.42, 0.78], [0.3, 0.42, 0.62, 0.72]]) M.lines.push([[fr + iw * a0, -1, z0 + fr + ih * b0], [fr + iw * a1, -1, z0 + fr + ih * b1]]); }
       M.plan.push({ pts: [[0, d / 2], [w, d / 2]], open: true });
+      if (sh && sh.halo) { M.halo = { face: out, u0: 0, u1: w, z0, z1: z0 + Hm, v: d, shape: mi.shape, r: mi.r || 80 }; M.lamps = [{ u: w / 2, v: -90, z: cz, kind: 'point', part: 1 }]; } // rétroéclairage LED : halo sur le mur et un peu de lumière devant
     },
     // pied d'enceinte : embase, colonne, plateau 20 × 23 cm ; le plateau monte pour mettre le tweeter à hauteur d'oreille
     pied: (w, d, M, it, sh) => {
@@ -651,7 +658,7 @@
   /* ---------- luminaires (luminaire.fr) : M.glow = parties qui s'illuminent (tissu, diffuseur), M.lamps = sources de lumière pour la visite en mode Rendu ---------- */
   PL.lumState = (s) => { const q = (s && s.lum) || {}, k = +q.k || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
   PL.stefN = (D) => (D < 520 ? 3 : D < 630 ? 5 : 6); // Stefania : 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68
-  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
+  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : it && it.m === 'mir' ? 600 : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
   PL.wallLampZ = (sh, def = 175) => Math.max(300, Math.min(2800, ((sh && +sh.az) || def) * 10)); // centre d'une applique au-dessus du sol (mm)
   PL.bohoH = (D) => Math.round(80 + 0.25 * D); // 280 mm pour Ø 800 ; autres diamètres à l'échelle
   // demi-lune : corde ch le long du mur (v = d), flèche sag vers la pièce
@@ -694,6 +701,30 @@
       M.plan.push({ pts: rot(ell(65, 0, 65, 38, 16), at, base), dash: true });
     }
     M.lamps = [{ u: cu, v: cv, z: C - 85, kind: 'point', part: 1 }];
+  }
+  // lampes de chevet posées (z = 0 au plateau du support) : pied, tige, abat-jour en tissu, plastique, verre ou opaline qui s'illumine
+  const disc = (cu, cv, r, z0, z1, col, n = 20) => ({ pts: ell(cu, cv, r, r, n), z0, z1, round: true, col });
+  function lampe(w, d, M, it, sh) {
+    const cu = w / 2, cv = d / 2, k = it.lp; M.fill = false; M.outline = ell(cu, cv, Math.min(w, d) / 2, Math.min(w, d) / 2, 28); M.plan.push({ pts: M.outline }); lumCross(M, cu, cv, Math.min(w, d) / 4);
+    const S = (q) => M.solids.push(q), Gl = (q, kk, col) => M.glow.push(Object.assign(q, { k: kk, col }));
+    if (k === 'arstid') { // pied et tige laiton (ou nickel), abat-jour cylindre en polyester blanc de 22 cm sur 22
+      const met = sh && sh.fin === 'nickel' ? '#b9bcbf' : '#b8945a'; M.h = 550;
+      S(disc(cu, cv, 75, 0, 14, met)); S(disc(cu, cv, 9, 14, 345, met, 12)); S(disc(cu, cv, 14, 330, 345, met, 12));
+      Gl(disc(cu, cv, 110, 330, 550, null, 32), 0.95, '#f2eee6');
+      M.lamps = [{ u: cu, v: cv, z: 320, kind: 'spot', dir: -1, angle: 1.05, part: 0.55, gain: 1.6 }, { u: cu, v: cv, z: 560, kind: 'spot', dir: 1, angle: 0.95, part: 0.45, gain: 1.6 }];
+    } else if (k === 'lampan') { // pied conique en plastique blanc, abat-jour conique qui s'illumine tout entier
+      M.h = 290; S(disc(cu, cv, 65, 0, 40, '#f1f0ec')); S(disc(cu, cv, 48, 40, 80, '#f1f0ec')); S(disc(cu, cv, 30, 80, 115, '#f1f0ec'));
+      Gl(disc(cu, cv, 95, 115, 175, null, 28), 1.0, '#f6f3ec'); Gl(disc(cu, cv, 80, 175, 235, null, 26), 1.0, '#f6f3ec'); Gl(disc(cu, cv, 62, 235, 290, null, 24), 1.0, '#f6f3ec');
+      M.lamps = [{ u: cu, v: cv, z: 300, kind: 'point', part: 1 }];
+    } else if (k === 'nymane') { // pied et dôme en métal blanc, verre dépoli dessus et dessous : la lumière part vers le haut et vers le bas
+      M.h = 330; S(disc(cu, cv, 90, 0, 18, '#ecebe7')); S(disc(cu, cv, 9, 18, 200, '#ecebe7', 12)); S(disc(cu, cv, 120, 212, 312, '#ecebe7', 32));
+      Gl(disc(cu, cv, 112, 200, 212, null, 30), 1.7, '#f6f4ef'); Gl(disc(cu, cv, 108, 312, 330, null, 30), 1.7, '#f6f4ef');
+      M.lamps = [{ u: cu, v: cv, z: 190, kind: 'spot', dir: -1, angle: 1.1, part: 0.5, gain: 1.6 }, { u: cu, v: cv, z: 340, kind: 'spot', dir: 1, angle: 1.1, part: 0.5, gain: 1.6 }];
+    } else { // AGATHILDA : pied en marbre noir, chapeau de champignon en opaline
+      M.h = 270; S(disc(cu, cv, 34.5, 0, 142, '#2c2b2a', 16)); const R = Math.min(w, d) / 2;
+      for (const [z0, z1, f] of [[142, 172, 1], [172, 205, 0.96], [205, 235, 0.84], [235, 256, 0.64], [256, 270, 0.38]]) Gl(disc(cu, cv, R * f, z0, z1, null, 30), 1.2, '#f6f4ef');
+      M.lamps = [{ u: cu, v: cv, z: 185, kind: 'point', part: 1 }];
+    }
   }
   // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
   function rondo(w, d, M, env) {

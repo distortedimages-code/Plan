@@ -130,6 +130,7 @@
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
       for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round);
+      if (PH && M.halo) st.halos.push({ sid: s.id, f, h: M.halo, zo: ZO }); // miroir rétroéclairé : halo sur le mur
       if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1 }); } }
       return;
     }
@@ -185,9 +186,64 @@
       for (let it = 0; it < 28; it++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return (lo + hi) / 2;
     };
     const kOf = (p) => { const t = tOf(p); return t == null ? null : Math.max(0, Math.min(n - 1, Math.floor(t / step))); };
-    return { s, n, rise, base, top, pieces, risers, kOf, down, Hf };
+    const bot = fr.from(lay.path[0]), topP = fr.from(lay.path[lay.path.length - 1]), P = s.pts, ent = down ? topP : bot; let open = -1, od = Infinity;
+    for (let i = 0; i < P.length; i++) { const dd = G.distPointSeg(ent, P[i], P[(i + 1) % P.length]); if (dd < od) { od = dd; open = i; } }
+    return { s, n, rise, base, top, pieces, risers, kOf, tOf, L, bot, topP, open, down, Hf };
   };
 
+  /* marche sous un objet posé contre le mur d'un escalier (applique) : hauteur du dessus de la marche, depuis le sol de l'étage */
+  const stepAt = (s, list) => {
+    const c = G.centroid(s.pts); let best = null;
+    for (const m of list) {
+      const P = m.s.pts; let p = null;
+      if (G.pointInPoly(c, P)) p = c;
+      else { let bd = 400; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ab = G.sub(b, a), L2 = G.dot(ab, ab); if (L2 < 1) continue; const t = Math.max(0.02, Math.min(0.98, G.dot(G.sub(c, a), ab) / L2)), q = G.add(a, G.mul(ab, t)), dd = G.dist(c, q); if (dd < bd) { const ins = G.mul(outward(P, a, b), -30); bd = dd; p = G.add(q, ins); } } }
+      if (!p) continue; const k = m.kOf(p); if (k == null) continue; const dd = G.dist(c, p);
+      if (!best || dd < best.dd) best = { dd, k, n: m.n, z: m.top(k), down: m.down, stair: m.s };
+    }
+    return best;
+  };
+  /* l'escalier vu de l'autre étage : même volée, en haut (trémie, « descend ») ou en bas (« monte ») ; off : décalage du plan d'un étage à l'autre */
+  const lvl = (f) => f.level ?? 0;
+  const nextFloor = (fid, up) => { const f0 = S.p.floors.find((x) => x.id === fid); if (!f0) return null; return S.p.floors.filter((x) => (up ? lvl(x) > lvl(f0) : lvl(x) < lvl(f0))).sort((a, b) => (up ? lvl(a) - lvl(b) : lvl(b) - lvl(a)))[0] || null; };
+  /* une volée dessinée sur deux étages : si le départ n'a été réglé que d'un côté, l'autre le reprend (sinon un escalier en U peut partir du mauvais côté) */
+  const aligned = (s) => {
+    if (!s.stair || s.stair.userSet) return s; const down = s.stair.dir === 'descend', f = nextFloor(s.floor, !down); if (!f) return s;
+    const o = App.shapesOn(f.id).find((x) => x.kind === 'escalier' && x.stair && x.stair.userSet && x.stair.start && (x.stair.dir === 'descend') !== down && G.dist(G.centroid(x.pts), G.centroid(s.pts)) < 3000);
+    if (!o) return s; const off = G.sub(G.centroid(s.pts), G.centroid(o.pts));
+    return Object.assign({}, s, { stair: Object.assign({}, s.stair, { start: G.add(o.stair.start, off) }) });
+  };
+  const linkOf = (m, fid) => {
+    const f0 = S.p.floors.find((x) => x.id === fid); if (!f0) return null;
+    const f = nextFloor(fid, !m.down); if (!f) return null;
+    const Hf2 = (f.ceiling || 250) * 10 + SLAB; let best = null;
+    for (const o of App.shapesOn(f.id)) {
+      if (o.kind !== 'escalier' || (o.stair && o.stair.dir === 'descend') === m.down) continue; const m2 = stairModel(aligned(o), Hf2); if (!m2) continue;
+      const a = G.sub(m2.bot, m.bot), b = G.sub(m2.topP, m.topP), off = G.mul(G.add(a, b), 0.5), dd = Math.hypot(off.x, off.y) + G.dist(a, b);
+      if (dd < 4000 && (!best || dd < best.dd)) best = { dd, m2, off, rev: G.dist(a, b) > 0.6 * m.L };
+    }
+    return { f, Hf2, m2: best && !best.rev ? best.m2 : null, off: best ? best.off : { x: 0, y: 0 } };
+  };
+  const onStair = (p) => { if (!p || !st.stairs) return null; for (const m of st.stairs) if (G.pointInPoly(p, m.s.pts)) { const t = m.tOf(p); return { m, t, z: t == null ? null : m.base + (m.Hf * t) / m.L }; } return null; };
+  /* au milieu de la volée (ou au bout s'il n'y a pas d'escalier en face), on passe à l'étage relié */
+  const stairHop = () => {
+    const o = onStair(st.pos); if (!o || o.t == null || (st.hopP && G.dist(st.pos, st.hopP) < 350)) return; st.hopP = null;
+    const { m, t } = o, k = linkOf(m, st.fid); if (!k) return;
+    const go = k.m2 ? (m.down ? t < 0.45 * m.L : t > 0.55 * m.L) : (m.down ? t < 250 : t > m.L - 250); if (!go) return;
+    let p = G.add(st.pos, k.off);
+    if (!k.m2) { const e = m.down ? m.bot : m.topP, d = G.norm(G.sub(e, m.down ? m.topP : m.bot)); p = G.add(G.add(e, G.mul(d, 450)), k.off); }
+    const rel = st.eye - o.z; setFloor(k.f.id, null, p);
+    if (!k.m2 && (!walkable(st.pos) || onStair(st.pos) || clearance(st.pos) < RAD)) { // pas de trémie dessinée de ce côté : on sort à côté
+      let q = null; for (let r = 150; r <= 3000 && !q; r += 150) for (let a = 0; a < 24; a++) { const c = { x: p.x + Math.cos((a * Math.PI) / 12) * r, y: p.y + Math.sin((a * Math.PI) / 12) * r }; if (walkable(c) && !onStair(c) && clearance(c) > RAD + 20) { q = c; break; } }
+      if (q) st.pos = q;
+    }
+    st.hopP = Object.assign({}, st.pos); const o2 = onStair(st.pos); st.eye = (o2 && o2.z != null ? o2.z : 0) + rel; st.fz = o2 && o2.z != null ? o2.z : 0;
+    App.toast && App.toast(k.f.name);
+  };
+  V.stepUnder = (s) => {
+    const f = S.p.floors.find((x) => x.id === s.floor); if (!f) return null; const Hf = (f.ceiling || 250) * 10 + SLAB;
+    return stepAt(s, App.shapesOn(s.floor).filter((o) => o.kind === 'escalier').map((o) => stairModel(aligned(o), Hf)).filter(Boolean));
+  };
   const buildStair = (B, m, Hc, rooms) => {
     const { s, pieces, risers, top, base, down, Hf } = m, P = s.pts, COL = st.C.stair;
     for (const pc of pieces) fill(B, pc.poly, [], () => top(pc.k), [0, 1, 0], COL);
@@ -433,11 +489,11 @@
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.lumList = []; st.lights = []; st.envMats = [];
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
-    const stairs = shapes.filter((s) => s.kind === 'escalier').map((s) => stairModel(s, Hf)).filter(Boolean); st.stairs = stairs;
+    const stairs = shapes.filter((s) => s.kind === 'escalier').map((s) => stairModel(aligned(s), Hf)).filter(Boolean); st.stairs = stairs;
     const ups = stairs.filter((m) => !m.down).map((m) => m.s.pts), downs = stairs.filter((m) => m.down).map((m) => m.s.pts);
     const uvf = (p) => [(p.x - bb.x0) / (bb.x1 - bb.x0), (p.y - bb.y0) / (bb.y1 - bb.y0)];
     const fps0 = shapes.filter((z) => z.kind === 'plafond' && z.drop > 0);
@@ -481,11 +537,16 @@
       }
     }
     for (const m of stairs) buildStair(B, m, Hc0, rooms);
+    for (const m of stairs) { // appliques accrochées dans la cage, posées depuis l'autre étage : on les voit aussi d'ici
+      const k = linkOf(m, fid); if (!k || !k.m2) continue;
+      for (const s of App.shapesOn(k.f.id)) { if (s.azRef !== 'marche' || s.kind !== 'meuble') continue; const u = stepAt(s, [k.m2]); if (!u) continue;
+        const c = Object.assign({}, s, { pts: s.pts.map((q) => G.sub(q, k.off)) }); ZO = u.z + (m.down ? -k.m2.Hf : m.Hf); furniture(BF, c, Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0; }
+    }
     for (const s of shapes) if (['meuble', 'poteau', 'forme', 'exclusion'].includes(s.kind)) {
-      const home = rooms.find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)); ZO = App.stack ? App.stack.zOf(s) : 0; furniture(BF, s, home ? App.feat.ceiling(home) * 10 : Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0;
+      const home = rooms.find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)); ZO = App.stack ? App.stack.zOf(s) : 0; if (s.azRef === 'marche') { const u = stepAt(s, stairs); if (u) ZO += u.z; } furniture(BF, s, home ? App.feat.ceiling(home) * 10 : Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0;
       if (!(s.kind === 'exclusion' && s.lib === 'tremie') && !/^douche/.test(s.lib || '') && !(App.stack && App.stack.ceil(s))) for (let i = 0; i < s.pts.length; i++) st.segs.push([s.pts[i], s.pts[(i + 1) % s.pts.length]]);
     }
-    for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]);
+    for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) if (i !== m.open) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]); // on entre dans l'escalier par le bas (ou par l'arrivée, à l'étage)
     st.segs.push(...st.leaves);
     // dehors : un sol à perte de vue
     const lvl = f.level || 0, gy = lvl > 0 ? -lvl * Hf - 150 : -150, cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2, E = 90000;
@@ -507,7 +568,7 @@
     for (const o of meshes) { o.castShadow = !o.userData.glow; o.receiveShadow = true; } // tissu et diffuseurs laissent passer la lumière de leur lampe
     const occ = new T.Mesh(geo(OC), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); occ.castShadow = true; // invisible : il ne fait que de l'ombre
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
-    if (PH) makeLights(grp); placeSun(); return true;
+    if (PH) { makeHalos(grp); makeLights(grp); } placeSun(); return true;
   };
 
   /* ---------- luminaires et lumière du jour (mode Rendu) ---------- */
@@ -532,9 +593,29 @@
     }
     applyLamps();
   };
+  /* halo d'un miroir rétroéclairé : dégradé doux de la forme du miroir, ajouté à la lumière du mur derrière lui */
+  const haloTex = (h, W, H, Gp) => {
+    const k = 256 / Math.max(W + 2 * Gp, H + 2 * Gp), c = document.createElement('canvas'); c.width = Math.ceil((W + 2 * Gp) * k); c.height = Math.ceil((H + 2 * Gp) * k);
+    const x = c.getContext('2d'), X = Gp * k - 10000, Y = Gp * k, w = W * k, hh = H * k;
+    const path = () => { x.beginPath(); if (h.shape === 'round') x.ellipse(X + w / 2, Y + hh / 2, w / 2, hh / 2, 0, 0, Math.PI * 2); else { const r = h.shape === 'pill' ? Math.min(w, hh) / 2 : h.shape === 'rrect' ? Math.min(h.r * k, w / 2, hh / 2) : 0; if (x.roundRect) x.roundRect(X, Y, w, hh, r); else x.rect(X, Y, w, hh); } };
+    x.fillStyle = '#fff'; x.shadowColor = '#fff'; x.shadowOffsetX = 10000; // seule l'ombre floue est dessinée, ramenée dans le cadre
+    for (const [b, a] of [[Gp * k * 0.95, 1], [Gp * k * 0.4, 0.85]]) { x.shadowBlur = b; x.globalAlpha = a; path(); x.fill(); }
+    return new T.CanvasTexture(c);
+  };
+  const makeHalos = (grp) => {
+    for (const H of st.halos) {
+      const { f, h } = H, W = h.u1 - h.u0, Hh = h.z1 - h.z0, Gp = Math.max(120, Math.min(260, Math.min(W, Hh) * 0.35)), v = h.v - 1;
+      const C = [[h.u0 - Gp, h.z0 - Gp, 0, 0], [h.u1 + Gp, h.z0 - Gp, 1, 0], [h.u1 + Gp, h.z1 + Gp, 1, 1], [h.u0 - Gp, h.z1 + Gp, 0, 1]], pos = [], uv = [];
+      for (const i of [0, 1, 2, 0, 2, 3]) { const [u, z, a, b] = C[i], p = f.at(u, v); pos.push(p.x / 1000, (z + H.zo) / 1000, -p.y / 1000); uv.push(a, b); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      const mat = new T.MeshBasicMaterial({ map: haloTex(h, W, Hh, Gp), color: 0x000000, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+      const me = new T.Mesh(g, mat); me.renderOrder = 2; grp.add(me); st.haloMeshes.push({ sid: H.sid, me, mat });
+    }
+  };
   const applyLamps = () => {
     if (!st || st.mode !== 'rendu') return; let tot = 0;
     for (const { o, L } of st.lights) { const q = lampQ(L.sid), c = kelvin(q.k), on = q.on ? q.i / 100 : 0; o.color.setRGB(c[0], c[1], c[2]); o.intensity = LAMP_I * (L.lm / 1000) * on * L.gain; tot += L.lm * on; }
+    for (const H of st.haloMeshes || []) { const q = lampQ(H.sid), c = kelvin(q.k), a = q.on ? (0.75 * q.i) / 100 : 0; H.mat.color.setRGB(c[0] * a, c[1] * a, c[2] * a); }
     for (const g of Object.values(st.glowB || {})) if (g.mat) { const q = lampQ(g.sid), c = kelvin(q.k), on = q.on ? q.i / 100 : 0; g.mat.emissive.setRGB(c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); g.mat.emissiveIntensity = g.k * on; }
     st.bounce = Math.min(0.08, (tot / 1000) * 0.005); levels(); // lumière renvoyée par les murs, à peu près
   };
@@ -571,7 +652,7 @@
   /* ---------- déplacement : cercle contre segments, on glisse le long des murs ---------- */
   const closest = (p, a, b) => { const d = G.sub(b, a), l2 = G.dot(d, d); const t = l2 ? Math.max(0, Math.min(1, G.dot(G.sub(p, a), d) / l2)) : 0; return G.add(a, G.mul(d, t)); };
   const clearance = (p) => { let m = Infinity; for (const [a, b] of st.segs) m = Math.min(m, G.dist(p, closest(p, a, b))); return m; };
-  const walkable = (p) => st.rooms.some((r) => G.pointInPoly(p, r.pts)) || st.doors.some((q) => G.pointInPoly(p, q));
+  const walkable = (p) => st.rooms.some((r) => G.pointInPoly(p, r.pts)) || st.doors.some((q) => G.pointInPoly(p, q)) || (st.stairs || []).some((m) => G.pointInPoly(p, m.s.pts));
   const collide = (p) => { for (let it = 0; it < 4; it++) { let moved = false; for (const [a, b] of st.segs) { const q = closest(p, a, b), dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy); if (d < RAD && d > 1e-6) { const k = (RAD - d) / d; p.x += dx * k; p.y += dy * k; moved = true; } } if (!moved) break; } return p; };
   const roomAt = (p) => st.rooms.find((r) => G.pointInPoly(p, r.pts));
   const ceilingAt = (p) => { const r = roomAt(p); if (!r) return (App.floor().ceiling || 250) * 10; let h = App.feat.ceiling(r) * 10; for (const z of st.slopes[r.id] || []) if (z.inside(p)) h = Math.min(h, z.hAt(p)); return h; };
@@ -658,9 +739,9 @@
     if (st.mode !== 'rendu') { R.setRenderTarget(st.rt); R.render(st.scene, st.cam); st.quad.material = st.post; R.setRenderTarget(target); R.render(st.pScene, st.pCam); return; }
     R.setRenderTarget(st.rtR); R.render(st.scene, st.cam);
     if (st.aoOK) { // passe des normales (sans ciel ni traits), puis occlusion en demi-résolution
-      const bg = st.scene.background, lv = st.lines ? st.lines.visible : false; st.scene.background = null; st.scene.overrideMaterial = st.normMat; if (st.lines) st.lines.visible = false;
+      const bg = st.scene.background, lv = st.lines ? st.lines.visible : false; st.scene.background = null; st.scene.overrideMaterial = st.normMat; if (st.lines) st.lines.visible = false; for (const H of st.haloMeshes || []) H.me.visible = false;
       R.setRenderTarget(st.rtN); R.setClearColor(0x8080ff, 1); R.clear(); R.render(st.scene, st.cam); R.setClearColor(0xffffff, 1);
-      st.scene.overrideMaterial = null; st.scene.background = bg; if (st.lines) st.lines.visible = lv;
+      st.scene.overrideMaterial = null; st.scene.background = bg; if (st.lines) st.lines.visible = lv; for (const H of st.haloMeshes || []) H.me.visible = true;
       const u = st.aoMat.uniforms; u.uProj.value.copy(st.cam.projectionMatrix); u.uInvProj.value.copy(st.cam.projectionMatrixInverse); st.quad.material = st.aoMat; R.setRenderTarget(st.rtAO); R.render(st.pScene, st.pCam); }
     const c = st.compMat.uniforms; c.uNear.value = st.cam.near; c.uFar.value = st.cam.far; c.uPx.value.set(1 / st.rtR.width, 1 / st.rtR.height); c.uAOpx.value.set(1 / st.rtAO.width, 1 / st.rtAO.height);
     st.quad.material = st.compMat; R.setRenderTarget(target); R.render(st.pScene, st.pCam);
@@ -728,12 +809,13 @@
   V.debug = () => st;
 
   const dispose = () => { if (!st.grp) return; st.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); st.scene.remove(st.grp); st.grp = null; };
-  const setFloor = (fid, roomId) => {
+  const setFloor = (fid, roomId, at) => {
     const prev = st.pos ? Object.assign({}, st.pos) : null; st.fid = fid; dispose(); st.sunBase = null;
     if (!build()) { st.rooms = []; st.segs = []; label(); App.toast && App.toast('Aucune pièce à visiter sur cet étage.'); return; }
     const sel = roomId ? st.rooms.find((r) => r.id === roomId) : null;
     const keep = !sel && prev && walkable(prev) && clearance(prev) > RAD ? prev : null;
-    if (keep) { st.pos = keep; st.eye = Math.min(st.eyeH, ceilingAt(keep) - 140); }
+    if (at) { st.pos = at; st.eye = Math.min(st.eyeH, ceilingAt(at) - 140); }
+    else if (keep) { st.pos = keep; st.eye = Math.min(st.eyeH, ceilingAt(keep) - 140); }
     else spawnIn(sel || st.rooms.slice().sort((a, b) => Math.abs(G.area(b.pts)) - Math.abs(G.area(a.pts)))[0]);
     st.el.querySelectorAll('[data-fl]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.fl === fid));
     const ld = st.el.querySelector('.fps-load'); if (ld) ld.remove();
@@ -969,7 +1051,7 @@
     App.toast && App.toast(ok ? 'Prompt copié : collez-le avec l\'image dans l\'IA.' : 'Copie impossible ici.');
   };
 
-  const label = () => { const r = st.pos && roomAt(st.pos); const b = st.el.querySelector('.fps-room b'); const t = r ? r.name || 'Pièce' : 'Passage'; if (b.textContent !== t) b.textContent = t; };
+  const label = () => { const r = st.pos && roomAt(st.pos); const b = st.el.querySelector('.fps-room b'); const t = onStair(st.pos) ? 'Escalier' : r ? r.name || 'Pièce' : 'Passage'; if (b.textContent !== t) b.textContent = t; };
   const resize = () => {
     if (!st || st.cap) return; const w = window.innerWidth, h = window.innerHeight, pr = st.mode === 'rendu' ? Math.min(window.devicePixelRatio || 1, 1.5) : st.scale; st.R.setPixelRatio(pr); st.R.setSize(w, h, true);
     sizeTargets(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr))); st.cam.aspect = w / h; applyFov();
@@ -1022,9 +1104,9 @@
       const l = Math.hypot(fwd, side); if (l > 1) { fwd /= l; side /= l; }
       const sp = WALK * (k.ShiftLeft || k.ShiftRight ? 1.9 : 1) * dt, f = { x: -Math.sin(st.yaw), y: Math.cos(st.yaw) }, r = { x: Math.cos(st.yaw), y: Math.sin(st.yaw) };
       const old = st.pos, p = collide({ x: old.x + (f.x * fwd + r.x * side) * sp, y: old.y + (f.y * fwd + r.y * side) * sp });
-      if (walkable(p)) st.pos = p; st.dirty = true; label();
+      if (walkable(p)) st.pos = p; st.dirty = true; stairHop(); label();
     }
-    if (st.pos) { const target = Math.max(700, Math.min(st.eyeH, ceilingAt(st.pos) - 140)); if (Math.abs(target - st.eye) > 1) { st.eye += (target - st.eye) * Math.min(1, dt * 6); st.dirty = true; } }
+    if (st.pos) { const os = onStair(st.pos); if (os && os.z != null) st.fz = os.z; else if (!os) st.fz = 0; const target = os ? st.fz + st.eyeH : Math.max(700, Math.min(st.eyeH, ceilingAt(st.pos) - 140)); if (Math.abs(target - st.eye) > 1) { st.eye += (target - st.eye) * Math.min(1, dt * 6); st.dirty = true; } }
     if (!st.dirty || !st.pos) return; st.dirty = false;
     setCam(); renderFrame(null); drawMap();
     if (st.panelRoom !== (roomAt(st.pos) || {}).id) refreshPanel(); // les teintes du panneau suivent la pièce où l'on est
