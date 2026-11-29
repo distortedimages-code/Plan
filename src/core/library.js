@@ -52,6 +52,8 @@
     F('susp3cuivre', 'Luminaires', 'Suspension LED 3 lumières cuivre 72 × 16', 72, 16, { short: 'Suspension', m: 'pendel3', ceil: true, lum: { lm: 1200 }, ref: 'mod. 4012248400685 · Ø 16 · 2 m au plus · hauteur réglable' }),
     // luminaire.fr : applique Lindby Cassian (réf. 9624507), plafonniers Boho beige/jute (réf. 10059317) et Rondo blanc TK Lighting (réf. 9050289) ; ampoules non fournies
     F('cassian', 'Luminaires', 'Applique Lindby Cassian 32 cm, plâtre blanc', 32, 12, { short: 'Applique', m: 'cassian', ceil: true, lum: { lm: 470 }, ref: 'H 13 · P 12 · E14 · éclaire vers le haut et le bas · hauteur réglable' }),
+    // amazon.fr : applique Lightess (lampe de chevet murale) : platine ronde Ø 12, bras pivotant, douille dorée sur un abat-jour en lin Ø 12, saillie 16 cm ; variateur sur la platine
+    F('lightess', 'Luminaires', 'Applique de chevet Lightess, lin et métal doré', 12, 16, { short: 'Applique', m: 'lightess', ceil: true, az0: 130, wlz: [64, 147], lum: { lm: 470 }, ref: 'Platine Ø 12 · abat-jour lin Ø 12 × 12 · saillie 16 cm · E27 40 W max · variateur' }),
     F('boho', 'Luminaires', 'Plafonnier Boho beige/jute Ø 80', 80, 80, { short: 'Plafonnier', m: 'boho', ceil: true, lum: { lm: 1055 }, ref: 'H 28 · tissu et jute · E27 · Ø 40 ou 60 dans la fiche' }),
     F('stefania', 'Luminaires', 'Plafonnier Lindby Stefania 3 lampes Ø 46, noir/or', 46, 46, { short: 'Plafonnier', m: 'stefania', ceil: true, lum: { lm: 1410 }, ref: 'luminaire.fr 9621465 · H 9,5 · métal et verre blanc · 3 × E14 · 5 ou 6 lampes dans la fiche' }),
     // lampes de chevet (à poser sur un chevet, une commode, un bureau…) : cotes IKEA (ÅRSTID, LAMPAN, NYMÅNE) et La Redoute (AGATHILDA)
@@ -318,6 +320,21 @@
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
+    /* applique Lightess : platine ronde contre le mur (v = d), bras horizontal vers une douille dorée posée sur l'abat-jour cylindrique (ouvert en bas) ;
+       az = centre de la platine ; l'abat-jour en lin s'illumine, l'ampoule éclaire surtout vers le bas */
+    lightess: (w, d, M, it, sh) => {
+      const c = PL.lightessCfg(sh), F = PL.LIGHTESS.find((x) => x[0] === c), MET = F[2], SH = F[3], zc = PL.wallLampZ(sh, it.az0), cu = w / 2, rs = Math.min(60, w / 2, d / 2), cv = rs, zt = zc - 24, zb = zc - 147, rp = Math.min(60, w / 2), TP = 22;
+      M.h = zc + rp; M.fill = false; M.dash = true; M.outline = ell(cu, cv, rs, rs, 32);
+      M.slabs.push({ face: ell(cu, zc, rp, rp, 28), v0: d - TP, v1: d, round: true, col: MET }); /* platine */
+      M.slabs.push({ face: ell(cu - rp * 0.45, zc - rp * 0.68, 10, 10, 14), v0: d - TP - 16, v1: d - TP, round: true, col: MET }); /* bouton du variateur */
+      M.slabs.push({ face: ell(cu, zc, 12, 12, 14), v0: d - TP - 22, v1: d - TP, round: true, col: MET }, { face: ell(cu, zc, 7, 7, 12), v0: cv + 20, v1: d - TP - 22, round: true, col: MET }); /* rotule et bras */
+      M.solids.push({ pts: ell(cu, cv, 22, 22, 16), z0: zt, z1: zc + 28, round: true, col: MET }); /* douille */
+      const ring = ell(cu, cv, rs, rs, 36), inner = ell(cu, cv, rs - 3, rs - 3, 36), cap = { pts: ring, holes: [ell(cu, cv, 22, 22, 16)], z0: zt - 3, z1: zt, col: SH, k: 0.4 }, side = { pts: ring, holes: [inner], z0: zb, z1: zt - 3, round: true, col: SH, k: 0.55 };
+      if (c === 'noirnoir') M.solids.push(cap, side); else M.glow.push(side, cap); /* lin : l'abat-jour s'éclaire ; noir : opaque */
+      M.glow.push({ pts: ell(cu, cv, rs - 12, rs - 12, 28), z0: zb + 30, z1: zb + 33, round: true, col: '#f6f3ec', k: 1.6 }); /* ampoule vue par-dessous */
+      M.lamps = [{ u: cu, v: cv, z: zb + 60, kind: 'point', part: 0.4, ns: true }, { u: cu, v: cv, z: zb + 20, kind: 'spot', dir: -1, angle: 0.8, part: 0.6, gain: 2.2 }]; /* halo diffus sans ombre (la douille ferait une tache au plafond), cône vers le bas */
+      M.plan.push({ pts: ring }, { pts: rect(cu - rp, d - TP, cu + rp, d) }, { pts: [[cu, cv + rs], [cu, d - TP]], open: true });
+    },
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
     rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env, it),
     fleur5: (w, d, M, it, sh, env) => fleur5(w, d, M, env),
@@ -1211,6 +1228,9 @@
   /* lit Emma Original : coloris du tissu, matelas et oreillers affichés ou non (sh.em) */
   PL.EMMA = { col: [['beige', 'Beige', '#c9bfae'], ['gris', 'Gris foncé', '#4b4b4e']], mat: [['1', 'Avec matelas'], ['0', 'Sommier nu']] };
   PL.emmaCfg = (sh) => { const t = (sh && sh.em) || {}; return { col: PL.EMMA.col.some((x) => x[0] === t.col) ? t.col : 'beige', mat: t.mat !== '0' }; };
+  /* applique Lightess : finition (sh.lgt) */
+  PL.LIGHTESS = [['dore', 'Doré, abat-jour lin', '#c29a4e', '#e4dac6'], ['noir', 'Noir, abat-jour lin', '#29292c', '#e4dac6'], ['noirnoir', 'Noir, abat-jour noir', '#29292c', '#2d2d30']];
+  PL.lightessCfg = (sh) => (PL.LIGHTESS.some((x) => x[0] === (sh && sh.lgt)) ? sh.lgt : 'dore');
   PL.furnModel = (id, w, d, sh, env) => { // env : { ceil } hauteur sous plafond (mm) de la pièce, pour les luminaires suspendus
     const it = furniture.find((x) => x.id === id); if (!it || !it.m || !MODELS[it.m]) return null;
     const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env);
