@@ -193,7 +193,7 @@
     const kOf = (p) => { const t = tOf(p); return t == null ? null : Math.max(0, Math.min(n - 1, Math.floor(t / step))); };
     const bot = fr.from(lay.path[0]), topP = fr.from(lay.path[lay.path.length - 1]), P = s.pts, ent = down ? topP : bot; let open = -1, od = Infinity;
     for (let i = 0; i < P.length; i++) { const dd = G.distPointSeg(ent, P[i], P[(i + 1) % P.length]); if (dd < od) { od = dd; open = i; } }
-    return { s, n, rise, base, top, pieces, risers, kOf, tOf, L, bot, topP, open, down, Hf };
+    return { s, n, rise, base, top, pieces, risers, kOf, tOf, L, bot, topP, open, down, Hf, fr };
   };
 
   /* marche sous un objet posé contre le mur d'un escalier (applique) : hauteur du dessus de la marche, depuis le sol de l'étage */
@@ -213,10 +213,10 @@
   const nextFloor = (fid, up) => { const f0 = S.p.floors.find((x) => x.id === fid); if (!f0) return null; return S.p.floors.filter((x) => (up ? lvl(x) > lvl(f0) : lvl(x) < lvl(f0))).sort((a, b) => (up ? lvl(a) - lvl(b) : lvl(b) - lvl(a)))[0] || null; };
   /* une volée dessinée sur deux étages : si le départ n'a été réglé que d'un côté, l'autre le reprend (sinon un escalier en U peut partir du mauvais côté) */
   const aligned = (s) => {
-    if (!s.stair || (s.stair.userSet && s.stair.fin)) return s; const down = s.stair.dir === 'descend', f = nextFloor(s.floor, !down); if (!f) return s;
+    if (!s.stair || (s.stair.userSet && s.stair.fin && s.stair.mid)) return s; const down = s.stair.dir === 'descend', f = nextFloor(s.floor, !down); if (!f) return s;
     const twin = (ok) => App.shapesOn(f.id).find((x) => x.kind === 'escalier' && x.stair && ok(x.stair) && (x.stair.dir === 'descend') !== down && G.dist(G.centroid(x.pts), G.centroid(s.pts)) < 3000);
-    const o = s.stair.userSet ? null : twin((q) => q.userSet && q.start), oF = s.stair.fin ? null : twin((q) => q.fin); if (!o && !oF) return s;
-    const add = {}; if (o) add.start = G.add(o.stair.start, G.sub(G.centroid(s.pts), G.centroid(o.pts))); if (oF) add.fin = oF.stair.fin;
+    const o = s.stair.userSet ? null : twin((q) => q.userSet && q.start), oF = s.stair.fin ? null : twin((q) => q.fin), oM = s.stair.mid ? null : twin((q) => q.mid); if (!o && !oF && !oM) return s;
+    const add = {}; if (o) add.start = G.add(o.stair.start, G.sub(G.centroid(s.pts), G.centroid(o.pts))); if (oF) add.fin = oF.stair.fin; if (oM) { add.mid = oM.stair.mid; add.midH = oM.stair.midH; }
     return Object.assign({}, s, { stair: Object.assign({}, s.stair, add) });
   };
   /* finitions de l'escalier : marches, contremarches, côtés (une volée maçonnée a des côtés enduits comme les murs) */
@@ -253,14 +253,21 @@
     const f = S.p.floors.find((x) => x.id === s.floor); if (!f) return null; const Hf = (f.ceiling || 250) * 10 + SLAB;
     return stepAt(s, App.shapesOn(s.floor).filter((o) => o.kind === 'escalier').map((o) => stairModel(aligned(o), Hf)).filter(Boolean));
   };
+  /* mur central d'un escalier en U (entre les deux volées) : la poche du contour, vue dans le repère de l'escalier */
+  const notchOf = (m) => { const L = m.s.pts.map(m.fr.to), xs = L.map((p) => p.x), ys = L.map((p) => p.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const R = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }].map(m.fr.from); try { return minus(R, [m.s.pts]).filter((p) => Math.abs(G.area(p.outer)) > 5000); } catch (e) { return []; } };
   const buildStair = (B, m, Hc, rooms) => {
     const { s, pieces, risers, top, base, down, Hf } = m, P = s.pts, SC = stairCols(s), COL = SC.T;
+    const mid = s.stair && (s.stair.mid === 'muret' || s.stair.mid === 'plein') ? s.stair.mid : null, notch = mid ? notchOf(m) : [], midE = new Set();
+    if (notch.length) { for (let i = 0; i < P.length; i++) if (notch.some((q) => G.distPointPoly(G.lerp(P[i], P[(i + 1) % P.length], 0.5), q.outer) < 3)) midE.add(i);
+      const h = mid === 'plein' ? Hc : Math.max(100, ((s.stair && s.stair.midH) || 100) * 10); // au-dessus du sol de l'étage du haut
+      for (const q of notch) prism(B, q.outer, 0, down ? h : Math.min(Hf + h, Hf + 2500), st.C.wall, false, q.holes); }
     for (const pc of pieces) fill(B, pc.poly, [], () => top(pc.k), [0, 1, 0], COL);
     for (const r of risers) { const y0 = base + r.k * m.rise, y1 = top(r.k); quad(B, P3(r.a, y0), P3(r.b, y0), P3(r.b, y1), P3(r.a, y1), H3(r.back), SC.R); ln(P3(r.a, y1), P3(r.b, y1)); ln(P3(r.a, y0), P3(r.b, y0)); }
     // côtés : découpés aux extrémités des marches
     const ends = risers.flatMap((r) => [r.a, r.b]);
     for (let i = 0; i < P.length; i++) {
-      const a = P[i], b = P[(i + 1) % P.length], el = G.dist(a, b); if (el < 1) continue; const d = G.norm(G.sub(b, a)); const o = outward(P, a, b);
+      const a = P[i], b = P[(i + 1) % P.length], el = G.dist(a, b); if (el < 1 || (!down && midE.has(i))) continue; const d = G.norm(G.sub(b, a)); const o = outward(P, a, b);
       const us = uniq([0, el, ...ends.filter((e) => G.distPointSeg(e, a, b) < 3).map((e) => G.dot(G.sub(e, a), d))], 0, el);
       const ks = [];
       for (let j = 0; j < us.length - 1; j++) { const mid = G.sub(G.add(a, G.mul(d, (us[j] + us[j + 1]) / 2)), G.mul(o, 4)); ks.push(m.kOf(mid)); }
@@ -280,7 +287,7 @@
     // garde-corps de la trémie, sur les bords qui ne longent pas un mur
     if (down) {
       const gd = App.stairs.guard(s), H = gd.h;
-      for (const e of App.stairs.openEdges(s)) {
+      for (const e of App.stairs.openEdges(s)) { if (midE.has(e.i)) continue;
         const a = e.a, b = e.b, el = G.dist(a, b), d = G.norm(G.sub(b, a)), o = outward(P, a, b), ins = G.mul(o, -1);
         if (gd.type === 'plein') { const q = [a, b, G.add(b, G.mul(ins, gd.th)), G.add(a, G.mul(ins, gd.th))]; prism(B, q, -SLAB, H, st.C.wall); }
         else if (gd.type === 'vitre') { const nb = Math.max(1, Math.ceil(el / 1100)); for (const y of [H, H - 40, 100]) ln(P3(a, y), P3(b, y)); for (let j = 0; j <= nb; j++) { const q = G.lerp(a, b, j / nb); ln(P3(q, 0), P3(q, H)); } const t = G.mul(ins, 25); for (let j = 0; j < nb; j++) { const q0 = G.add(G.lerp(a, b, j / nb), t), q1 = G.add(G.lerp(a, b, (j + 1) / nb), t); ln(P3(G.lerp(q0, q1, 0.12), 180), P3(G.lerp(q0, q1, 0.32), H - 120)); } }
