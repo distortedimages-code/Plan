@@ -591,6 +591,7 @@
           if (t === 'baie') { ctx.lineWidth = isSel ? 2.6 : 2; segLine(G.add(p0, G.mul(out, T * 0.38)), G.add(G.lerp(p0, p1, 0.55), G.mul(out, T * 0.38))); segLine(G.add(G.lerp(p0, p1, 0.45), G.mul(out, T * 0.62)), G.add(p1, G.mul(out, T * 0.62))); }
         }
       }
+      if (t === 'garage') { ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = isSel ? 2 : 1.4; segLine(G.add(p0, G.mul(out, T * 0.5)), G.add(p1, G.mul(out, T * 0.5))); ctx.restore(); } // porte de garage : tablier en tirets
       if (t === 'sautdeloup') { // puits de lumière dehors, devant la fenêtre
         const dw = o.well || 500, a0 = G.add(G.add(p0, G.mul(out, T)), G.mul(d, -100)), a1 = G.add(G.add(p1, G.mul(out, T)), G.mul(d, 100));
         ctx.save(); ctx.setLineDash([5, 3]); ctx.lineWidth = isSel ? 1.4 : 1; ctx.strokeStyle = col; ctx.beginPath(); [a0, G.add(a0, G.mul(out, dw)), G.add(a1, G.mul(out, dw)), a1].map(App.w2s).forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke(); ctx.restore();

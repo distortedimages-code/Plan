@@ -103,6 +103,14 @@
     if (App.ops && p.seedApplied && globalThis.CALEPIN_SEED && App.ops.countDups(p) > 0) {
       try { App.ops.applySeed(p, globalThis.CALEPIN_SEED); setTimeout(() => App.toast && App.toast('Portes en double corrigées : ouvertures relues depuis le plan'), 1500); } catch (e) { console.error(e); }
     }
+    // porte de garage du plan du sous-sol (400 × 200, à 60 cm de l'angle extérieur côté entrée) : posée une fois si elle manque
+    if (!p.garageDoorV && /pfaffenheim/i.test(p.name || '')) {
+      const f = p.floors.find((x) => (x.level ?? 0) < 0), g = f && p.shapes.find((s) => s.floor === f.id && s.kind === 'piece' && /^garage$/i.test((s.name || '').trim()));
+      if (g && !(g.openings || []).some((o) => o.type === 'garage')) {
+        let wi = -1, y = Infinity; g.pts.forEach((a, i) => { const b = g.pts[(i + 1) % g.pts.length]; if (Math.abs(a.y - b.y) < 2 && Math.abs(b.x - a.x) > 4500 && a.y < y) { y = a.y; wi = i; } });
+        if (wi >= 0) { const a = g.pts[wi], b = g.pts[(wi + 1) % g.pts.length], x0 = Math.min(a.x, b.x) + 400, pos = b.x > a.x ? x0 - a.x : a.x - (x0 + 4000); g.openings.push({ oid: App.uid(), type: 'garage', wall: wi, pos, width: 4000, h: 2000, sill: 0, sw: 0, hinge: 'g', out: false, to: null }); p.garageDoorV = 1; setTimeout(() => App.toast && App.toast('Porte de garage du plan ajoutée au sous-sol (400 × 200)'), 1800); }
+      }
+    }
     if (App.ops) App.ops.relinkAll(p);
     return p;
   }

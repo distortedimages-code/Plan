@@ -2494,7 +2494,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     { id: 'porte', name: 'Porte', w: 830, h: 2040 }, { id: 'porte2', name: 'Porte double', w: 1400, h: 2040 }, { id: 'coulissante', name: 'Porte coulissante', w: 830, h: 2040 },
     { id: 'galandage', name: 'Porte à galandage', w: 830, h: 2040 }, { id: 'passage', name: 'Passage libre', w: 900, h: 2100 },
     { id: 'fenetre', name: 'Fenêtre', w: 1200, h: 1250, sill: 950, widths: [60, 80, 100, 120, 140] }, { id: 'sautdeloup', name: 'Fenêtre saut de loup', w: 1000, h: 600, sill: 1650, well: 500, widths: [60, 80, 100, 120] }, { id: 'porte-fenetre', name: 'Porte-fenêtre', w: 1200, h: 2150, sill: 0, widths: [80, 90, 120, 140] },
-    { id: 'baie', name: 'Baie vitrée coulissante', w: 2400, h: 2150, sill: 0, leaves: 2 }, { id: 'garage', name: 'Porte de garage sectionnelle', w: 2400, h: 2000, sill: 0, widths: [240, 250, 300] }, { id: 'fixe', name: 'Châssis fixe', w: 800, h: 1200, sill: 900 },
+    { id: 'baie', name: 'Baie vitrée coulissante', w: 2400, h: 2150, sill: 0, leaves: 2 }, { id: 'garage', name: 'Porte de garage sectionnelle', w: 2400, h: 2000, sill: 0, widths: [240, 250, 300, 400] }, { id: 'fixe', name: 'Châssis fixe', w: 800, h: 1200, sill: 900 },
     { id: 'velux', name: 'Velux (fenêtre de toit)', w: 780, h: 980, sill: 0, sizes: [{ code: 'CK02', w: 550, h: 780 }, { code: 'CK04', w: 550, h: 980 }, { code: 'MK04', w: 780, h: 980 }, { code: 'MK06', w: 780, h: 1180 }, { code: 'MK08', w: 780, h: 1400 }, { code: 'SK06', w: 1140, h: 1180 }, { code: 'UK04', w: 1340, h: 980 }] },
   ];
   /* références de menuiserie : préréglages complets d'une ouverture (type, cotes, allège, vantaux, partie fixe basse en mm) */
@@ -3570,6 +3570,14 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (App.ops && p.seedApplied && globalThis.CALEPIN_SEED && App.ops.countDups(p) > 0) {
       try { App.ops.applySeed(p, globalThis.CALEPIN_SEED); setTimeout(() => App.toast && App.toast('Portes en double corrigées : ouvertures relues depuis le plan'), 1500); } catch (e) { console.error(e); }
     }
+    // porte de garage du plan du sous-sol (400 × 200, à 60 cm de l'angle extérieur côté entrée) : posée une fois si elle manque
+    if (!p.garageDoorV && /pfaffenheim/i.test(p.name || '')) {
+      const f = p.floors.find((x) => (x.level ?? 0) < 0), g = f && p.shapes.find((s) => s.floor === f.id && s.kind === 'piece' && /^garage$/i.test((s.name || '').trim()));
+      if (g && !(g.openings || []).some((o) => o.type === 'garage')) {
+        let wi = -1, y = Infinity; g.pts.forEach((a, i) => { const b = g.pts[(i + 1) % g.pts.length]; if (Math.abs(a.y - b.y) < 2 && Math.abs(b.x - a.x) > 4500 && a.y < y) { y = a.y; wi = i; } });
+        if (wi >= 0) { const a = g.pts[wi], b = g.pts[(wi + 1) % g.pts.length], x0 = Math.min(a.x, b.x) + 400, pos = b.x > a.x ? x0 - a.x : a.x - (x0 + 4000); g.openings.push({ oid: App.uid(), type: 'garage', wall: wi, pos, width: 4000, h: 2000, sill: 0, sw: 0, hinge: 'g', out: false, to: null }); p.garageDoorV = 1; setTimeout(() => App.toast && App.toast('Porte de garage du plan ajoutée au sous-sol (400 × 200)'), 1800); }
+      }
+    }
     if (App.ops) App.ops.relinkAll(p);
     return p;
   }
@@ -4371,6 +4379,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
           if (t === 'baie') { ctx.lineWidth = isSel ? 2.6 : 2; segLine(G.add(p0, G.mul(out, T * 0.38)), G.add(G.lerp(p0, p1, 0.55), G.mul(out, T * 0.38))); segLine(G.add(G.lerp(p0, p1, 0.45), G.mul(out, T * 0.62)), G.add(p1, G.mul(out, T * 0.62))); }
         }
       }
+      if (t === 'garage') { ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = isSel ? 2 : 1.4; segLine(G.add(p0, G.mul(out, T * 0.5)), G.add(p1, G.mul(out, T * 0.5))); ctx.restore(); } // porte de garage : tablier en tirets
       if (t === 'sautdeloup') { // puits de lumière dehors, devant la fenêtre
         const dw = o.well || 500, a0 = G.add(G.add(p0, G.mul(out, T)), G.mul(d, -100)), a1 = G.add(G.add(p1, G.mul(out, T)), G.mul(d, 100));
         ctx.save(); ctx.setLineDash([5, 3]); ctx.lineWidth = isSel ? 1.4 : 1; ctx.strokeStyle = col; ctx.beginPath(); [a0, G.add(a0, G.mul(out, dw)), G.add(a1, G.mul(out, dw)), a1].map(App.w2s).forEach((q, k) => (k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke(); ctx.restore();
@@ -9045,10 +9054,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         prism(B, [LP({ x: v.ox0, y }), LP({ x: v.ox1, y }), LP({ x: v.ox1, y: yo }), LP({ x: v.ox0, y: yo })], ze - 260, ze - 150, ZN, false, null, true);
         for (const xx of [v.x0 + 160, v.x1 - 160]) { const c0 = LP({ x: xx, y: (sd < 0 ? v.y0 : v.y1) + sd * 70 }), ring = []; for (let k = 0; k < 10; k++) ring.push({ x: c0.x + 45 * Math.cos((k * Math.PI) / 5), y: c0.y + 45 * Math.sin((k * Math.PI) / 5) }); prism(B, ring, tz(c0) - 50, ze - 200, ZN, true, null, true); }
       } }
-    // rampe d'accès devant une porte de garage enterrée : pente 18 %, murs de soutènement en L de chaque côté
+    // rampe d'accès devant une porte de garage enterrée : pente de 12 % (façade est du permis), murs de soutènement en L de chaque côté
     for (const rp of ramps) {
       const P = (u, s2) => G.add(G.add(rp.A, G.mul(rp.d, u)), G.mul(rp.nout, s2)), um = (rp.u0 + rp.u1) / 2, drop = tz(P(um, 0)) - rp.z; if (drop < 300) continue;
-      const Lr = Math.min(9000, Math.max(3000, drop / 0.18)), zEnd = tz(P(um, Lr)), a = rp.u0 - 300, b = rp.u1 + 300, w = 200, CO = C('#b7b5b0', [0.85, 0.85, 0.85]);
+      const Lr = Math.min(15000, Math.max(3000, drop / 0.12)), zEnd = tz(P(um, Lr)), a = rp.u0 - 300, b = rp.u1 + 300, w = 200, CO = C('#b7b5b0', [0.85, 0.85, 0.85]);
       const zR = (q) => { const s2 = Math.max(0, Math.min(Lr, G.dot(G.sub(q, rp.A), rp.nout))); return rp.z + ((zEnd - rp.z) * s2) / Lr; };
       const poly = [P(a, 0), P(b, 0), P(b, Lr), P(a, Lr)]; fill(B, poly, [], zR, [0, 1, 0], C('#7f7d79', [0.8, 0.8, 0.8])); surf.push({ poly, zf: zR });
       for (const [u1, u2] of [[a - w, a], [b, b + w]]) { const top = Math.max(tz(P(u1, 0)), tz(P(u1, Lr)), tz(P(u2, 0))) + 100; prism(B, [P(u1, 0), P(u2, 0), P(u2, Lr), P(u1, Lr)], rp.z - 300, top, CO); st.segs.push([P(u1 === a - w ? a : b, 0), P(u1 === a - w ? a : b, Lr)]); }

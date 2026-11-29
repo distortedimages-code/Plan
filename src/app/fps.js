@@ -620,10 +620,10 @@
         prism(B, [LP({ x: v.ox0, y }), LP({ x: v.ox1, y }), LP({ x: v.ox1, y: yo }), LP({ x: v.ox0, y: yo })], ze - 260, ze - 150, ZN, false, null, true);
         for (const xx of [v.x0 + 160, v.x1 - 160]) { const c0 = LP({ x: xx, y: (sd < 0 ? v.y0 : v.y1) + sd * 70 }), ring = []; for (let k = 0; k < 10; k++) ring.push({ x: c0.x + 45 * Math.cos((k * Math.PI) / 5), y: c0.y + 45 * Math.sin((k * Math.PI) / 5) }); prism(B, ring, tz(c0) - 50, ze - 200, ZN, true, null, true); }
       } }
-    // rampe d'accès devant une porte de garage enterrée : pente 18 %, murs de soutènement en L de chaque côté
+    // rampe d'accès devant une porte de garage enterrée : pente de 12 % (façade est du permis), murs de soutènement en L de chaque côté
     for (const rp of ramps) {
       const P = (u, s2) => G.add(G.add(rp.A, G.mul(rp.d, u)), G.mul(rp.nout, s2)), um = (rp.u0 + rp.u1) / 2, drop = tz(P(um, 0)) - rp.z; if (drop < 300) continue;
-      const Lr = Math.min(9000, Math.max(3000, drop / 0.18)), zEnd = tz(P(um, Lr)), a = rp.u0 - 300, b = rp.u1 + 300, w = 200, CO = C('#b7b5b0', [0.85, 0.85, 0.85]);
+      const Lr = Math.min(15000, Math.max(3000, drop / 0.12)), zEnd = tz(P(um, Lr)), a = rp.u0 - 300, b = rp.u1 + 300, w = 200, CO = C('#b7b5b0', [0.85, 0.85, 0.85]);
       const zR = (q) => { const s2 = Math.max(0, Math.min(Lr, G.dot(G.sub(q, rp.A), rp.nout))); return rp.z + ((zEnd - rp.z) * s2) / Lr; };
       const poly = [P(a, 0), P(b, 0), P(b, Lr), P(a, Lr)]; fill(B, poly, [], zR, [0, 1, 0], C('#7f7d79', [0.8, 0.8, 0.8])); surf.push({ poly, zf: zR });
       for (const [u1, u2] of [[a - w, a], [b, b + w]]) { const top = Math.max(tz(P(u1, 0)), tz(P(u1, Lr)), tz(P(u2, 0))) + 100; prism(B, [P(u1, 0), P(u2, 0), P(u2, Lr), P(u1, Lr)], rp.z - 300, top, CO); st.segs.push([P(u1 === a - w ? a : b, 0), P(u1 === a - w ? a : b, Lr)]); }
