@@ -37,6 +37,15 @@
     return best ? { p: best.p, kind: best.kind } : { p: w, kind: null };
   };
 
+  /* tracé point par point : à moins de 8° d'un mur (repère de la pièce), le côté est ramené d'équerre, même sur un sommet du fond de plan */
+  App.drawSnap = (sp, anchor) => {
+    const sn = App.snap(sp, { anchor }); if (!anchor || S.ortho === false) return sn;
+    const fr = App.resize.wallFrame([anchor]), d = fr.to(G.sub(sn.p, anchor)), L = Math.hypot(d.x, d.y); if (L < 1) return sn;
+    const ang = Math.atan2(d.y, d.x), q = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2); if (Math.abs(G.normAng(ang - q)) > G.rad(8)) return sn;
+    const u = { x: Math.cos(q), y: Math.sin(q) }, t = d.x * u.x + d.y * u.y; return { p: G.add(anchor, fr.from(G.mul(u, t))), kind: 'ortho' };
+  };
+  const draftSnap = (p) => (S.drawRect ? App.snap(p) : App.drawSnap(p, S.draft.pts[S.draft.pts.length - 1]));
+
   /* ---------- test d'atteinte ---------- */
   function hitOpening(sp, w) {
     let best = null;
@@ -139,7 +148,7 @@
     if (G.dist(p, act.start) > TAP) act.moved = true;
     const dx = p.x - act.last.x, dy = p.y - act.last.y; act.last = p;
     if (act.kind === 'pan' || act.kind === 'drawpan' || act.kind === 'tap') {
-      if (!act.moved) { if (act.kind === 'drawpan' && S.draft) { S.draft.cursor = App.snap(p, { anchor: S.draft.pts[S.draft.pts.length - 1] }).p; S.loupe = act.touch ? p : null; App.render(); } return; }
+      if (!act.moved) { if (act.kind === 'drawpan' && S.draft) { S.draft.cursor = draftSnap(p).p; S.loupe = act.touch ? p : null; App.render(); } return; }
       S.loupe = null; S.view.cx -= dx / S.view.z; S.view.cy += dy / S.view.z; App.render(); return;
     }
     if (act.kind === 'vertex') {
@@ -236,7 +245,7 @@
 
   function hover(p, e) {
     if (e.pointerType !== 'mouse') return;
-    if (S.tool === 'draw' && S.draft) { const sn = App.snap(p, { anchor: S.draft.pts[S.draft.pts.length - 1] }); S.draft.cursor = sn.p; S.snapMark = sn.kind ? sn : null; App.render(); }
+    if (S.tool === 'draw' && S.draft) { const sn = draftSnap(p); S.draft.cursor = sn.p; S.snapMark = sn.kind ? sn : null; App.render(); }
     else if (S.tool === 'measure' || S.tool === 'calib') { const sn = App.snap(p, { anchor: S.measureA }); S.snapMark = sn.kind ? sn : null; if (S.measureA) S.tempMeasure = { a: S.measureA, b: sn.p }; App.render(); }
     else if (S.tool === 'place' || S.tool === 'elec') { S.snapMark = null; }
   }
@@ -267,7 +276,12 @@
     }
     if (tool === 'draw') {
       const d = S.draft || (S.draft = { pts: [], kind: S.drawKind || 'piece' });
-      const sn = App.snap(p, { anchor: d.pts[d.pts.length - 1] });
+      if (S.drawRect) { /* rectangle : un coin, puis le coin opposé */
+        const q = App.snap(p).p; if (!d.pts.length) { d.pts.push(q); d.cursor = null; App.ui.refreshDraft(); App.render(); return; }
+        const rc = App.resize.rectFrom(d.pts[0], q); if (G.dist(rc[0], rc[1]) < 50 || G.dist(rc[1], rc[2]) < 50) { App.toast('Touchez le coin opposé, en diagonale'); return; }
+        d.pts = rc; d.rect = true; App.ui.finishDraft(); return;
+      }
+      const sn = App.drawSnap(p, d.pts[d.pts.length - 1]);
       if (d.pts.length >= 3 && G.dist(App.w2s(d.pts[0]), p) < 18) { App.ui.finishDraft(); return; }
       d.pts.push(sn.p); d.cursor = null; App.ui.refreshDraft(); App.render(); return;
     }

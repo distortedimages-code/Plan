@@ -24,6 +24,18 @@
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'H') out[j].y = out[i].y; } // la dernière passe l'emporte sur les côtés horizontaux
     return out;
   };
+  /* contour tracé à la main remis d'équerre : chaque côté à moins de tolDeg de l'horizontale ou de la verticale (repère) y est ramené ;
+     force : chaque côté va à l'axe le plus proche, quel que soit son biais. null si un côté reste en biais. */
+  O.squareLoose = (P, tolDeg = 8, force = false) => {
+    const n = P.length; if (n < 3) return null; const t = force ? 1 : Math.tan((tolDeg * Math.PI) / 180), type = [];
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y); type.push(Math.hypot(dx, dy) < 3 ? 'Z' : dy <= dx * t ? 'H' : dx <= dy * t ? 'V' : 'D'); }
+    if (type.includes('D') || type.filter((k) => k === 'H').length < 2 || type.filter((k) => k === 'V').length < 2) return null;
+    const out = P.map((p) => ({ x: p.x, y: p.y }));
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'H') { const y = (P[i].y + P[j].y) / 2; out[i].y = y; out[j].y = y; } }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'V') { const x = (P[i].x + P[j].x) / 2; out[i].x = x; out[j].x = x; } }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'H') out[j].y = out[i].y; }
+    return out;
+  };
   O.coords = (vals, tol = 1.5) => { const s = vals.slice().sort((a, b) => a - b); const out = []; for (const v of s) if (!out.length || v - out[out.length - 1] > tol) out.push(v); return out; };
   /* contours (dans le repère) de l'ensemble des cases gardées : boucles extérieures (aire > 0) et trous (aire < 0) */
   O.trace = (xs, ys, inside) => {

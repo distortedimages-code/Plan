@@ -738,7 +738,7 @@
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.leafDefs = []; st.leafLines = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.leafDefs = []; st.leafLines = []; st.rail = []; st.doors = []; st.slopes = {}; st.fpDefs = []; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
@@ -759,7 +759,7 @@
       // faux plafonds : plafond abaissé de l'épaisseur, avec les côtés du coffrage là où il ne touche pas un mur
       for (const z of fps0.filter((x) => x.drop > 0)) for (const Z of inter(r.pts, z.pts)) {
         const h = Hc - z.drop * 10; if (h <= 300) continue;
-        fill(B, Z, [], () => h, [0, -1, 0], st.C.fp);
+        fill(B, Z, [], () => h, [0, -1, 0], st.C.fp); st.fpDefs.push({ Z, h, drop: z.drop });
         for (let i = 0; i < Z.length; i++) { const a = Z[i], b = Z[(i + 1) % Z.length]; ln(P3(a, h), P3(b, h)); if (G.distPointPoly(G.lerp(a, b, 0.5), r.pts) < 40) continue; const dd = G.norm(G.sub(b, a)), nout = { x: dd.y, y: -dd.x }; quad(B, P3(a, h), P3(b, h), P3(b, Hc), P3(a, Hc), H3(nout), wc); }
       }
       for (let i = 0; i < n; i++) {
@@ -1271,7 +1271,7 @@
     } finally { out.dispose(); st.cap = false; resize(); st.dirty = true; }
   };
   const takeShot = () => {
-    if (!st.pos) return; try { st.shotSeen = lampsSeen(); } catch (e) { st.shotSeen = null; } let c; try { c = capture(); } catch (e) { App.toast && App.toast('La photo n\'a pas pu être prise sur cet appareil.'); return; }
+    if (!st.pos) return; try { st.shotSeen = lampsSeen(); } catch (e) { st.shotSeen = null; } try { st.shotFp = fpSeen(); } catch (e) { st.shotFp = null; } let c; try { c = capture(); } catch (e) { App.toast && App.toast('La photo n\'a pas pu être prise sur cet appareil.'); return; }
     const rd = st.mode === 'rendu';
     c.toBlob((blob) => {
       if (!blob || !st) return; st.shot = blob; if (st.shotUrl) URL.revokeObjectURL(st.shotUrl); st.shotUrl = URL.createObjectURL(blob);
@@ -1341,6 +1341,18 @@
     const a = document.createElement('a'); a.href = blob === st.ai ? st.aiUrl : st.shotUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   };
   /* luminaires vraiment visibles sur la photo : dans le cadre et pas cachés par un mur (le prompt ne nomme que ceux-là, sinon l'IA les dessine quand même) */
+  /* caissons de faux plafond visibles sur la capture : épaisseurs (cm), pour que l'IA les garde */
+  const fpSeen = () => {
+    const out = []; if (!st.fpDefs || !st.grp || !st.cam) return out;
+    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow) objs.push(o); });
+    const rc = new T.Raycaster(), cp = st.cam.position;
+    for (const F of st.fpDefs) {
+      const c = G.centroid(F.Z), probes = [c].concat(F.Z.map((p) => G.lerp(p, c, 0.15)));
+      const ok = probes.some((p) => { const v = new T.Vector3(p.x / 1000, (F.h - 15) / 1000, -p.y / 1000), n = v.clone().project(st.cam); if (n.z > 1 || n.z < -1 || Math.abs(n.x) > 1 || Math.abs(n.y) > 1) return false; const dir = v.clone().sub(cp), dist = dir.length(); rc.set(cp, dir.normalize()); rc.far = dist; const hit = rc.intersectObjects(objs, false)[0]; return !hit || hit.distance > dist - 0.05; });
+      if (ok && !out.includes(F.drop)) out.push(F.drop);
+    }
+    return out;
+  };
   const lampsSeen = () => {
     const seen = new Set(); if (!st.lampDefs || !st.grp || !st.cam) return seen;
     const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow) objs.push(o); });
@@ -1383,6 +1395,7 @@
     const sol = r && r.parquet === false ? 'carrelage clair 60 × 60 cm' : `parquet en lames, teinte ${(wn || 'chêne naturel').toLowerCase()}`;
     return [`Transforme cette image 3D en photographie d'intérieur réaliste${r && r.name ? ` (${r.name.toLowerCase()})` : ''}.`,
       "Garde exactement le même cadrage, la même perspective et la même géométrie : murs, plafond, portes, fenêtres, escalier et meubles restent à leur place, avec leurs proportions. N'ajoute et ne retire aucun meuble, aucun luminaire ni aucune ouverture : un plafond vide sur l'image reste vide.",
+      (() => { let fp = st.shotFp; if (!fp) try { fp = fpSeen(); } catch (e) { fp = []; } return fp.length ? `Le faux plafond en caisson visible au plafond (retombée de ${fp.map((v) => String(v).replace(".", ",")).join(' et ')} cm, plaque de plâtre peinte en blanc) reste exactement en place, avec ses arêtes et ses côtés : ne l'aplatis pas dans le plafond.` : ''; })(),
       `Matériaux : murs en peinture mate${pn ? ' ' + pn.toLowerCase() : ''} (${ph}), plafond blanc, sol en ${sol}, menuiseries blanches. Les meubles gardent leurs formes ; tu peux leur donner des matières crédibles (bois, tissu, métal) dans des teintes proches de l'image.`,
       ikeaPrompt(r),
       lightPrompt(r),

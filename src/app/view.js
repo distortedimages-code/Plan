@@ -737,6 +737,12 @@
 
   function drawDraft() {
     const d = S.draft; if (!d.pts.length && !d.cursor) return;
+    if (S.drawRect && d.pts.length === 1 && d.cursor) { /* aperçu du rectangle, cotes au milieu */
+      const R = App.resize.rectFrom(d.pts[0], d.cursor), Q = R.map(App.w2s); ctx.strokeStyle = C.red; ctx.lineWidth = 1.6; ctx.setLineDash([]); ctx.beginPath(); Q.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke();
+      const c = App.w2s(d.pts[0]); ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(c.x, c.y, 6, 0, Math.PI * 2); ctx.fill();
+      const m = App.w2s(G.centroid(R)), s = `${App.fmtCm(G.dist(R[0], R[1]))} × ${App.fmtCm(G.dist(R[1], R[2]))} cm`; ctx.font = font(700, 12); const tw = ctx.measureText(s).width; ctx.fillStyle = C.paper; ctx.fillRect(m.x - tw / 2 - 4, m.y - 8, tw + 8, 16); text(s, m.x, m.y + 4, 700, 12, C.red);
+      return;
+    }
     const pts = d.pts.map(App.w2s); ctx.strokeStyle = C.red; ctx.lineWidth = 1.6; ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     if (d.cursor) { const c = App.w2s(d.cursor); if (pts.length) ctx.lineTo(c.x, c.y); }

@@ -359,6 +359,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .item .v small{text-align:right}
 .dc-zed{border-top:1px solid var(--ink);margin-top:12px;padding-top:4px}
 .item.on{background:var(--ink-5,#eee)}
+.hint .hseg{display:inline-flex;border:1px solid var(--paper)}
+.hint .hseg button{text-decoration:none;padding:4px 9px;font-weight:600}
+.hint .hseg button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
 </style></head><body>
 <div class="app" id="app">
   <header class="top">
@@ -588,6 +591,18 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'H') { const y = (P[i].y + P[j].y) / 2; out[i].y = y; out[j].y = y; } }
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'V') { const x = (P[i].x + P[j].x) / 2; out[i].x = x; out[j].x = x; } }
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'H') out[j].y = out[i].y; } // la dernière passe l'emporte sur les côtés horizontaux
+    return out;
+  };
+  /* contour tracé à la main remis d'équerre : chaque côté à moins de tolDeg de l'horizontale ou de la verticale (repère) y est ramené ;
+     force : chaque côté va à l'axe le plus proche, quel que soit son biais. null si un côté reste en biais. */
+  O.squareLoose = (P, tolDeg = 8, force = false) => {
+    const n = P.length; if (n < 3) return null; const t = force ? 1 : Math.tan((tolDeg * Math.PI) / 180), type = [];
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y); type.push(Math.hypot(dx, dy) < 3 ? 'Z' : dy <= dx * t ? 'H' : dx <= dy * t ? 'V' : 'D'); }
+    if (type.includes('D') || type.filter((k) => k === 'H').length < 2 || type.filter((k) => k === 'V').length < 2) return null;
+    const out = P.map((p) => ({ x: p.x, y: p.y }));
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'H') { const y = (P[i].y + P[j].y) / 2; out[i].y = y; out[j].y = y; } }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'V') { const x = (P[i].x + P[j].x) / 2; out[i].x = x; out[j].x = x; } }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (type[i] === 'H') out[j].y = out[i].y; }
     return out;
   };
   O.coords = (vals, tol = 1.5) => { const s = vals.slice().sort((a, b) => a - b); const out = []; for (const v of s) if (!out.length || v - out[out.length - 1] > tol) out.push(v); return out; };
@@ -4690,6 +4705,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 
   function drawDraft() {
     const d = S.draft; if (!d.pts.length && !d.cursor) return;
+    if (S.drawRect && d.pts.length === 1 && d.cursor) { /* aperçu du rectangle, cotes au milieu */
+      const R = App.resize.rectFrom(d.pts[0], d.cursor), Q = R.map(App.w2s); ctx.strokeStyle = C.red; ctx.lineWidth = 1.6; ctx.setLineDash([]); ctx.beginPath(); Q.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.stroke();
+      const c = App.w2s(d.pts[0]); ctx.fillStyle = C.red; ctx.beginPath(); ctx.arc(c.x, c.y, 6, 0, Math.PI * 2); ctx.fill();
+      const m = App.w2s(G.centroid(R)), s = `${App.fmtCm(G.dist(R[0], R[1]))} × ${App.fmtCm(G.dist(R[1], R[2]))} cm`; ctx.font = font(700, 12); const tw = ctx.measureText(s).width; ctx.fillStyle = C.paper; ctx.fillRect(m.x - tw / 2 - 4, m.y - 8, tw + 8, 16); text(s, m.x, m.y + 4, 700, 12, C.red);
+      return;
+    }
     const pts = d.pts.map(App.w2s); ctx.strokeStyle = C.red; ctx.lineWidth = 1.6; ctx.beginPath();
     pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
     if (d.cursor) { const c = App.w2s(d.cursor); if (pts.length) ctx.lineTo(c.x, c.y); }
@@ -4761,6 +4782,15 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     }
     return best ? { p: best.p, kind: best.kind } : { p: w, kind: null };
   };
+
+  /* tracé point par point : à moins de 8° d'un mur (repère de la pièce), le côté est ramené d'équerre, même sur un sommet du fond de plan */
+  App.drawSnap = (sp, anchor) => {
+    const sn = App.snap(sp, { anchor }); if (!anchor || S.ortho === false) return sn;
+    const fr = App.resize.wallFrame([anchor]), d = fr.to(G.sub(sn.p, anchor)), L = Math.hypot(d.x, d.y); if (L < 1) return sn;
+    const ang = Math.atan2(d.y, d.x), q = Math.round(ang / (Math.PI / 2)) * (Math.PI / 2); if (Math.abs(G.normAng(ang - q)) > G.rad(8)) return sn;
+    const u = { x: Math.cos(q), y: Math.sin(q) }, t = d.x * u.x + d.y * u.y; return { p: G.add(anchor, fr.from(G.mul(u, t))), kind: 'ortho' };
+  };
+  const draftSnap = (p) => (S.drawRect ? App.snap(p) : App.drawSnap(p, S.draft.pts[S.draft.pts.length - 1]));
 
   /* ---------- test d'atteinte ---------- */
   function hitOpening(sp, w) {
@@ -4864,7 +4894,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (G.dist(p, act.start) > TAP) act.moved = true;
     const dx = p.x - act.last.x, dy = p.y - act.last.y; act.last = p;
     if (act.kind === 'pan' || act.kind === 'drawpan' || act.kind === 'tap') {
-      if (!act.moved) { if (act.kind === 'drawpan' && S.draft) { S.draft.cursor = App.snap(p, { anchor: S.draft.pts[S.draft.pts.length - 1] }).p; S.loupe = act.touch ? p : null; App.render(); } return; }
+      if (!act.moved) { if (act.kind === 'drawpan' && S.draft) { S.draft.cursor = draftSnap(p).p; S.loupe = act.touch ? p : null; App.render(); } return; }
       S.loupe = null; S.view.cx -= dx / S.view.z; S.view.cy += dy / S.view.z; App.render(); return;
     }
     if (act.kind === 'vertex') {
@@ -4961,7 +4991,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 
   function hover(p, e) {
     if (e.pointerType !== 'mouse') return;
-    if (S.tool === 'draw' && S.draft) { const sn = App.snap(p, { anchor: S.draft.pts[S.draft.pts.length - 1] }); S.draft.cursor = sn.p; S.snapMark = sn.kind ? sn : null; App.render(); }
+    if (S.tool === 'draw' && S.draft) { const sn = draftSnap(p); S.draft.cursor = sn.p; S.snapMark = sn.kind ? sn : null; App.render(); }
     else if (S.tool === 'measure' || S.tool === 'calib') { const sn = App.snap(p, { anchor: S.measureA }); S.snapMark = sn.kind ? sn : null; if (S.measureA) S.tempMeasure = { a: S.measureA, b: sn.p }; App.render(); }
     else if (S.tool === 'place' || S.tool === 'elec') { S.snapMark = null; }
   }
@@ -4992,7 +5022,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     }
     if (tool === 'draw') {
       const d = S.draft || (S.draft = { pts: [], kind: S.drawKind || 'piece' });
-      const sn = App.snap(p, { anchor: d.pts[d.pts.length - 1] });
+      if (S.drawRect) { /* rectangle : un coin, puis le coin opposé */
+        const q = App.snap(p).p; if (!d.pts.length) { d.pts.push(q); d.cursor = null; App.ui.refreshDraft(); App.render(); return; }
+        const rc = App.resize.rectFrom(d.pts[0], q); if (G.dist(rc[0], rc[1]) < 50 || G.dist(rc[1], rc[2]) < 50) { App.toast('Touchez le coin opposé, en diagonale'); return; }
+        d.pts = rc; d.rect = true; App.ui.finishDraft(); return;
+      }
+      const sn = App.drawSnap(p, d.pts[d.pts.length - 1]);
       if (d.pts.length >= 3 && G.dist(App.w2s(d.pts[0]), p) < 18) { App.ui.finishDraft(); return; }
       d.pts.push(sn.p); d.cursor = null; App.ui.refreshDraft(); App.render(); return;
     }
@@ -5181,8 +5216,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     else if (t === 'calib') html = `Étalonnage : mesurez une cote connue sur le fond de plan. <button data-h="done">Annuler</button>`;
     else if (t === 'draw') {
       const d = S.draft || { pts: [] }; const kindSel = `<select data-h="kind" style="height:30px;background:var(--paper);color:var(--ink);border:0">${Object.entries(KIND).filter(([k]) => k !== 'escalier').map(([k, v]) => `<option value="${k}" ${(S.drawKind || 'piece') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
-      html = d.pts.length ? `${kindSel} <input id="drawLen" inputmode="decimal" placeholder="cm" aria-label="Longueur du segment suivant"> <button data-h="dir" data-d="0">→</button><button data-h="dir" data-d="90">↑</button><button data-h="dir" data-d="180">←</button><button data-h="dir" data-d="270">↓</button> <button data-h="finish">Fermer</button> <button data-h="cancel">Annuler</button>`
-        : `${kindSel} Touchez le plan pour poser le premier point. <button data-h="cancel">Annuler</button>`;
+      const seg = `<span class="hseg"><button data-h="rect" aria-pressed="${!!S.drawRect}">Rectangle</button><button data-h="poly" aria-pressed="${!S.drawRect}">Points</button></span>`;
+      if (S.drawRect) html = `${kindSel} ${seg} ${d.pts.length ? 'Touchez le coin opposé.' : 'Touchez un coin, puis le coin opposé : côtés parallèles aux murs.'} <button data-h="cancel">Annuler</button>`;
+      else html = d.pts.length ? `${kindSel} ${seg} <input id="drawLen" inputmode="decimal" placeholder="cm" aria-label="Longueur du segment suivant"> <button data-h="dir" data-d="0">→</button><button data-h="dir" data-d="90">↑</button><button data-h="dir" data-d="180">←</button><button data-h="dir" data-d="270">↓</button> <button data-h="finish">Fermer</button> <button data-h="cancel">Annuler</button>`
+        : `${kindSel} ${seg} Touchez le plan pour poser le premier point. Près d'un mur, les côtés se calent d'équerre. <button data-h="cancel">Annuler</button>`;
     } else if (t === 'wand') html = `Baguette : touchez l'intérieur d'une pièce du fond de plan (pour prolonger une cloison : outil Sélection, touchez la cloison, tirez la flèche). <button data-h="wandopt">Réglages</button> <button data-h="done">Terminer</button>`;
     else if (t === 'cut') html = `Tracez la cloison en travers de la pièce. Épaisseur <input id="cutThick" inputmode="decimal" value="${S.cutThick ?? 7}" aria-label="Épaisseur de la cloison en cm"> cm <button data-h="done">Annuler</button>`;
     else if (t === 'elec') { const e = PL.lib.elec.find((x) => x.id === S.elecType) || {}; html = `${esc(e.name || '')} : touchez un mur ou le plafond pour placer. <button data-h="done">Terminer</button>`; }
@@ -5196,6 +5233,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       const b = e.target.closest('[data-h]'); if (!b) return; const a = b.dataset.h;
       if (a === 'done' || a === 'cancel') { S.draft = null; ui.setTool('select'); }
       else if (a === 'ortho') { S.ortho = S.ortho === false; ui.refreshHint(); }
+      else if (a === 'rect' || a === 'poly') { S.drawRect = a === 'rect'; if (S.draft) { S.draft.pts = []; S.draft.cursor = null; } ui.refreshHint(); App.render(); }
       else if (a === 'finish') ui.finishDraft();
       else if (a === 'dir') { const L = num($('drawLen').value); if (!L) { App.toast('Saisissez une longueur en cm'); return; } const d = S.draft; const last = d.pts[d.pts.length - 1]; const ang = G.rad(+b.dataset.d); d.pts.push({ x: last.x + Math.cos(ang) * L * 10, y: last.y + Math.sin(ang) * L * 10 }); ui.refreshHint(); App.render(); setTimeout(() => { const i = $('drawLen'); if (i) i.focus(); }, 10); }
       else if (a === 'wandopt') ui.setTab('import');
@@ -5215,8 +5253,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     let pts = G.ensureCCW(G.cleanPoly(d.pts, 0.2, 1)); if (pts.length < 3 || G.isSelfIntersecting(pts)) { App.toast('La forme se croise : recommencez'); return; }
     const kind = d.kind || 'piece'; const n = App.shapesOn().filter((s) => s.kind === kind).length + 1;
     const fp = kind === 'plafond' && S.drawFP; S.drawFP = false;
+    let sq = d.rect; if (!sq && kind !== 'piece') { const q = App.resize.squareQuiet(pts); if (q) { pts = q; sq = true; } } /* zone tracée point par point : côtés presque droits redressés */
     const s = App.makeShape(kind, pts, fp ? { name: 'Faux plafond ' + (App.shapesOn().filter((x) => x.kind === 'plafond' && x.drop).length + 1), drop: 20 } : { name: kind === 'piece' ? 'Pièce ' + n : KIND[kind] + ' ' + n });
-    App.mutate((P) => P.shapes.push(s)); S.draft = null; S.sel = { id: s.id }; ui.setTool('select'); ui.onSelect(); App.toast('Forme créée — ajustez ses cotes');
+    if (sq) App.resize.lockRight(s);
+    App.mutate((P) => P.shapes.push(s)); S.draft = null; S.sel = { id: s.id }; ui.setTool('select'); ui.onSelect(); App.toast(sq ? `Zone d'équerre créée — réglez largeur et longueur dans Taille` : 'Forme créée — ajustez ses cotes');
   };
 
   ui.bgSlider = () => { const v = Math.round(App.bgOpacity() * 100); return `<div class="field bgop"><label>Opacité du fond de plan</label><div class="range"><input type="range" min="5" max="100" step="1" value="${v}" data-live="bgop" aria-label="Opacité du fond de plan"><span data-bgop-v>${v} %</span></div></div>`; };
@@ -5290,6 +5330,14 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     setTimeout(() => { const off = (e) => { if (!pop.contains(e.target)) { pop.hidden = true; document.removeEventListener('pointerdown', off, true); } }; document.addEventListener('pointerdown', off, true); }, 50);
   };
 
+  /* zone (plafond bas, faux plafond, zone sans parquet, forme) : la mettre d'équerre, puis la régler en largeur × longueur */
+  function zoneSquareHTML(s) {
+    const R = App.resize; if (!R.canSquare(Object.assign({}, s, { locked: false }))) return '';
+    const d = R.rectDims(Object.assign({}, s, { locked: false })), dis = s.locked ? 'disabled' : '';
+    if (d) return `<div class="field"><label>Largeur ↔</label><div class="unit"><input data-c="zw" inputmode="decimal" value="${fmt(d.w / 10)}" ${dis}><span>cm</span></div></div><div class="field"><label>Longueur ↕</label><div class="unit"><input data-c="zh" inputmode="decimal" value="${fmt(d.h / 10)}" ${dis}><span>cm</span></div></div><p class="hint2">D'équerre avec les murs. Quand vous changez une cote, le coin en haut à gauche reste en place.</p>`;
+    if (R.isSquare(s)) return '<p class="hint2">D\'équerre avec les murs.</p>';
+    return `<div class="row"><button class="btn sm red" data-x="square" ${dis}>Mettre d'équerre</button></div><p class="hint2">Les côtés tracés à la main sont redressés parallèlement aux murs, angles droits verrouillés.</p>`;
+  }
   function applyDim(s, i, t, v, lock) {
     const locks = s.locks.map((l) => Object.assign({}, l));
     if (t === 'L') { locks[i].L = false; } else { locks[i].A = false; }
@@ -5506,7 +5554,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       h += `<h3>Forme</h3><p style="color:var(--ink);font-weight:700;margin:0 0 6px">${esc(App.stairs.kindName(s))}</p><div class="chips">${opt('droit', null, 'Droit')}${opt('L', 'g', 'En L à gauche')}${opt('L', 'd', 'En L à droite')}${opt('U', 'g', 'En U à gauche')}${opt('U', 'd', 'En U à droite')}</div>${(() => { const U = cur && cur.shape === 'U' && App.stairs.well(s); return U ? `<div class="field"><label>Jour (vide entre les volées)</label><div class="unit"><input data-xc="stjour" inputmode="decimal" value="${fmt(U.jour / 10)}"><span>cm</span></div></div><div class="field"><label>Longueur du mur central</label><div class="unit"><input data-xc="stwall" inputmode="decimal" value="${fmt(U.wall / 10)}"><span>cm</span></div></div>` : ''; })()}<p class="hint2">Le départ, la largeur et le nombre de marches sont gardés ; ajustez ensuite avec le cadre. Les points rouges pleins règlent le mur central (jour et longueur). « À gauche » : on tourne à gauche en montant.</p><div class="row"><button class="btn sm" data-x="stflip">Inverser départ / arrivée</button></div>${cands.length ? `<div class="preview"><b>Assembler</b> — une partie de l'escalier a été lue comme une pièce à part ? Réunissez-les : la forme (droite, en L ou en U) et les marches tournantes sont recalculées.<div class="row" style="margin-top:8px;flex-wrap:wrap">${cands.map((o) => `<button class="btn sm red" data-x="stjoin" data-v="${o.id}">Avec ${esc(o.name || (o.kind === 'escalier' ? 'l\'escalier' : 'la pièce'))} (${App.fmtM2(Math.abs(G.area(o.pts)))} m²)</button>`).join('')}</div></div>` : ''}<p class="hint2">Le rond marque le départ, la flèche l'arrivée ; les marches sont réparties sur la ligne de foulée et tournent dans les angles.</p>`; }
     if (s.kind === 'poteau') h += `<h3>Hauteur</h3><div class="field"><label>Hauteur</label><div class="unit"><input data-c="sh" inputmode="decimal" placeholder="jusqu'au plafond" value="${s.h || ''}"><span>cm</span></div></div><div class="chips sm">${[90, 100, 110, 120].map((v) => `<button data-a="shq" data-v="${v}" aria-pressed="${s.h === v}">${v}</button>`).join('')}<button data-a="shq" data-v="0" aria-pressed="${!s.h}">Plafond</button></div><p class="hint2">Une hauteur fait un muret ou une cloison basse (le parquet passe autour, la visite 3D l'élève à cette hauteur).</p>`;
     if (s.kind === 'escalier') h += `<h3>Escalier</h3><div class="seg"><button data-a="stairdir" data-v="monte" aria-pressed="${!(s.stair && s.stair.dir === 'descend')}">Monte depuis cet étage</button><button data-a="stairdir" data-v="descend" aria-pressed="${!!(s.stair && s.stair.dir === 'descend')}">Descend (trémie)</button></div><div class="field"><label>Nombre de marches</label><input data-c="steps" inputmode="numeric" value="${(s.stair && s.stair.steps) || ''}"></div>${(() => { const fin = (s.stair && s.stair.fin) || {}, ch = (k, cur, opts) => `<div class="chips sm">${opts.map(([v, l]) => `<button data-a="stfin" data-v="${k}:${v}" aria-pressed="${(cur || opts[0][0]) === v}">${l}</button>`).join('')}</div>`; const W = App.stairs.well(s), md = (s.stair && s.stair.mid) || 'marches'; return `${W ? `<h3>Mur central (entre les volées)</h3>${ch('mid', md, [['marches', 'Suit les marches'], ['muret', 'Muret à l\'étage'], ['rampant', 'En pente'], ['plein', 'Jusqu\'au plafond']]).replace(/data-a="stfin"/g, 'data-a="stmid"').replace(/data-v="mid:/g, 'data-v="')}${md === 'muret' || md === 'rampant' ? `<div class="field"><label>${md === 'rampant' ? 'Hauteur au-dessus des marches' : 'Hauteur au-dessus du sol de l\'étage'}</label><div class="unit"><input data-c="midH" inputmode="decimal" value="${(s.stair && s.stair.midH) || 100}"><span>cm</span></div></div>` : ''}<p class="hint2">Le mur entre les deux volées monte dans la trémie. En « Muret », il dépasse du sol de l'étage de la hauteur choisie, comme un muret de la mezzanine (100 cm) ; « En pente », son dessus suit l'escalier à cette hauteur au-dessus des marches et descend jusqu'au tournant ; en « Jusqu'au plafond », il devient une cloison pleine à l'étage. Réglé sur un des deux étages, il vaut pour l'autre.</p>` : ''}<h3>Finitions (visite 3D)</h3><label class="sub">Marches</label>${ch('tread', fin.tread, [['parquet', 'Comme le parquet'], ['chene', 'Chêne clair'], ['noyer', 'Noyer'], ['beton', 'Béton'], ['carrelage', 'Carrelage clair'], ['blanc', 'Blanc']])}<label class="sub">Contremarches</label>${ch('riser', fin.riser, [['marche', 'Comme les marches'], ['blanc', 'Blanches']])}<label class="sub">Côtés de la volée</label>${ch('side', fin.side, [['mur', 'Enduits comme les murs'], ['marche', 'Comme les marches']])}<p class="hint2">Un escalier maçonné a des côtés enduits et peints comme les murs. Les réglages valent aussi pour la trémie de l'étage tant qu'elle n'a pas les siens.</p>`; })()}${s.stair && s.stair.dir === 'descend' ? (() => { const gd = App.stairs.guard(s), n = App.stairs.openEdges(s).length; return `<h3>Garde-corps de la trémie</h3><div class="chips">${Object.entries(App.stairs.GUARDS).map(([k, v]) => `<button data-a="guard" data-v="${k}" aria-pressed="${gd.type === k}">${v}</button>`).join('')}</div>${gd.type !== 'aucun' ? `<div class="field"><label>Hauteur</label><div class="unit"><input data-c="guardH" inputmode="decimal" value="${gd.h / 10}"><span>cm</span></div></div>` : ''}${gd.type === 'plein' ? `<div class="field"><label>Épaisseur du muret</label><div class="unit"><input data-c="guardT" inputmode="decimal" value="${gd.th / 10}"><span>cm</span></div></div>` : ''}<p class="hint2">${n ? `Sur ${n} bord${n > 1 ? 's' : ''} de la trémie qui ne longe${n > 1 ? 'nt' : ''} pas un mur.` : 'Tous les bords longent un mur : rien à poser.'} Visible dans la visite 3D.</p>`; })() : ''}`;
-    if (s.kind !== 'piece' && s.kind !== 'elec' && s.pts && s.pts.length >= 3) h += `<h3>Taille</h3><div class="row"><button class="btn sm" data-x="fitwalls">Caler aux murs</button></div><div class="field"><label>Aimanter aux murs en redimensionnant</label><input type="checkbox" data-x="snapwalls" ${S.p.snapWalls !== false ? 'checked' : ''}></div><p class="hint2">Avec le cadre, le bord qui bouge se colle à la cloison la plus proche. « Caler aux murs » met d'un coup chaque côté contre la cloison voisine (à moins de 40 cm).</p>`;
+    if (s.kind !== 'piece' && s.kind !== 'elec' && s.pts && s.pts.length >= 3) h += `<h3>Taille</h3>${zoneSquareHTML(s)}<div class="row"><button class="btn sm" data-x="fitwalls">Caler aux murs</button></div><div class="field"><label>Aimanter aux murs en redimensionnant</label><input type="checkbox" data-x="snapwalls" ${S.p.snapWalls !== false ? 'checked' : ''}></div><p class="hint2">Avec le cadre, le bord qui bouge se colle à la cloison la plus proche. « Caler aux murs » met d'un coup chaque côté contre la cloison voisine (à moins de 40 cm).</p>`;
     if (s.kind !== 'piece' && s.kind !== 'escalier') h += `<h3>Rotation</h3><div class="row"><button class="btn sm" data-a="rot" data-v="-90">−90°</button><button class="btn sm" data-a="rot" data-v="-15">−15°</button><button class="btn sm" data-a="rot" data-v="15">+15°</button><button class="btn sm" data-a="rot" data-v="90">+90°</button><button class="btn sm" data-a="mirror">Miroir</button>${s.kind === 'meuble' && s.pts.length >= 4 ? '<button class="btn sm" data-x="backwall">Dos au mur</button>' : ''}</div>${s.kind === 'meuble' ? '<p class="hint2">Glissez le meuble : il se colle aux murs et aux autres meubles, et se centre sur la cloison, la fenêtre ou entre deux murs. Les distances libres s\'affichent autour.</p>' : ''}`;
     // cotes
     h += `<h3>Cotes et angles</h3><p>Touchez une valeur pour la modifier. Verrouillez les cotes mesurées : les autres s'ajustent pour fermer la forme. Pour retirer un point, touchez-le sur le plan.</p>
@@ -5729,8 +5777,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         const bb = App.floorBBox(); const x0 = bb ? bb.x1 + 600 : 0, y0 = bb ? bb.y0 : 0;
         const sh = App.makeShape('piece', G.rect(x0, y0, w, l), { name: r.vals.n || 'Pièce' }); if (r.vals.sq) sh.locks = PL.solver.syncLocks(sh.pts, sh.pts.map(() => ({ L: false, A: true })));
         App.mutate((P) => P.shapes.push(sh)); S.sel = { id: sh.id }; App.fitShape(sh); ui.refresh(); break; }
-      case 'draw': S.drawKind = 'piece'; ui.setTool('draw'); if (innerWidth < 900) ui.sheet('min'); break;
-      case 'drawKind': S.drawFP = v === 'fauxplafond'; S.drawKind = S.drawFP ? 'plafond' : v; S.draft = null; ui.setTool('draw'); if (innerWidth < 900) ui.sheet('min'); App.toast(S.drawFP ? 'Tracez le faux plafond point par point (coffrage, soffite…)' : 'Tracez la zone point par point'); break;
+      case 'draw': S.drawKind = 'piece'; S.drawRect = false; ui.setTool('draw'); if (innerWidth < 900) ui.sheet('min'); break;
+      case 'drawKind': S.drawFP = v === 'fauxplafond'; S.drawKind = S.drawFP ? 'plafond' : v; S.drawRect = true; S.draft = null; ui.setTool('draw'); if (innerWidth < 900) ui.sheet('min'); break;
       case 'merge': { const o = App.byId(document.getElementById('mergeWith').value); if (!o) break; const m = App.feat.merge(s, o); if (m) { S.sel = { id: m.id }; App.toast('Pièces fusionnées'); ui.refresh(); } break; }
       case 'opt': { const r = App.byId(v); S.optFor = v; S.optRes = App.feat.optimize(r); ui.refresh(); break; }
       case 'optApply': { const r = App.byId(S.optFor); const o = S.optRes[+v]; App.mutate(() => { r.cal = Object.assign({}, r.cal, { dir: o.dir.toFixed(3), start: o.startIdx != null ? String(o.startIdx) : 'auto' }); }); S.optRes = null; S.optFor = null; App.toast('Variante appliquée'); break; }
@@ -5815,7 +5863,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'lockL': case 'lockA': { const i = +b.dataset.i, k = a === 'lockL' ? 'L' : 'A'; App.mutate(() => { s.locks[i][k] = !s.locks[i][k]; s.locks = PL.solver.syncLocks(s.pts, s.locks); }); break; }
       case 'lockAll': App.mutate(() => { s.locks = PL.solver.syncLocks(s.pts, s.pts.map(() => ({ L: true, A: true }))); s.locks[s.locks.length - 1].L = false; s.locks[0].A = false; s.locks[s.locks.length - 1].A = false; s.locks = PL.solver.syncLocks(s.pts, s.locks); }); App.toast('Cotes verrouillées (un mur et deux angles restent libres pour fermer la forme)'); break;
       case 'unlockAll': App.mutate(() => { s.locks = s.pts.map(() => ({ L: false, A: false })); }); break;
-      case 'square': { const r = PL.solver.squareUp(s.pts, s.locks); if (!r.ok) { App.toast(r.msg); break; } App.mutate(() => { s.pts = r.pts; s.locks = PL.solver.syncLocks(s.pts, s.locks.map((l, i) => { const d = G.deg(PL.solver.measure(r.pts).A[i]); return Object.assign({}, l, { A: l.A || Math.abs(d - 90) < 0.01 || Math.abs(d - 270) < 0.01 }); })); }); App.toast('Angles droits appliqués et verrouillés'); break; }
+      case 'square': { if (App.resize.canSquare(s)) { App.toast(App.resize.squareUp(s) ? 'Zone d\'équerre avec les murs, angles droits verrouillés' : 'Forme trop en biais pour être redressée'); break; } const r = PL.solver.squareUp(s.pts, s.locks); if (!r.ok) { App.toast(r.msg); break; } App.mutate(() => { s.pts = r.pts; s.locks = PL.solver.syncLocks(s.pts, s.locks.map((l, i) => { const d = G.deg(PL.solver.measure(r.pts).A[i]); return Object.assign({}, l, { A: l.A || Math.abs(d - 90) < 0.01 || Math.abs(d - 270) < 0.01 }); })); }); App.toast('Angles droits appliqués et verrouillés'); break; }
       case 'split': { const i = +b.dataset.i; App.mutate(() => { const n = s.pts.length; const m = G.lerp(s.pts[i], s.pts[(i + 1) % n], 0.5); s.pts.splice(i + 1, 0, m); s.locks.splice(i + 1, 0, { L: false, A: false }); s.locks[i] = Object.assign({}, s.locks[i], { L: false }); (s.openings || []).forEach((o) => { if (o.wall > i) o.wall++; }); s.locks = PL.solver.syncLocks(s.pts, s.locks); }); break; }
       case 'delv': { const r = await ui.dialog('Retirer un point', `<p class="hint2">Plus simple : sur le plan, touchez le point puis « Supprimer le point ».</p><div class="field"><label>Point</label><select name="v">${s.pts.map((_, i) => `<option value="${i}">${String.fromCharCode(65 + i)}</option>`).join('')}</select></div>`, [{ label: 'Annuler', cls: 'ghost' }, { label: 'Retirer', cls: 'red', def: true }]); if (r.i !== 1) break; ui.deletePoint(s, +r.vals.v); break; }
       case 'cut': ui.setTool('cut'); if (innerWidth < 900) ui.sheet('min'); break;
@@ -5872,6 +5920,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (c === 'seat') { const v = num(val); if (!(v >= 42 && v <= 52)) { App.toast('Hauteur d\'assise entre 42 et 52 cm'); ui.refresh(true); return; } App.mutate(() => { s.seat = v; }); return; }
     if (c === 'ear') { const v = num(val); if (!(v >= 80 && v <= 180)) { App.toast('Hauteur d\'oreille entre 80 et 180 cm'); ui.refresh(true); return; } App.mutate(() => { s.ear = v; }); return; }
     if (c === 'desktop') { const v = num(val); if (!(v >= 63 && v <= 127)) { App.toast('Le plateau Idåsen va de 63 à 127 cm'); ui.refresh(true); return; } App.mutate(() => { s.top = v; }); return; }
+    if (c === 'zw' || c === 'zh') { const v = num(val); if (!(v >= 1)) { App.toast('Cote en cm'); ui.refresh(true); return; } if (!App.resize.setRectDim(s, c === 'zw' ? 'w' : 'h', v * 10)) ui.refresh(true); return; }
     if (c === 'drop') { const v = num(val); if (!(v > 0)) { App.toast('Épaisseur en cm, supérieure à 0'); ui.refresh(true); return; } App.mutate(() => { s.drop = v; }); return; }
     if (c === 'noParquet') { App.mutate(() => { s.noParquet = val; }); return; }
     if (c === 'midH') { const v = num(val); if (!(v >= 20 && v <= 300)) { App.toast('Hauteur entre 20 et 300 cm'); ui.refresh(true); return; } App.mutate(() => { s.stair = Object.assign({}, s.stair, { midH: v }); }); return; }
@@ -7013,6 +7062,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     } else if (S.sel && !S.sel.oid && S.sel.wall == null && App.selected() && App.selected().kind === 'escalier') {
       const st = App.selected(), cands = App.stairs.candidates(st);
       h = `<button data-ob="editpts">${S.editPts ? 'Cadre' : 'Points'}</button><button data-ob="fitwalls">Caler aux murs</button><button data-ob="stflip">Inverser</button>${cands.length === 1 ? `<button data-ob="stjoin" data-v="${cands[0].id}">Assembler</button>` : ''}<button data-ob="more">Réglages</button>`;
+    } else if (S.sel && !S.sel.oid && S.sel.wall == null && App.selected() && ['plafond', 'exclusion'].includes(App.selected().kind) && !App.selected().locked) {
+      const z = App.selected(), sq = App.resize.isSquare(z);
+      h = `<button data-ob="editpts">${S.editPts ? 'Cadre' : 'Points'}</button>${sq ? '' : '<button data-ob="square">Équerre</button>'}<button data-ob="fitwalls">Caler aux murs</button><button data-ob="sdel">Supprimer</button><button data-ob="more">Réglages</button>`;
     } else if (S.sel && !S.sel.oid && S.sel.wall == null && App.selected() && ['meuble', 'poteau', 'forme'].includes(App.selected().kind) && !App.selected().locked) {
       const m = App.selected();
       h = `<button data-ob="editpts">${S.editPts ? 'Cadre' : 'Points'}</button><button data-ob="rot90">Pivoter</button>${m.kind === 'meuble' && m.pts.length >= 4 ? '<button data-ob="backwall">Dos au mur</button>' : ''}<button data-ob="sdel">Supprimer</button><button data-ob="more">Réglages</button>`;
@@ -7111,6 +7163,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'stflip': { const st = App.selected(); if (st && st.kind === 'escalier') { App.stairs.flip(st); App.toast('Départ et arrivée inversés'); } break; }
       case 'stjoin': { const st = App.selected(), o = App.byId(v); if (st && o) App.stairs.assemble(st, o); break; }
       case 'stjoin2': { const r = App.selected(), st = App.byId(v); if (r && st) App.stairs.assemble(st, r); break; }
+      case 'square': { const o = App.selected(); if (!o || o.locked) return; App.toast(App.resize.squareUp(o) ? 'Zone d\'équerre avec les murs, angles droits verrouillés' : 'Forme trop en biais pour être redressée'); break; }
       case 'fitwalls': { const o = App.selected(); if (!o || o.locked) return; const n = App.resize.fitWalls(o); App.toast(n ? `Calé sur ${n} mur${n > 1 ? 's' : ''}` : 'Aucune cloison à moins de 40 cm'); break; }
       case 'snapwalls': S.p.snapWalls = S.p.snapWalls === false; App.save(); App.ui.refresh(); App.toast(S.p.snapWalls === false ? 'Aimant aux murs désactivé' : 'Aimant aux murs activé'); break;
       case 'editpts': S.editPts = !S.editPts; App.ui.refresh(); App.render(); break;
@@ -8434,6 +8487,38 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     App.mutate(() => { s.pts = s.pts.map(T); if (s.stair && s.stair.start) s.stair.start = T(s.stair.start); });
     return n;
   };
+  /* ---------- zones d'équerre : repère des murs de la pièce, pas celui du tracé à main levée ---------- */
+  const roomAt = (pts, floor) => { const rs = App.rooms(floor), c = G.centroid(pts); return rs.find((r) => G.pointInPoly(c, r.pts)) || rs.find((r) => pts.some((p) => G.pointInPoly(p, r.pts))) || rs.slice().sort((a, b) => Math.abs(G.area(b.pts)) - Math.abs(G.area(a.pts)))[0]; };
+  R.wallFrame = (pts, floor) => { const r = roomAt(pts, floor); return O.frame(r ? O.angleOf(r.pts) : 0); };
+  const SQ_KINDS = ['plafond', 'exclusion', 'forme'];
+  R.canSquare = (s) => !!(s && SQ_KINDS.includes(s.kind) && s.pts && s.pts.length >= 4 && !s.locked);
+  R.isSquare = (s) => { const fr = R.wallFrame(s.pts, s.floor), Q = s.pts.map(fr.to); return Q.every((a, i) => { const b = Q[(i + 1) % Q.length]; return Math.abs(a.x - b.x) < 1 || Math.abs(a.y - b.y) < 1; }); };
+  /* contour remis d'équerre (null si la forme a un vrai côté en biais et que force est faux) */
+  R.squared = (pts, fr, tol, force) => {
+    const P = G.cleanPoly(pts, 1, 5); if (P.length < 4) return null;
+    const Q = P.map(fr.to); let sq = O.squareLoose(Q, tol, force);
+    if (!sq && force && P.length === 4) { const b = G.bbox(Q); sq = O.rect(b.x0, b.y0, b.x1, b.y1); }
+    if (!sq) return null;
+    let out = G.cleanPoly(sq.map(fr.from), 0.5, 1); if (out.length < 4) return null; out = G.ensureCCW(out);
+    const a0 = Math.abs(G.area(P)), a1 = Math.abs(G.area(out));
+    return G.isSelfIntersecting(out) || !(a1 > 0.6 * a0 && a1 < 1.6 * a0) ? null : out;
+  };
+  const setSq = (s, out) => { s.pts = out; s.locks = PL.solver.syncLocks(out, out.map(() => ({ L: false, A: true }))); }; /* angles droits verrouillés : les cotes et les poignées les gardent */
+  R.squareUp = (s) => {
+    if (!R.canSquare(s)) return false; const fr = R.wallFrame(s.pts, s.floor); const out = R.squared(s.pts, fr, 12, false) || R.squared(s.pts, fr, 45, true); if (!out) return false;
+    App.mutate(() => setSq(s, out)); return true;
+  };
+  R.squareQuiet = (pts, floor) => R.squared(pts, R.wallFrame(pts, floor), 12, false); /* fin de tracé : seulement si chaque côté est presque droit */
+  R.lockRight = (s) => { s.locks = PL.solver.syncLocks(s.pts, s.pts.map(() => ({ L: false, A: true }))); };
+  /* rectangle d'un coin à l'autre, côtés parallèles aux murs de la pièce touchée */
+  R.rectFrom = (a, b) => { const fr = R.wallFrame([a, b]), A = fr.to(a), B = fr.to(b); return O.rect(Math.min(A.x, B.x), Math.min(A.y, B.y), Math.max(A.x, B.x), Math.max(A.y, B.y)).map(fr.from); };
+  /* largeur (↔) et longueur (↕) d'une zone rectangulaire ; le coin en haut à gauche du plan reste en place */
+  R.rectDims = (s) => { if (!R.canSquare(s) || s.pts.length !== 4 || !R.isSquare(s)) return null; const fr = R.wallFrame(s.pts, s.floor), b = G.bbox(s.pts.map(fr.to)); return { fr, b, w: b.w, h: b.h }; };
+  R.setRectDim = (s, axis, v) => {
+    const d = R.rectDims(s); if (!d || !(v >= 10)) return false; const { fr, b } = d;
+    const out = G.ensureCCW(O.rect(b.x0, axis === 'h' ? b.y1 - v : b.y0, axis === 'w' ? b.x0 + v : b.x1, b.y1).map(fr.from));
+    App.mutate(() => setSq(s, out)); return true;
+  };
   R.label = (s, info) => info.inner ? info.inner : `${App.fmtCm(info.w, 0)} × ${App.fmtCm(info.h, 0)} cm${info.uniform ? ' · proportions gardées' : ''}${S.resizeSnap && S.resizeSnap.length ? ' · calé sur le mur' : ''}`;
   /* après coup : les longueurs verrouillées qui ont changé ne le sont plus (les angles restent) */
   R.finish = (s, orig) => {
@@ -9360,7 +9445,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.leafDefs = []; st.leafLines = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.leafDefs = []; st.leafLines = []; st.rail = []; st.doors = []; st.slopes = {}; st.fpDefs = []; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
@@ -9381,7 +9466,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       // faux plafonds : plafond abaissé de l'épaisseur, avec les côtés du coffrage là où il ne touche pas un mur
       for (const z of fps0.filter((x) => x.drop > 0)) for (const Z of inter(r.pts, z.pts)) {
         const h = Hc - z.drop * 10; if (h <= 300) continue;
-        fill(B, Z, [], () => h, [0, -1, 0], st.C.fp);
+        fill(B, Z, [], () => h, [0, -1, 0], st.C.fp); st.fpDefs.push({ Z, h, drop: z.drop });
         for (let i = 0; i < Z.length; i++) { const a = Z[i], b = Z[(i + 1) % Z.length]; ln(P3(a, h), P3(b, h)); if (G.distPointPoly(G.lerp(a, b, 0.5), r.pts) < 40) continue; const dd = G.norm(G.sub(b, a)), nout = { x: dd.y, y: -dd.x }; quad(B, P3(a, h), P3(b, h), P3(b, Hc), P3(a, Hc), H3(nout), wc); }
       }
       for (let i = 0; i < n; i++) {
@@ -9893,7 +9978,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     } finally { out.dispose(); st.cap = false; resize(); st.dirty = true; }
   };
   const takeShot = () => {
-    if (!st.pos) return; try { st.shotSeen = lampsSeen(); } catch (e) { st.shotSeen = null; } let c; try { c = capture(); } catch (e) { App.toast && App.toast('La photo n\'a pas pu être prise sur cet appareil.'); return; }
+    if (!st.pos) return; try { st.shotSeen = lampsSeen(); } catch (e) { st.shotSeen = null; } try { st.shotFp = fpSeen(); } catch (e) { st.shotFp = null; } let c; try { c = capture(); } catch (e) { App.toast && App.toast('La photo n\'a pas pu être prise sur cet appareil.'); return; }
     const rd = st.mode === 'rendu';
     c.toBlob((blob) => {
       if (!blob || !st) return; st.shot = blob; if (st.shotUrl) URL.revokeObjectURL(st.shotUrl); st.shotUrl = URL.createObjectURL(blob);
@@ -9963,6 +10048,18 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const a = document.createElement('a'); a.href = blob === st.ai ? st.aiUrl : st.shotUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   };
   /* luminaires vraiment visibles sur la photo : dans le cadre et pas cachés par un mur (le prompt ne nomme que ceux-là, sinon l'IA les dessine quand même) */
+  /* caissons de faux plafond visibles sur la capture : épaisseurs (cm), pour que l'IA les garde */
+  const fpSeen = () => {
+    const out = []; if (!st.fpDefs || !st.grp || !st.cam) return out;
+    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow) objs.push(o); });
+    const rc = new T.Raycaster(), cp = st.cam.position;
+    for (const F of st.fpDefs) {
+      const c = G.centroid(F.Z), probes = [c].concat(F.Z.map((p) => G.lerp(p, c, 0.15)));
+      const ok = probes.some((p) => { const v = new T.Vector3(p.x / 1000, (F.h - 15) / 1000, -p.y / 1000), n = v.clone().project(st.cam); if (n.z > 1 || n.z < -1 || Math.abs(n.x) > 1 || Math.abs(n.y) > 1) return false; const dir = v.clone().sub(cp), dist = dir.length(); rc.set(cp, dir.normalize()); rc.far = dist; const hit = rc.intersectObjects(objs, false)[0]; return !hit || hit.distance > dist - 0.05; });
+      if (ok && !out.includes(F.drop)) out.push(F.drop);
+    }
+    return out;
+  };
   const lampsSeen = () => {
     const seen = new Set(); if (!st.lampDefs || !st.grp || !st.cam) return seen;
     const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow) objs.push(o); });
@@ -10005,6 +10102,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const sol = r && r.parquet === false ? 'carrelage clair 60 × 60 cm' : `parquet en lames, teinte ${(wn || 'chêne naturel').toLowerCase()}`;
     return [`Transforme cette image 3D en photographie d'intérieur réaliste${r && r.name ? ` (${r.name.toLowerCase()})` : ''}.`,
       "Garde exactement le même cadrage, la même perspective et la même géométrie : murs, plafond, portes, fenêtres, escalier et meubles restent à leur place, avec leurs proportions. N'ajoute et ne retire aucun meuble, aucun luminaire ni aucune ouverture : un plafond vide sur l'image reste vide.",
+      (() => { let fp = st.shotFp; if (!fp) try { fp = fpSeen(); } catch (e) { fp = []; } return fp.length ? `Le faux plafond en caisson visible au plafond (retombée de ${fp.map((v) => String(v).replace(".", ",")).join(' et ')} cm, plaque de plâtre peinte en blanc) reste exactement en place, avec ses arêtes et ses côtés : ne l'aplatis pas dans le plafond.` : ''; })(),
       `Matériaux : murs en peinture mate${pn ? ' ' + pn.toLowerCase() : ''} (${ph}), plafond blanc, sol en ${sol}, menuiseries blanches. Les meubles gardent leurs formes ; tu peux leur donner des matières crédibles (bois, tissu, métal) dans des teintes proches de l'image.`,
       ikeaPrompt(r),
       lightPrompt(r),

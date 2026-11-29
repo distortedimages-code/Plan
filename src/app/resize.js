@@ -137,6 +137,38 @@
     App.mutate(() => { s.pts = s.pts.map(T); if (s.stair && s.stair.start) s.stair.start = T(s.stair.start); });
     return n;
   };
+  /* ---------- zones d'équerre : repère des murs de la pièce, pas celui du tracé à main levée ---------- */
+  const roomAt = (pts, floor) => { const rs = App.rooms(floor), c = G.centroid(pts); return rs.find((r) => G.pointInPoly(c, r.pts)) || rs.find((r) => pts.some((p) => G.pointInPoly(p, r.pts))) || rs.slice().sort((a, b) => Math.abs(G.area(b.pts)) - Math.abs(G.area(a.pts)))[0]; };
+  R.wallFrame = (pts, floor) => { const r = roomAt(pts, floor); return O.frame(r ? O.angleOf(r.pts) : 0); };
+  const SQ_KINDS = ['plafond', 'exclusion', 'forme'];
+  R.canSquare = (s) => !!(s && SQ_KINDS.includes(s.kind) && s.pts && s.pts.length >= 4 && !s.locked);
+  R.isSquare = (s) => { const fr = R.wallFrame(s.pts, s.floor), Q = s.pts.map(fr.to); return Q.every((a, i) => { const b = Q[(i + 1) % Q.length]; return Math.abs(a.x - b.x) < 1 || Math.abs(a.y - b.y) < 1; }); };
+  /* contour remis d'équerre (null si la forme a un vrai côté en biais et que force est faux) */
+  R.squared = (pts, fr, tol, force) => {
+    const P = G.cleanPoly(pts, 1, 5); if (P.length < 4) return null;
+    const Q = P.map(fr.to); let sq = O.squareLoose(Q, tol, force);
+    if (!sq && force && P.length === 4) { const b = G.bbox(Q); sq = O.rect(b.x0, b.y0, b.x1, b.y1); }
+    if (!sq) return null;
+    let out = G.cleanPoly(sq.map(fr.from), 0.5, 1); if (out.length < 4) return null; out = G.ensureCCW(out);
+    const a0 = Math.abs(G.area(P)), a1 = Math.abs(G.area(out));
+    return G.isSelfIntersecting(out) || !(a1 > 0.6 * a0 && a1 < 1.6 * a0) ? null : out;
+  };
+  const setSq = (s, out) => { s.pts = out; s.locks = PL.solver.syncLocks(out, out.map(() => ({ L: false, A: true }))); }; /* angles droits verrouillés : les cotes et les poignées les gardent */
+  R.squareUp = (s) => {
+    if (!R.canSquare(s)) return false; const fr = R.wallFrame(s.pts, s.floor); const out = R.squared(s.pts, fr, 12, false) || R.squared(s.pts, fr, 45, true); if (!out) return false;
+    App.mutate(() => setSq(s, out)); return true;
+  };
+  R.squareQuiet = (pts, floor) => R.squared(pts, R.wallFrame(pts, floor), 12, false); /* fin de tracé : seulement si chaque côté est presque droit */
+  R.lockRight = (s) => { s.locks = PL.solver.syncLocks(s.pts, s.pts.map(() => ({ L: false, A: true }))); };
+  /* rectangle d'un coin à l'autre, côtés parallèles aux murs de la pièce touchée */
+  R.rectFrom = (a, b) => { const fr = R.wallFrame([a, b]), A = fr.to(a), B = fr.to(b); return O.rect(Math.min(A.x, B.x), Math.min(A.y, B.y), Math.max(A.x, B.x), Math.max(A.y, B.y)).map(fr.from); };
+  /* largeur (↔) et longueur (↕) d'une zone rectangulaire ; le coin en haut à gauche du plan reste en place */
+  R.rectDims = (s) => { if (!R.canSquare(s) || s.pts.length !== 4 || !R.isSquare(s)) return null; const fr = R.wallFrame(s.pts, s.floor), b = G.bbox(s.pts.map(fr.to)); return { fr, b, w: b.w, h: b.h }; };
+  R.setRectDim = (s, axis, v) => {
+    const d = R.rectDims(s); if (!d || !(v >= 10)) return false; const { fr, b } = d;
+    const out = G.ensureCCW(O.rect(b.x0, axis === 'h' ? b.y1 - v : b.y0, axis === 'w' ? b.x0 + v : b.x1, b.y1).map(fr.from));
+    App.mutate(() => setSq(s, out)); return true;
+  };
   R.label = (s, info) => info.inner ? info.inner : `${App.fmtCm(info.w, 0)} × ${App.fmtCm(info.h, 0)} cm${info.uniform ? ' · proportions gardées' : ''}${S.resizeSnap && S.resizeSnap.length ? ' · calé sur le mur' : ''}`;
   /* après coup : les longueurs verrouillées qui ont changé ne le sont plus (les angles restent) */
   R.finish = (s, orig) => {
