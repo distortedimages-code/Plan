@@ -8,7 +8,7 @@
   const SLAB = 200;
   /* réglages par défaut tirés des plans (coupe AA, façades) : murs 20 + ITE = 38 cm, sous-sol 20 cm, terrain ~50 cm sous le rez,
      charpente 45°, pied-droit 1,43 m, débord 50 cm, demi-croupe côté est à ~2,90 m au-dessus du sol de l'étage, croupe à 60° */
-  E.DEF = { on: true, tUp: 38, tDown: 20, ground: 44, groundE: 136, pitch: 45, knee: 143, over: 50, verge: 20, roofT: 35, croupe: ['est'], croupeH: 290, croupeP: 60 };
+  E.DEF = { on: true, tUp: 38, tDown: 20, ground: 44, groundE: 136, pitch: 45, knee: 143, over: 50, verge: 20, roofT: 35, croupe: ['est'], croupeH: 290, croupeP: 60, site: true, rampL: 696, rampW: 482, pathW: 120, gardenW: 701 }; /* abords du plan de masse : rampe 6,96 × 4,82 m, allée 1,20 m, jardin 7,01 m le long de la rue */
   E.cfg = () => Object.assign({}, E.DEF, S.p.ext || {});
   E.set = (k, v) => App.mutate((P) => { P.ext = Object.assign({}, P.ext || {}, { [k]: v }); });
   const lv = (f) => f.level ?? 0;
@@ -163,9 +163,9 @@
   /* fenêtres de toit du dernier étage : rectangle de la trémie au plafond (rampant) et sur la couverture, repère ref */
   E.veluxes = (ref) => {
     const L = E.floors(), top = L[L.length - 1], R = E.roof(ref); if (!top || !R) return [];
-    const sh = E.shift(top.id, ref), out = [], s0 = 150, k = R.tv * Math.cos(Math.atan(R.tan)) * Math.sin(Math.atan(R.tan));
+    const sh = E.shift(top.id, ref), out = [], k = R.tv * Math.cos(Math.atan(R.tan)) * Math.sin(Math.atan(R.tan));
     for (const r of App.rooms(top.id)) for (const o of r.openings || []) {
-      if (o.type !== 'velux') continue; const g = App.ops.geo(r, o); if (!g) continue; const nin = toward(r, o, g), dv = (o.h || 980) * 0.72;
+      if (o.type !== 'velux') continue; const g = App.ops.geo(r, o); if (!g) continue; const nin = toward(r, o, g), dv = (o.h || 980) * 0.72, s0 = o.up ?? 150; /* recul réglable dans la fiche du velux */
       const at = (p, d) => G.add(G.add(p, sh), G.mul(nin, d));
       const q = [at(g.p0, s0), at(g.p1, s0), at(g.p1, s0 + dv), at(g.p0, s0 + dv)], qo = q.map((p) => G.add(p, G.mul(nin, -k)));
       out.push({ r, o, q, qo, nin, fid: top.id, shift: sh, hull: [at(g.p0, s0 - k), at(g.p1, s0 - k), at(g.p1, s0 + dv), at(g.p0, s0 + dv)] });

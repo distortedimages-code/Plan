@@ -620,14 +620,34 @@
         prism(B, [LP({ x: v.ox0, y }), LP({ x: v.ox1, y }), LP({ x: v.ox1, y: yo }), LP({ x: v.ox0, y: yo })], ze - 260, ze - 150, ZN, false, null, true);
         for (const xx of [v.x0 + 160, v.x1 - 160]) { const c0 = LP({ x: xx, y: (sd < 0 ? v.y0 : v.y1) + sd * 70 }), ring = []; for (let k = 0; k < 10; k++) ring.push({ x: c0.x + 45 * Math.cos((k * Math.PI) / 5), y: c0.y + 45 * Math.sin((k * Math.PI) / 5) }); prism(B, ring, tz(c0) - 50, ze - 200, ZN, true, null, true); }
       } }
-    // rampe d'accès devant une porte de garage enterrée : pente de 12 % (façade est du permis), murs de soutènement en L de chaque côté
+    // abords d'après le plan de masse : rampe de garage jusqu'à la rue (6,96 m, de la rue à 0,00 au sous-sol à −1,47, soit 11,91°), murs en L
+    // de chaque côté en gradins, allée de l'entrée (1,20 m) bordée par le mur du jardin, bande plantée, mur du jardin le long de la rue, la rue
+    const site = cfg.site !== false, g0f = info.find((F) => F.f.id === X.ground().id), zR0 = g0f ? g0f.z : 0, CO = C('#bdbbb6', [0.85, 0.85, 0.85]), W2 = 200;
+    const wall = (P, u1, u2, s1, s2, z0, z1) => { if (z1 - z0 > 20) prism(B, [P(u1, s1), P(u2, s1), P(u2, s2), P(u1, s2)], z0, z1, CO); };
     for (const rp of ramps) {
       const P = (u, s2) => G.add(G.add(rp.A, G.mul(rp.d, u)), G.mul(rp.nout, s2)), um = (rp.u0 + rp.u1) / 2, drop = tz(P(um, 0)) - rp.z; if (drop < 300) continue;
-      const Lr = Math.min(15000, Math.max(3000, drop / 0.12)), zEnd = tz(P(um, Lr)), a = rp.u0 - 300, b = rp.u1 + 300, w = 200, CO = C('#b7b5b0', [0.85, 0.85, 0.85]);
+      const Lr = site ? Math.max(2000, (cfg.rampL || 696) * 10) : Math.min(15000, Math.max(3000, drop / 0.12)), hw = site ? Math.max(rp.u1 - rp.u0 + 200, (cfg.rampW || 482) * 10) / 2 : (rp.u1 - rp.u0) / 2 + 300, a = um - hw, b = um + hw, zEnd = tz(P(um, Lr));
       const zR = (q) => { const s2 = Math.max(0, Math.min(Lr, G.dot(G.sub(q, rp.A), rp.nout))); return rp.z + ((zEnd - rp.z) * s2) / Lr; };
       const poly = [P(a, 0), P(b, 0), P(b, Lr), P(a, Lr)]; fill(B, poly, [], zR, [0, 1, 0], C('#7f7d79', [0.8, 0.8, 0.8])); surf.push({ poly, zf: zR });
-      for (const [u1, u2] of [[a - w, a], [b, b + w]]) { const top = Math.max(tz(P(u1, 0)), tz(P(u1, Lr)), tz(P(u2, 0))) + 100; prism(B, [P(u1, 0), P(u2, 0), P(u2, Lr), P(u1, Lr)], rp.z - 300, top, CO); st.segs.push([P(u1 === a - w ? a : b, 0), P(u1 === a - w ? a : b, Lr)]); }
-      trench.push([P(a - w, 0), P(b + w, 0), P(b + w, Lr), P(a - w, Lr)]);
+      // murs en L en gradins : hauts contre la maison (au niveau du rez), 52 cm au-dessus de la rue au bout (façade est)
+      const nE = Math.max(1, Math.round(Lr / 1160));
+      for (const [u1, u2] of [[a - W2, a], [b, b + W2]]) { for (let i = 0; i < nE; i++) { const s1 = (Lr * i) / nE, s2 = (Lr * (i + 1)) / nE, t = i / Math.max(1, nE - 1), hi = zR0 - 100, lo = tz(P(u1, Lr)) + 520; wall(P, u1, u2, s1, s2, rp.z - 300, Math.max(lo, hi + (lo - hi) * t)); } st.segs.push([P(u1 === a - W2 ? a : b, 0), P(u1 === a - W2 ? a : b, Lr)]); }
+      trench.push([P(a - W2, 0), P(b + W2, 0), P(b + W2, Lr), P(a - W2, Lr)]);
+      if (!site || !g0f) continue;
+      // allée, bande plantée et mur du jardin, côté de l'entrée (angle de la maison le plus proche de la rampe)
+      const uv = (q) => ({ u: G.dot(G.sub(q, rp.A), rp.d), s: G.dot(G.sub(q, rp.A), rp.nout) }); let cn = null;
+      for (const q of g0f.O.map(uv)) if (q.s > 200 && q.s < Lr - 500) { const side = q.u < a ? -1 : q.u > b ? 1 : 0; if (side && (!cn || Math.abs(q.u - um) < Math.abs(cn.u - um))) cn = Object.assign({ side }, q); }
+      if (!cn) continue;
+      const sg = cn.side, pw = (cfg.pathW || 120) * 10, gw = (cfg.gardenW || 701) * 10, u0 = cn.u, u1 = cn.u - sg * pw, rampEdge = sg < 0 ? a - W2 : b + W2, zt = (u, s2) => tz(P(u, s2));
+      const flat = (uA, uB, s1, s2, col, dz) => { const q = [P(Math.min(uA, uB), s1), P(Math.max(uA, uB), s1), P(Math.max(uA, uB), s2), P(Math.min(uA, uB), s2)]; fill(B, q, [], (x) => tz(x) + dz, [0, 1, 0], col); };
+      flat(u0, u1, cn.s - 2600, Lr, C('#cfcac0', [0.9, 0.9, 0.9]), 14); // allée en pavés clairs jusqu'au perron
+      if (Math.abs(rampEdge - u1) > 100) flat(u1, rampEdge, cn.s, Lr, C('#6b5442', [0.7, 0.7, 0.7]), 10); // bande plantée entre l'allée et la rampe
+      const uw = u0 + sg * W2, ztop = (s2) => zt(u0, s2) + 400; // mur du jardin : le long de l'allée puis de la rue
+      wall(P, Math.min(u0, uw), Math.max(u0, uw), cn.s, Lr, zt(u0, Lr) - 300, ztop(cn.s)); st.segs.push([P(u0, cn.s), P(u0, Lr)]);
+      wall(P, Math.min(uw, uw + sg * gw), Math.max(uw, uw + sg * gw), Lr - W2, Lr, zt(uw, Lr) - 300, Math.max(ztop(Lr), zt(uw + sg * gw, Lr) + 400)); st.segs.push([P(uw, Lr - W2), P(uw + sg * gw, Lr - W2)]);
+      // la rue : chaussée et bordure, au niveau du terrain devant la rampe
+      const RU = 30000, sA = Lr, sB = Lr + 5500; fill(B, [P(um - RU, sA), P(um + RU, sA), P(um + RU, sB), P(um - RU, sB)], [], (x) => tz(x) + 8, [0, 1, 0], C('#4f5052', [0.6, 0.6, 0.6]));
+      for (const [uA, uB] of [[um - RU, a - W2 - 1], [b + W2 + 1, um + RU]]) for (let x = uA; x < uB - 1; x += 2000) { const x2 = Math.min(uB, x + 2000), zc = tz(P((x + x2) / 2, sA)); prism(B, [P(x, sA), P(x2, sA), P(x2, sA + 160), P(x, sA + 160)], zc - 100, zc + 110, CO, false, null, true); } /* bordure qui suit la pente de la rue */
     }
     // perrons devant les portes de l'étage visité qui donnent sur un sol plus bas
     const outZ0 = (p) => { let z = tz(p); for (const s2 of surf) if (!s2.zf && G.pointInPoly(p, s2.poly)) z = Math.max(z, s2.z); return z; };
@@ -670,7 +690,7 @@
       for (const part of minus(r.pts, downs)) fill(FL, part.outer, part.holes, () => 0, [0, 1, 0], null, uvf);
       for (const part of minus(r.pts, ups.concat(hulls))) fill(B, part.outer, part.holes, () => Hc, [0, -1, 0], st.C.ceil);
       const sl = slopesOf(r, Hc); st.slopes[r.id] = sl;
-      for (const z of sl) { fill(B, z.poly, vx.filter((w) => w.q.every((p) => G.pointInPoly(p, z.poly))).map((w) => w.q), z.hAt, [0, -1, 0], st.C.ceil); for (let i = 0; i < z.poly.length; i++) { const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length]; ln(P3(a, z.hAt(a)), P3(b, z.hAt(b))); } }
+      for (const z of sl) { for (const part of vx.length ? minus(z.poly, vx.map((w) => w.q)) : [{ outer: z.poly, holes: [] }]) fill(B, part.outer, part.holes, z.hAt, [0, -1, 0], st.C.ceil); /* rampant percé par les velux, même à cheval sur le plafond */ for (let i = 0; i < z.poly.length; i++) { const a = z.poly[i], b = z.poly[(i + 1) % z.poly.length]; ln(P3(a, z.hAt(a)), P3(b, z.hAt(b))); } }
       // faux plafonds : plafond abaissé de l'épaisseur, avec les côtés du coffrage là où il ne touche pas un mur
       for (const z of fps0.filter((x) => x.drop > 0)) for (const Z of inter(r.pts, z.pts)) {
         const h = Hc - z.drop * 10; if (h <= 300) continue;
@@ -696,7 +716,7 @@
         if (W.el - cur > 1) st.segs.push([G.add(W.a, G.mul(W.d, cur)), W.b]);
         for (const I of ops) buildOpening(B, r, I, W, nin);
         for (const o of (r.openings || []).filter((x) => x.wall === i && x.type === 'velux' && !vx.some((w) => w.o.oid === x.oid))) {
-          const g = App.ops.geo(r, o); if (!g) continue; const dv = (o.h || 980) * 0.72, s0 = 150;
+          const g = App.ops.geo(r, o); if (!g) continue; const dv = (o.h || 980) * 0.72, s0 = o.up ?? 150;
           const hAt = (p) => Math.min(Hc, ...sl.filter((z) => z.inside(p)).map((z) => z.hAt(p))) - 6;
           const at = (p, k) => G.add(p, G.mul(nin, k)), ins = (a, b, e) => G.add(a, G.mul(G.norm(G.sub(b, a)), e));
           const q = [at(g.p0, s0), at(g.p1, s0), at(g.p1, s0 + dv), at(g.p0, s0 + dv)], c = G.centroid(q), qi = q.map((p) => ins(p, c, 70));
@@ -1074,6 +1094,7 @@
       if (t.dataset.lon) { const id = t.dataset.lon; st.lampLive[id] = Object.assign({}, lampQ(id), { on: t.checked }); applyLamps(); persistLamps([id]); panelEl().querySelectorAll(`[data-lon="${id}"]`).forEach((x) => { x.checked = t.checked; }); return; }
       if (t.dataset.lk || t.dataset.li) { persistLamps([t.dataset.lk || t.dataset.li]); return; }
       if (t.dataset.x) { const v = parseFloat(String(t.value).replace(',', '.')); if (isFinite(v)) { App.ext.set(t.dataset.x, Math.max(+t.min, Math.min(+t.max, v))); rebuild(); refreshPanel(); } return; }
+      if (t.dataset.k === 'site') { App.ext.set('site', t.checked); rebuild(); refreshPanel(); return; }
       if (t.dataset.k === 'ext') { App.ext.set('on', t.checked); const p = st.pos; rebuild(); if (!t.checked && p && !walkable(p)) setFloor(st.fid); refreshPanel(); return; }
       if (t.dataset.k === 'vert') { st.vert = t.checked; st.dirty = true; savePrefs(); }
       else if (t.dataset.k === 'edges') { st.edges = t.checked; if (st.lines) st.lines.visible = st.mode !== 'rendu' || st.edges; st.dirty = true; savePrefs(); }
@@ -1112,6 +1133,8 @@
       ${c.on ? `<div class="fps-nums">${num('tUp', 'Murs de façade', 'cm', 10, 80)}${num('tDown', 'Murs du sous-sol', 'cm', 10, 80)}${num('ground', 'Terrain sous le rez, ouest', 'cm', -100, 300)}${num('groundE', 'Terrain sous le rez, est', 'cm', -100, 300)}${num('pitch', 'Pente du toit', '°', 15, 60)}${num('knee', 'Pied-droit (étage)', 'cm', 0, 250)}${num('over', 'Débord d\'égout', 'cm', 0, 120)}</div>
       <p class="fps-lab">Demi-croupe</p><div class="fps-chips">${chipX('croupe', '', 'Aucune', !cr.length)}${ends.map((e) => chipX('croupe', e, 'Côté ' + e, cr.includes(e) && cr.length === 1)).join('')}${chipX('croupe', ends.join(','), 'Des deux côtés', ends.every((e) => cr.includes(e)))}</div>
       ${cr.length ? num('croupeH', 'Départ de la croupe', 'cm', 50, 600) : ''}
+      <label class="fps-chk"><input type="checkbox" data-k="site"${c.site !== false ? ' checked' : ''}> Abords du plan de masse <small>rampe, murets, allée, rue</small></label>
+      ${c.site !== false ? `<div class="fps-nums">${num('rampL', 'Rampe de garage, longueur', 'cm', 200, 2000)}${num('rampW', 'Rampe de garage, largeur', 'cm', 250, 800)}${num('pathW', 'Allée de l\'entrée', 'cm', 60, 300)}</div>` : ''}
       <p class="fps-note">Cotes par défaut tirées des plans : murs 20 + isolant = 38 cm, charpente 45°, pied-droit 1,43 m, débord 50 cm. Les portes sur le dehors s'ouvrent : on peut sortir, ou toucher « Dehors ».</p>` : ''}`;
   };
   const chipX = (k, v, l, on) => `<button data-f="xset" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;

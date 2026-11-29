@@ -61,6 +61,9 @@
       <div class="field"><label>Hauteur</label><div class="unit"><input data-xc="h" inputmode="decimal" value="${o.h ? fmt(o.h / 10) : ''}"><span>cm</span></div></div>
       ${isDoor ? `<div class="chips sm">${[204, 215, 224].map((v) => `<button data-x="hh" data-v="${v}" aria-pressed="${o.h && Math.abs(o.h / 10 - v) < 0.5}">${v}</button>`).join('')}</div>` : ''}
       ${(() => { const L = PL.lib.openings.find((x) => x.id === o.type) || {}; if (L.widths) return `<div class="chips sm">${L.widths.map((v) => `<button data-x="w" data-v="${v}" aria-pressed="${Math.abs(o.width / 10 - v) < 0.5}">${v}</button>`).join('')}<span class="chipnote">largeurs courantes</span></div>`; if (L.sizes) return `<div class="chips sm">${L.sizes.map((q) => `<button data-x="vx" data-v="${q.code}" aria-pressed="${Math.abs(o.width - q.w) < 5 && Math.abs((o.h || L.h) - q.h) < 5}">${q.code} · ${q.w / 10} × ${q.h / 10}</button>`).join('')}</div><p class="hint2">Tailles Velux courantes (largeur × hauteur en cm). Sur le plan, le pointillé montre son emprise dans le rampant.</p>`; return ''; })()}
+      ${o.type === 'velux' ? (() => { const up = o.up ?? 150, xd = App.ext && App.ext.wallDepth ? App.ext.wallDepth(room, o) : null;
+        return `<div class="field"><label>Recul depuis le mur (dans le rampant)</label><div class="unit"><input data-xc="up" inputmode="decimal" value="${fmt(up / 10)}"><span>cm</span></div></div><div class="chips sm">${[0, 15, 50, 100, 150].map((v) => `<button data-x="vxup" data-v="${v}" aria-pressed="${Math.abs(up / 10 - v) < 0.5}">${v}</button>`).join('')}</div>
+        <p class="hint2">${xd ? 'Mur de façade : en 3D, le velux est percé dans le toit au-dessus de ce mur, à ' + fmt(up / 10) + ' cm du pied-droit (mesuré à plat), et la lumière passe.' : 'Ce mur est à l\'intérieur de la maison : posez le velux sur le mur de la pièce qui donne sur la façade, sous le rampant, pour qu\'il soit percé dans le toit.'}</p>`; })() : ''}
       ${o.type === 'sautdeloup' ? `<div class="field"><label>Profondeur du puits (dehors)</label><div class="unit"><input data-xc="well" inputmode="decimal" value="${fmt((o.well || 500) / 10)}"><span>cm</span></div></div><p class="hint2">Fenêtre haute de sous-sol : l'allège se mesure depuis le sol de la pièce. Le puits de lumière (saut de loup) est dessiné dehors, devant la fenêtre, 10 cm plus large de chaque côté.</p>` : ''}
       ${isWin && o.type !== 'velux' ? (() => { const Hw = App.fps.wallHeightAt(room, o), sill = o.sill || 0, h = o.h || 0, above = Hw - sill - h;
         return `<div class="field"><label>Haut de la fenêtre</label><div class="unit"><input data-xc="top" inputmode="decimal" value="${fmt((sill + h) / 10)}"><span>cm</span></div></div>
@@ -201,6 +204,7 @@
       case 'vcenter': case 'vtop': { if (!f) return; const h = f.o.h || 0, Hw = App.fps.wallHeightAt(f.room, f.o); if (h > Hw) { App.toast('La fenêtre est plus haute que le mur à cet endroit'); return; }
         const sill = a === 'vcenter' ? Math.round((Hw - h) / 20) * 10 : Math.max(0, Math.min(Hw - h, +v - h)); App.mutate(() => { f.o.sill = sill; App.ops.syncTwin(f.room, f.o); }); App.toast(a === 'vcenter' ? `Centrée : ${App.fmtCm(sill, 0)} cm dessous et au-dessus` : `Haut de la fenêtre à ${App.fmtCm(sill + h, 0)} cm`); break; }
       case 'wref': { if (!f) return; const q = PL.lib.winRefs.find((x) => x.id === v); if (!q) return; App.mutate(() => { App.ops.applyRef(f.room, f.o, q); App.ops.syncTwin(f.room, f.o); }); break; }
+      case 'vxup': { if (!f) return; App.mutate(() => { f.o.up = +v * 10; }); break; }
       case 'vx': { if (!f) return; const q = ((PL.lib.openings.find((x) => x.id === 'velux') || {}).sizes || []).find((x) => x.code === v); if (!q) return; let cl = false; App.mutate(() => { const g = App.ops.geo(f.room, f.o); cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - q.w) / 2, q.w); f.o.h = q.h; f.o.ref = q.code; }); if (cl) App.toast('Ajusté : une ouverture voisine ou l\'angle du mur limite la largeur'); break; }
       case 'cfg': if (!f) return; X.setConfig(f.room, f.o, +el.dataset.into, +el.dataset.h); describeToast(); break;
       case 'w': { if (!f) return; let cl = false; App.mutate(() => { const g = App.ops.geo(f.room, f.o); const nw = +v * 10; cl = App.ops.setSpan(f.room, f.o, g.pos + (g.w - nw) / 2, nw); }); if (cl) App.toast('Ajusté : une ouverture voisine ou l\'angle du mur limite la largeur'); break; }
@@ -269,6 +273,7 @@
     if (f && c === 'top') { if (!(v > 0)) return; const h = f.o.h || 0; App.mutate(() => { f.o.sill = Math.max(0, v * 10 - h); App.ops.syncTwin(f.room, f.o); }); return; }
     if (f && c === 'fixe') { App.mutate(() => { if (v > 0) f.o.fixe = v * 10; else delete f.o.fixe; delete f.o.ref; App.ops.syncTwin(f.room, f.o); }); return; }
     if (f && c === 'well') { if (v > 0) App.mutate(() => { f.o.well = v * 10; App.ops.syncTwin(f.room, f.o); }); return; }
+    if (f && c === 'up') { if (v != null && v >= 0) App.mutate(() => { f.o.up = Math.min(3000, v * 10); }); return; }
     if (f && ['width', 'h', 'sill', 'pos'].includes(c)) {
       if (v == null && c !== 'sill' && c !== 'h') return;
       let cl = false;
