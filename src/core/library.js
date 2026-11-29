@@ -112,6 +112,12 @@
       return F('tv' + D, 'Téléviseurs', `Téléviseur ${D}" (${Math.round(D * 2.54)} cm)`, r(W), D <= 43 ? 20 : D <= 55 ? 25 : 30, { short: `TV ${D}"`, m: 'tv', tvd: { D, H: r(H) }, put: true, ref: `écran ${r(W)} × ${r(H)} cm · sur pied ou au mur` }); }),
     F('meublebas', 'Cuisine', 'Meuble bas 60', 60, 60), F('colonne', 'Cuisine', 'Colonne 60', 60, 60), F('frigo', 'Cuisine', 'Réfrigérateur', 60, 65), F('lv', 'Cuisine', 'Lave-vaisselle', 60, 60),
     F('ilot', 'Cuisine', 'Îlot 180 × 90', 180, 90, { noParquet: true }),
+    // castorama.fr, gamme Primalight blanc mat (PPSM, poignées en métal brossé, socle de 10 cm) : bas 40 avec plan 19 mm, haut 60, sous-évier 80
+    F('prima-bas40', 'Cuisine', 'Meuble bas Primalight 40, 1 tiroir + 1 porte, avec plan (Castorama)', 40, 58.6, { short: 'Bas 40', m: 'prima', pr: 'bas40', ref: 'H 87,9 · P 58,6 · plan de travail mélaminé 19 mm · 1 étagère' }),
+    F('prima-evier80', 'Cuisine', 'Meuble sous-évier Primalight 80, 2 portes (Castorama)', 80, 57, { short: 'Sous-évier 80', m: 'prima', pr: 'evier80', ref: 'H 86 sans plan · P 57 · 1 étagère · reçoit un évier à poser de 80' }),
+    F('prima-haut60', 'Cuisine', 'Meuble haut Primalight 60, 1 porte (Castorama)', 60, 34.6, { short: 'Haut 60', m: 'prima', pr: 'haut60', ceil: true, ref: 'H 60 · P 34,6 · à fixer au mur, hauteur de pose réglable' }),
+    // leroymerlin.fr : évier Primagran Riga 80 XXL en granit, 78 × 50, bac 74 × 39 × 20, à poser sur un meuble de 80 (découpe 76 × 48)
+    F('riga80', 'Cuisine', 'Évier granit Primagran Riga 78 × 50, 1 bac (à poser sur meuble 80)', 78, 50, { short: 'Évier Riga', m: 'riga', put: true, ref: 'bac 74 × 39 × 20 cm · granit · bonde Ø 90 · se pose sur le sous-évier 80' }),
     // meubles vasque suspendus (cotes type Godmorgon : caisson 47 cm de profondeur, plan vasque 49 cm, dessus à 86 cm)
     F('vasque60', 'Meubles vasque', 'Meuble vasque 60 (type Godmorgon)', 63, 49, { m: 'vasque' }), F('vasque', 'Meubles vasque', 'Meuble vasque 80 (type Godmorgon)', 83, 49, { m: 'vasque' }),
     F('vasque100', 'Meubles vasque', 'Meuble vasque 100 (type Godmorgon)', 103, 49, { m: 'vasque' }), F('vasque120', 'Meubles vasque', 'Meuble vasque 120 (type Godmorgon)', 123, 49, { m: 'vasque' }),
@@ -638,6 +644,47 @@
     kpdt: (w, d, M, it, sh) => { M.fill = false; M.h = 919; const f = PL.pdt(sh); M.solids.push({ pts: rect(0, 0, w, d), z0: 880, z1: 919, col: f.side, tex: f.key }); },
     kplaque: (w, d, M) => { M.h = 925; M.solids.push({ pts: rect(0, 0, w, d), z0: 919, z1: 925 }); for (const [cu, cv, r] of [[w * 0.25, d * 0.3, 95], [w * 0.25, d * 0.72, 95], [w * 0.62, d * 0.5, 120], [w * 0.86, d * 0.5, 75]]) { const c = ell(cu, cv, r, r, 20); M.plan.push({ pts: c }); M.lines.push(...ring3(c, 926)); } },
     kevier: (w, d, M, it) => { const mu = it.k === 'D' ? (u) => w - u : (u) => u; M.h = 921; M.solids.push({ pts: rect(0, 0, w, d), z0: 919, z1: 921 }); const bac = rect(mu(50), 70, mu(w * 0.52), d - 70); M.plan.push({ pts: bac }); M.lines.push(...ring3(bac, 922)); for (let k = 1; k <= 5; k++) { const v = 90 + ((d - 180) * k) / 6; M.plan.push({ pts: [[mu(w * 0.58), v], [mu(w - 50), v]], open: true }); M.lines.push([[mu(w * 0.58), v, 922], [mu(w - 50), v, 922]]); } tap(mu(w * 0.29), d - 35, 921, M); },
+    /* Primalight : caisson blanc, façades de 18 mm à joints de 3 mm, poignées barres en métal brossé ; la façade est à v = 0, le dos au mur (v = d) */
+    prima: (w, d, M, it, sh) => {
+      const WH = '#f0efeb', P = it.pr, hg = sh && sh.hg === 'd' ? 'd' : 'g', T = 18, gap = 3;
+      const bar = (cu, hz, vf, L = 128) => { M.solids.push({ pts: rect(cu - L / 2, vf - 34, cu + L / 2, vf - 24), z0: hz - 5, z1: hz + 5, mat: 'acier' }); for (const e of [-1, 1]) M.solids.push({ pts: rect(cu + e * (L / 2 - 8) - 5, vf - 24, cu + e * (L / 2 - 8) + 5, vf), z0: hz - 4, z1: hz + 4, mat: 'acier' }); };
+      const front = (u0, u1, z0, z1, vf) => M.solids.push({ pts: rect(u0 + gap / 2, vf, u1 - gap / 2, vf + T), z0: z0 + gap / 2, z1: z1 - gap / 2, col: WH, fr: true });
+      const hu = (u0, u1, side) => (side === 'g' ? u0 + (u1 - u0) * 0.28 : u0 + (u1 - u0) * 0.72); /* poignée du côté qui s'ouvre */
+      if (P === 'haut60') {
+        const z0 = PL.primaHaut(sh), z1 = z0 + 600; M.h = z1; M.dash = true;
+        M.solids.push({ pts: rect(0, T, w, d), z0, z1, col: WH }); front(0, w, z0, z1, 0); bar(hu(0, w, hg === 'g' ? 'd' : 'g'), z0 + 55, 0);
+        M.plan.push({ pts: [[0, T], [w, T]], open: true, dash: true }); return;
+      }
+      const vf = P === 'bas40' ? 16 : 0, ZS = 100, ZC = 860; /* socle en retrait de 4 cm, caisson jusqu'à 86 cm */
+      M.solids.push({ pts: rect(10, vf + 40, w - 10, d - 10), z0: 0, z1: ZS, col: WH });
+      if (P === 'evier80') M.solids.push({ pts: rect(0, vf + T, w, d), holes: [rect(T, vf + T + 2, w - T, d - 20)], z0: ZS, z1: ZC, col: WH }, { pts: rect(T, vf + T + 2, w - T, d - 20), z0: ZS, z1: ZS + T, col: WH }); /* caisson ouvert en haut : le bac de l'évier y descend */
+      else M.solids.push({ pts: rect(0, vf + T, w, d), z0: ZS, z1: ZC, col: WH });
+      if (P === 'bas40') {
+        M.solids.push({ pts: rect(0, 0, w, d), z0: ZC, z1: ZC + 19, col: WH, top: true }); M.h = ZC + 19; /* plan de travail mélaminé */
+        const zt = ZC - 140; front(0, w, zt, ZC, vf); front(0, w, ZS, zt, vf); bar(w / 2, zt + 70, vf); bar(hu(0, w, hg === 'g' ? 'd' : 'g'), zt - 60, vf);
+        M.decks = [{ pts: rect(0, 0, w, d), z: ZC + 19, name: 'plan de travail', top: true }];
+      } else { /* sous-évier : 2 portes, poignées en haut près du milieu ; dessus ouvert (traverses) pour recevoir l'évier */
+        front(0, w / 2, ZS, ZC, vf); front(w / 2, w, ZS, ZC, vf); bar(w * 0.38, ZC - 60, vf); bar(w * 0.62, ZC - 60, vf); M.h = ZC;
+        M.decks = [{ pts: rect(0, 0, w, d), z: ZC, name: 'dessus', top: true }];
+      }
+      M.plan.push({ pts: [[0, vf + T], [w, vf + T]], open: true });
+    },
+    /* évier Primagran Riga : rebord de 19 mm posé sur le meuble (z = 0 au dessus du meuble), bac 74 × 39 × 20 à l'avant, plage arrière de 9 cm
+       percée de 5 trous de robinetterie tous les 14 cm (celui du milieu percé), bonde Ø 90, trop-plein au fond du bac */
+    riga: (w, d, M, it, sh) => {
+      const c = PL.rigaCfg(sh), GR = PL.RIGA.col.find((x) => x[0] === c.col)[2], RT = 19, mg = Math.max(10, (w - 740) / 2), bv0 = 20, bv1 = Math.min(d - 60, bv0 + 390), D = 200, cu = w / 2;
+      const inner = rrect(mg, bv0, w - mg, bv1, 18), outer = rrect(mg - 12, bv0 - 12, w - mg + 12, bv1 + 12, 26); M.h = RT;
+      M.solids.push({ pts: rect(0, 0, w, d), holes: [inner], z0: 0, z1: RT, col: GR, top: true }, { pts: outer, holes: [inner], z0: RT - D - 15, z1: 0, col: GR }, { pts: inner, z0: RT - D - 15, z1: RT - D, col: GR });
+      const vd = bv0 + (bv1 - bv0) * 0.62; M.solids.push({ pts: ell(cu, vd, 45, 45, 20), z0: RT - D, z1: RT - D + 2, mat: 'acier', round: true }, { pts: ell(cu, vd, 30, 30, 16), z0: RT - D + 2, z1: RT - D + 3, col: '#3a3a3c', round: true }); /* bonde */
+      M.slabs.push({ face: rrect(cu - 34, RT - 70, cu + 34, RT - 40, 6), v0: bv1 - 3, v1: bv1, mat: 'acier', col: '#b9bbbe' }); /* trop-plein */
+      const vt = (bv1 + d) / 2; for (let k = -2; k <= 2; k++) { const q = ell(cu + k * 140, vt, 17, 17, 12); M.lines.push(...ring3(q, RT + 1)); if (!k) M.plan.push({ pts: q }); }
+      M.plan.push({ pts: inner }, { pts: ell(cu, vd, 45, 45, 16) });
+      if (c.tap !== 'sans') { const TC = c.tap === 'noir' ? { col: '#232325' } : { mat: 'acier' }, R = 105, zc = RT + 300; /* mitigeur col de cygne à douchette */
+        M.solids.push(Object.assign({ pts: ell(cu, vt, 24, 24, 16), z0: RT, z1: RT + 60, round: true }, TC), Object.assign({ pts: ell(cu, vt, 15, 15, 14), z0: RT + 60, z1: zc, round: true }, TC));
+        for (let k = 1; k <= 30; k++) { const a = (k / 30) * Math.PI, v = vt - R + R * Math.cos(a), z = zc + R * Math.sin(a), hh = 6 + 8 * Math.abs(Math.cos(a)); M.solids.push(Object.assign({ pts: ell(cu, v, 13, 13, 12), z0: z - hh, z1: z + hh, round: true }, TC)); } /* col de cygne en tronçons courts */
+        M.solids.push(Object.assign({ pts: ell(cu, vt - 2 * R, 19, 19, 14), z0: zc - 90, z1: zc - 4, round: true }, TC), Object.assign({ pts: rect(cu - 5, vt + 24, cu + 5, vt + 70), z0: RT + 40, z1: RT + 50 }, TC));
+        M.plan.push({ pts: ell(cu, vt, 24, 24, 12) }, { pts: [[cu, vt], [cu, vt - 2 * R]], open: true }); M.h = zc + R + 14; }
+    },
     kpanneau: (w, d, M, it) => { const [z0, z1] = it.z || [0, 880]; M.h = z1; M.solids.push({ pts: rect(0, 0, w, d), z0, z1 }); },
   };
   // clavier 88 touches (1 220 mm) centré : touches blanches (traits) et 36 noires en relief ; repère des do en plan
@@ -1225,6 +1272,10 @@
   /* séparateur Tuenra : finition, remplissage et côté de la colonne, propres à chaque meuble posé (sh.tn) */
   PL.TUENRA = { fin: [['chene', 'Chêne clair', '#b4834f'], ['fonce', 'Bois foncé', '#5f4130'], ['blanc', 'Blanc', '#f1f0ec']], motif: [['cadres', 'Cadres géométriques'], ['tubes', 'Tubes acier'], ['lattes', 'Lattes et patères']], side: [['g', 'Colonne à gauche'], ['d', 'Colonne à droite']] };
   PL.tuenraCfg = (sh) => { const t = (sh && sh.tn) || {}, ok = (k, v, d) => (PL.TUENRA[k].some((x) => x[0] === v) ? v : d); return { fin: ok('fin', t.fin, 'chene'), motif: ok('motif', t.motif, 'cadres'), side: ok('side', t.side, 'd') }; };
+  /* cuisine Primalight : côté des charnières (sh.hg), hauteur de pose du meuble haut (sh.az = bas du meuble, cm) ; évier Riga : coloris et mitigeur (sh.rg) */
+  PL.primaHaut = (sh) => Math.max(600, Math.min(2400, ((sh && +sh.az) || 145) * 10));
+  PL.RIGA = { col: [['blanc', 'Blanc', '#ecebe6'], ['noir', 'Noir', '#2c2c2e']], tap: [['chrome', 'Mitigeur chromé'], ['noir', 'Mitigeur noir'], ['sans', 'Sans mitigeur']] };
+  PL.rigaCfg = (sh) => { const t = (sh && sh.rg) || {}; return { col: PL.RIGA.col.some((x) => x[0] === t.col) ? t.col : 'blanc', tap: PL.RIGA.tap.some((x) => x[0] === t.tap) ? t.tap : 'chrome' }; };
   /* lit Emma Original : coloris du tissu, matelas et oreillers affichés ou non (sh.em) */
   PL.EMMA = { col: [['beige', 'Beige', '#c9bfae'], ['gris', 'Gris foncé', '#4b4b4e']], mat: [['1', 'Avec matelas'], ['0', 'Sommier nu']] };
   PL.emmaCfg = (sh) => { const t = (sh && sh.em) || {}; return { col: PL.EMMA.col.some((x) => x[0] === t.col) ? t.col : 'beige', mat: t.mat !== '0' }; };

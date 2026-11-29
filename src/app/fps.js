@@ -454,6 +454,8 @@
     if (it.m === 'kingston') return hexLin('#d0aa7a'); // chêne clair
     if (it.m === 'emma') return hexLin(PL.EMMA.col.find((x) => x[0] === PL.emmaCfg(s).col)[2]); /* tissu du lit Emma */
     if (it.m === 'walia') return hexLin('#c09062'); /* placage chêne */
+    if (it.m === 'prima') return hexLin('#f0efeb'); /* blanc mat Primalight */
+    if (it.m === 'riga') return hexLin(PL.RIGA.col.find((x) => x[0] === PL.rigaCfg(s).col)[2]); /* granit */
     if (it.m === 'lightess') return hexLin(PL.LIGHTESS.find((x) => x[0] === PL.lightessCfg(s))[2]); /* métal de l'applique */
     if (it.m === 'arezzo') return hexLin('#b98552'); // manguier massif naturel
     if (it.m === 'billy') { const c = PL.billyCfg(it, s, 0); return hexLin((PL.BILLY_COL.find((x) => x[0] === c.col) || PL.BILLY_COL[0])[2]); }
