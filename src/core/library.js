@@ -82,6 +82,8 @@
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
     F('treveris-table', 'Tables', 'Table extensible Treveris 220-320 × 95, chêne (Sklum)', 220, 95, { short: 'Treveris', m: 'trevtable', ref: 'H 76 · 2 rallonges de 50 cm · jusqu\'à 12 pers.' }),
     F('tableronde', 'Tables', 'Table ronde Ø 110', 110, 110, { round: true }), F('basse', 'Tables', 'Table basse 90 × 55', 90, 55), F('basseverre', 'Tables', 'Table basse chêne et verre 80 × 80', 80, 80, { short: 'Table basse', m: 'basseverre' }), F('chaise', 'Tables', 'Chaise', 45, 52),
+    // songmics.fr, VASAGLE Mazio (LBC125, tissu aspect lin ; LBC126, PU) : chaise haute d'îlot 50 × 51,5 × 95,5 cm, assise à 65,5 cm, hévéa massif, repose-pieds en acier
+    F('mazio', 'Tables', 'Chaise haute Mazio, bois et tissu aspect lin (VASAGLE)', 50, 51.5, { short: 'Mazio', m: 'mazio', ref: 'H 95,5 · assise à 65,5 cm (îlot de 91 cm) · coussin 7 cm · repose-pieds acier' }),
     // Sklum Bianca (réf. 181903, vendue aussi par 2 ou 4) : chêne verni, assise ronde rembourrée en bouclé, dossier cintré de 16 cm ; H 76,5 · assise à 51 · pieds en carré de 32 cm
     F('bianca', 'Tables', 'Chaise Bianca, chêne et bouclé (Sklum)', 49, 44, { short: 'Bianca', m: 'bianca', ref: 'H 76,5 · assise à 51 cm · dossier cintré 16 cm · pieds Ø 3,5' }),
     // bureaux IKEA (cotes des fiches produit)
@@ -646,6 +648,26 @@
     kpdt: (w, d, M, it, sh) => { M.fill = false; M.h = 919; const f = PL.pdt(sh); M.solids.push({ pts: rect(0, 0, w, d), z0: 880, z1: 919, col: f.side, tex: f.key }); },
     kplaque: (w, d, M) => { M.h = 925; M.solids.push({ pts: rect(0, 0, w, d), z0: 919, z1: 925 }); for (const [cu, cv, r] of [[w * 0.25, d * 0.3, 95], [w * 0.25, d * 0.72, 95], [w * 0.62, d * 0.5, 120], [w * 0.86, d * 0.5, 75]]) { const c = ell(cu, cv, r, r, 20); M.plan.push({ pts: c }); M.lines.push(...ring3(c, 926)); } },
     kevier: (w, d, M, it) => { const mu = it.k === 'D' ? (u) => w - u : (u) => u; M.h = 921; M.solids.push({ pts: rect(0, 0, w, d), z0: 919, z1: 921 }); const bac = rect(mu(50), 70, mu(w * 0.52), d - 70); M.plan.push({ pts: bac }); M.lines.push(...ring3(bac, 922)); for (let k = 1; k <= 5; k++) { const v = 90 + ((d - 180) * k) / 6; M.plan.push({ pts: [[mu(w * 0.58), v], [mu(w - 50), v]], open: true }); M.lines.push([[mu(w * 0.58), v, 922], [mu(w - 50), v, 922]]); } tap(mu(w * 0.29), d - 35, 921, M); },
+    /* chaise haute Mazio : pieds fuselés écartés (en tronçons), ceinture, coussin de 7 cm (dessus à 65,5 cm), repose-pieds en acier à 25 cm,
+       pieds arrière prolongés jusqu'à une traverse cintrée qui porte le dossier enveloppant aux bouts arrondis ; le dossier est à v = d */
+    mazio: (w, d, M, it, sh) => {
+      const c = PL.mazioCfg(sh), FB = PL.MAZIO.find((x) => x[0] === c)[2], WD = '#5b3b27', MET = '#8a7351', cu = w / 2, ZS = 655, ZF = 585, H = 955; M.h = H;
+      const leg = (a, b, z0, z1, r0, r1, n = 30) => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, u = a[0] + (b[0] - a[0]) * t, v = a[1] + (b[1] - a[1]) * t, r = r0 + (r1 - r0) * t; M.solids.push({ pts: ell(u, v, r, r, 12), z0: z0 + ((z1 - z0) * i) / n, z1: z0 + ((z1 - z0) * (i + 1)) / n + 1, round: true, col: WD, nl: true }); } };
+      const fb = [[38, 42], [w - 38, 42]], ft = [[74, 88], [w - 74, 88]], rb = [[38, d - 44], [w - 38, d - 44]], rt = [[74, d - 106], [w - 74, d - 106]], rh = [[88, d - 56], [w - 88, d - 56]];
+      for (let k = 0; k < 2; k++) { leg(fb[k], ft[k], 0, ZF - 40, 13, 19); leg(rb[k], rt[k], 0, ZF - 40, 13, 19); leg(rt[k], rh[k], ZF - 40, 790, 19, 16, 18); } /* pieds avant, pieds arrière jusqu'au dossier */
+      const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], tf = 250 / (ZF - 40), F = [lerp(fb[0], ft[0], tf), lerp(fb[1], ft[1], tf), lerp(rb[1], rt[1], tf), lerp(rb[0], rt[0], tf)];
+      const bar = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * 8, ny = (dx / l) * 8; M.solids.push({ pts: [[p[0] + nx, p[1] + ny], [q[0] + nx, q[1] + ny], [q[0] - nx, q[1] - ny], [p[0] - nx, p[1] - ny]], z0: 242, z1: 258, mat: 'acier', col: MET }); };
+      bar(F[0], F[1]); bar(F[1], F[2]); bar(F[3], F[0]); /* repose-pieds en U */
+      const seat = [[cu - 240, 18], [cu + 240, 18], [cu + 215, 470], [cu - 215, 470]], sr = (ins) => { const q = seat.map(([u, v]) => [u + (u < cu ? ins : -ins), v + (v < 200 ? ins : -ins)]); return rrect(Math.min(q[0][0], q[3][0]), q[0][1], Math.max(q[1][0], q[2][0]), q[2][1], 90 - ins); };
+      M.solids.push({ pts: rect(70, 85, w - 70, d - 105), z0: ZF - 40, z1: ZF, col: WD }, { pts: sr(0), z0: ZF, z1: ZS - 16, round: true, col: FB }, { pts: sr(16), z0: ZS - 16, z1: ZS, round: true, col: FB }); M.outline = sr(0); /* ceinture et coussin */
+      const Rb = 330, vc = d - 30 - Rb, hw = Math.min(235, w / 2 - 15), T = 55, zb = 770, ht = H - zb, rr = ht / 2, zm = zb + rr, hc = hw - rr;
+      const at = (u, rad) => [u, vc + Math.sqrt(Math.max(0, rad * rad - (u - cu) * (u - cu)))], band = (ua, ub, r0, r1, n) => { const f = [], b = []; for (let i = 0; i <= n; i++) { const u = ua + ((ub - ua) * i) / n; f.push(at(u, r0)); b.push(at(u, r1)); } return f.concat(b.reverse()); };
+      M.solids.push({ pts: band(cu - hw + 30, cu + hw - 30, Rb + 12, Rb + 38, 16), z0: 745, z1: zb, col: WD }); /* traverse cintrée (poignée dessous) */
+      M.solids.push({ pts: band(cu - hc, cu + hc, Rb, Rb + T, 18), z0: zb, z1: H, round: true, col: FB }); /* dossier enveloppant */
+      for (const sg of [-1, 1]) for (let i = 0; i < 16; i++) { const e0 = (rr * i) / 16, e1 = (rr * (i + 1)) / 16, em = (e0 + e1) / 2, dz = Math.sqrt(Math.max(0, rr * rr - em * em)), u0 = cu + sg * (hc + e0), u1 = cu + sg * (hc + e1);
+        M.solids.push({ pts: band(Math.min(u0, u1), Math.max(u0, u1), Rb, Rb + T, 1), z0: zm - dz, z1: zm + dz, col: FB, nl: true }); }
+      const arc = Array.from({ length: 15 }, (_, i) => at(cu - hw + (2 * hw * i) / 14, Rb)); M.plan.push({ pts: arc, open: true }, { pts: arc.map((p) => [p[0], p[1] + T]), open: true }, { pts: sr(16) });
+    },
     /* chaise Bianca : 4 pieds ronds en carré de 32 cm, ceinture d'assise, coussin rond en bouclé (dessus à 51 cm), pieds arrière prolongés
        jusqu'au dossier cintré de 16 cm aux bouts arrondis, fixé derrière eux ; le dossier est à v = d */
     bianca: (w, d, M, it, sh) => {
@@ -1297,6 +1319,9 @@
   PL.primaHaut = (sh) => Math.max(600, Math.min(2400, ((sh && +sh.az) || 145) * 10));
   PL.RIGA = { col: [['blanc', 'Blanc', '#ecebe6'], ['noir', 'Noir', '#2c2c2e']], tap: [['chrome', 'Mitigeur chromé'], ['noir', 'Mitigeur noir'], ['sans', 'Sans mitigeur']] };
   PL.rigaCfg = (sh) => { const t = (sh && sh.rg) || {}; return { col: PL.RIGA.col.some((x) => x[0] === t.col) ? t.col : 'blanc', tap: PL.RIGA.tap.some((x) => x[0] === t.tap) ? t.tap : 'chrome' }; };
+  /* chaise haute Mazio : revêtement (sh.mz) */
+  PL.MAZIO = [['beige', 'Beige clair, tissu aspect lin', '#d5cab6'], ['caramel', 'Marron caramel, PU', '#b5844e'], ['noir', "Noir d'encre, PU", '#2b2b2d']];
+  PL.mazioCfg = (sh) => (PL.MAZIO.some((x) => x[0] === (sh && sh.mz)) ? sh.mz : 'beige');
   /* chaise Bianca : bois et tissu (sh.bi) */
   PL.BIANCA = { wood: [['naturel', 'Chêne naturel', '#c8955c'], ['fonce', 'Bois foncé', '#6e4a2f']], fab: [['creme', 'Bouclé beige crème', '#e5dfd3'], ['sauge', 'Bouclé vert sauge', '#9ca58b'], ['ble', 'Bouclé brun blé', '#a8865f']] };
   PL.biancaCfg = (sh) => { const t = (sh && sh.bi) || {}, ok = (k, v, d) => (PL.BIANCA[k].some((x) => x[0] === v) ? v : d); return { wood: ok('wood', t.wood, 'naturel'), fab: ok('fab', t.fab, 'creme') }; };

@@ -454,6 +454,7 @@
     if (it.m === 'kingston') return hexLin('#d0aa7a'); // chêne clair
     if (it.m === 'emma') return hexLin(PL.EMMA.col.find((x) => x[0] === PL.emmaCfg(s).col)[2]); /* tissu du lit Emma */
     if (it.m === 'walia') return hexLin('#c09062'); /* placage chêne */
+    if (it.m === 'mazio') return hexLin(PL.MAZIO.find((x) => x[0] === PL.mazioCfg(s))[2]); /* revêtement de la chaise haute */
     if (it.m === 'bianca') return hexLin(PL.BIANCA.fab.find((x) => x[0] === PL.biancaCfg(s).fab)[2]); /* bouclé de la chaise */
     if (it.m === 'prima') return hexLin('#f0efeb'); /* blanc mat Primalight */
     if (it.m === 'riga') return hexLin(PL.RIGA.col.find((x) => x[0] === PL.rigaCfg(s).col)[2]); /* granit */
