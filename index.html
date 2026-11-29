@@ -8877,19 +8877,14 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       for (const [p, q] of [[a0, b0], [a1, b1], [b0, b1]]) { ln(P3(p, zb), P3(q, zb)); ln(P3(p, zt), P3(q, zt)); } ln(P3(b0, zb), P3(b0, zt)); ln(P3(b1, zb), P3(b1, zt));
       for (let k = 1; k < 8; k++) { const t = k / 8; ln(P3(G.lerp(a0, a1, t), zb + 2), P3(G.lerp(b0, b1, t), zb + 2)); }
     }
-    // vantaux (accent) : battants ouverts, coulissants tirés
+    // vantaux (accent) : battants et coulissants animés, posés à part (on les ouvre et ferme d'un toucher)
     if (o.sw !== 0 && ['porte', 'porte2', 'porte-fenetre'].includes(o.type)) {
-      const side = o.out ? -1 : 1; const leaves = App.ops.leaves(o) === 1 && o.type !== 'porte2' ? [[o.hinge === 'd' ? p1 : p0, g.w, o.hinge === 'd' ? -1 : 1]] : [[p0, g.w / 2, 1], [p1, g.w / 2, -1]];
-      for (const [h, lw, sg] of leaves) {
-        const cd = G.mul(g.d, sg), od = G.mul(g.nin, side), // même convention que le plan
- a = 1.38, dir = G.add(G.mul(cd, Math.cos(a)), G.mul(od, Math.sin(a))), pr = G.sub(G.mul(cd, Math.sin(a)), G.mul(od, Math.cos(a)));
-        const h0 = G.add(h, G.mul(od, 10)), poly = [h0, G.add(h0, G.mul(dir, lw - 20)), G.add(G.add(h0, G.mul(dir, lw - 20)), G.mul(pr, 40)), G.add(h0, G.mul(pr, 40))];
-        prism(B, poly, 8, top - 8, st.C.acc); st.leaves.push([h0, G.add(h0, G.mul(dir, lw - 20))]);
-      }
+      const side = o.out ? -1 : 1, into = side > 0 ? r : tw ? tw.room : null, sh = side < 0 ? depth : 0; /* poussée vers l'autre pièce : le vantail bat sur l'autre face du mur */
+      const leaves = App.ops.leaves(o) === 1 && o.type !== 'porte2' ? [[o.hinge === 'd' ? p1 : p0, g.w, o.hinge === 'd' ? -1 : 1]] : [[p0, g.w / 2, 1], [p1, g.w / 2, -1]];
+      for (const [h, lw, sg] of leaves) { const cd = G.mul(g.d, sg), od = G.mul(g.nin, side); st.leafDefs.push({ kind: 'swing', o, into, wallP: [G.add(p0, G.mul(od, sh)), G.add(p1, G.mul(od, sh))], h0: G.add(h, G.mul(od, sh + 10)), cd, od, L: lw - 20, s: Math.sign(G.cross(cd, od)) || 1, A: Math.PI / 2, z0: 8, z1: top - 8 }); }
     } else if (o.sw !== 0 && o.type === 'coulissante') {
-      const side = o.out ? -1 : 1, from = o.hinge === 'd' ? p1 : p0, to = o.hinge === 'd' ? p0 : p1, off = G.mul(g.nin, side * 30), back = G.sub(from, to);
-      const a = G.add(from, off), b = G.add(G.add(from, back), off), poly = [a, b, G.add(b, G.mul(g.nin, side * 35)), G.add(a, G.mul(g.nin, side * 35))];
-      prism(B, poly, 8, top - 8, st.C.acc);
+      const side = o.out ? -1 : 1, from = o.hinge === 'd' ? p1 : p0, to = o.hinge === 'd' ? p0 : p1, off = G.mul(g.nin, side * 30), th = G.mul(g.nin, side * 35);
+      const a = G.add(to, off), b = G.add(from, off); st.leafDefs.push({ kind: 'slide', o, into: side > 0 ? r : tw ? tw.room : null, poly0: [a, b, G.add(b, th), G.add(a, th)], dir: G.norm(G.sub(from, to)), W: g.w, z0: 8, z1: top - 8 });
     }
   };
 
@@ -9158,11 +9153,74 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     st.ext = { O: me.O, zG, tz, surf, c: c0, bb: G.bbox(me.O), gaps: gaps.length };
     return true;
   };
+  /* ---------- portes : vantaux qu'on ouvre et ferme d'un toucher, arrêtés par les meubles et les murs ---------- */
+  const leafPoly = (D, t) => {
+    if (D.kind === 'slide') { const sh = G.mul(D.dir, t * D.W); return D.poly0.map((p) => G.add(p, sh)); }
+    const a = D.s * t * D.A, dir = G.rot(D.cd, a), pr = G.rot(G.mul(D.od, -1), a), tip = G.add(D.h0, G.mul(dir, D.L));
+    return [D.h0, tip, G.add(tip, G.mul(pr, 40)), G.add(D.h0, G.mul(pr, 40))];
+  };
+  const leafSeg = (D, t) => { const q = leafPoly(D, t); return D.kind === 'swing' ? [q[0], q[1]] : [q[0], q[1]]; };
+  const polyHit = (A, B) => {
+    for (let i = 0; i < A.length; i++) { const a = A[i], b = A[(i + 1) % A.length]; for (let j = 0; j < B.length; j++) { const x = G.segInter(a, b, B[j], B[(j + 1) % B.length]); if (x && x.t > 1e-6 && x.t < 1 - 1e-6 && x.u > 1e-6 && x.u < 1 - 1e-6) return true; } }
+    return G.pointInPoly(G.centroid(A), B) || G.pointInPoly(G.centroid(B), A);
+  };
+  /* ce qui arrête le vantail à l'angle t : un meuble de sa hauteur, ou un mur de la pièce où il bat */
+  const leafBlock = (D, t, obs) => {
+    const q = leafPoly(D, t);
+    for (const ob of obs) if (polyHit(q, ob.pts)) return ob.name;
+    const R = D.into; if (!R) return null;
+    const far = D.kind === 'swing' ? [q[1], G.lerp(q[0], q[1], 0.5)] : [G.lerp(q[0], q[1], 0.02), G.lerp(q[0], q[1], 0.98)];
+    for (const p of far) if (!G.pointInPoly(p, R.pts) && G.distPointPoly(p, R.pts) > 15) return 'le mur';
+    if (D.kind === 'swing') { const a = G.add(q[0], G.mul(G.norm(G.sub(q[1], q[0])), 30)), b = q[1]; for (let i = 0; i < R.pts.length; i++) { const c = R.pts[i], d = R.pts[(i + 1) % R.pts.length]; if (G.distPointSeg(D.h0, c, d) < 60) continue; const x = G.segInter(a, b, c, d); if (x && x.t > 0 && x.t < 1 && x.u > 0 && x.u < 1) return 'le mur'; } }
+    return null;
+  };
+  const leafLimits = (shapes, stairs) => {
+    const K = App.stack, ell = (P) => { const f = { o: P[0], U: G.norm(G.sub(P[1], P[0])), V: G.norm(G.sub(P[3], P[0])), w: G.dist(P[0], P[1]), d: G.dist(P[0], P[3]) }, o = []; for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; o.push(G.add(G.add(f.o, G.mul(f.U, f.w / 2 + Math.cos(a) * f.w / 2)), G.mul(f.V, f.d / 2 + Math.sin(a) * f.d / 2))); } return o; };
+    const all = [], shrink = (P, e = 20) => { /* 2 cm de tolérance : un meuble dessiné au ras du chambranle ne bloque pas la porte */
+      try { const A = Math.abs(G.area(P)); for (const k of [e, -e]) { const o = G.offset(P, k); if (o && o.length >= 3 && Math.abs(G.area(o)) < A && Math.abs(G.area(o)) > A * 0.3) return o; } } catch (e) { /* contour illisible : tel quel */ } return P; };
+    for (const x of shapes) { if (!['meuble', 'poteau', 'forme'].includes(x.kind) || !x.pts || x.pts.length < 3 || /^douche/.test(x.lib || '')) continue;
+      if (K && (K.under(x) || K.ceil(x) || x.on)) continue; /* tapis, suspensions, objets posés sur un meuble */
+      const it = x.lib && PL.lib.furniture.find((y) => y.id === x.lib); all.push({ pts: shrink(x.round && x.pts.length === 4 ? ell(x.pts) : x.pts), name: '« ' + ((it && it.short && x.name === it.name ? it.short : x.name) || 'un meuble').replace(/ \(type .*\)/, '') + ' »', z0: K ? K.zOf(x) : 0 }); }
+    for (const m of stairs) if (!m.down) all.push({ pts: shrink(m.s.pts, 40), name: "l'escalier", z0: 0 }); /* l'escalier déborde souvent un peu sur les murs au dessin */
+    for (const D of st.leafDefs) {
+      const c = D.kind === 'swing' ? D.h0 : G.centroid(D.poly0), R = (D.kind === 'swing' ? D.L : D.W * 2) + 400;
+      const obs = all.filter((ob) => ob.z0 < D.z1 && ob.pts.some((p, i) => G.distPointSeg(c, p, ob.pts[(i + 1) % ob.pts.length]) < R) || G.pointInPoly(c, ob.pts));
+      const N = D.kind === 'swing' ? 180 : 100; let lim = 1, by = null;
+      for (let k = 0; k <= N; k++) { const t = k / N, b = leafBlock(D, t, obs); if (b) { by = b; if (k === 0) { lim = 0; break; } let lo = (k - 1) / N, hi = t; for (let j = 0; j < 7; j++) { const m = (lo + hi) / 2; if (leafBlock(D, m, obs)) hi = m; else lo = m; } lim = lo; break; } }
+      D.lim = lim; D.by = by; D.t = lim; D.goal = lim; D.anim = null;
+    }
+  };
+  const leafApply = (D) => {
+    if (D.g) { if (D.kind === 'swing') D.g.rotation.y = D.s * D.t * D.A; else { const sh = G.mul(D.dir, D.t * D.W); D.g.position.set(sh.x / 1000, 0, -sh.y / 1000); } }
+    if (D.seg) { const q = leafSeg(D, D.t); D.seg[0] = q[0]; D.seg[1] = q[1]; }
+    const red = D.by && D.t > 0.005 && D.t >= D.lim - 0.002; /* arrêté contre un meuble ou un mur */
+    if (D.mat) { if (red) D.mat.color.setRGB(st.mode === 'rendu' ? 1 : 0.28, st.mode === 'rendu' ? 0.42 : 1, st.mode === 'rendu' ? 0.36 : 1); else D.mat.color.setRGB(1, 1, 1); }
+  };
+  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+  const leafToggle = (D, now) => {
+    const to = D.t > 0.02 ? 0 : D.lim; if (Math.abs(to - D.t) < 0.003) { if (D.lim === 0) App.toast && App.toast(`La porte ne s'ouvre pas : ${D.by} est dans son passage.`, 3200); return; }
+    D.anim = { from: D.t, to, t0: now, dur: 250 + 650 * Math.abs(to - D.t) }; D.goal = to;
+  };
+  const leafTick = (now) => {
+    let any = false;
+    for (const D of st.leafDefs || []) { const a = D.anim; if (!a) continue; any = true; const k = Math.min(1, (now - a.t0) / a.dur); D.t = a.from + (a.to - a.from) * ease(k); leafApply(D);
+      if (k >= 1) { D.anim = null; if (a.to > 0 && D.by && a.to >= D.lim - 1e-6 && D.lim < 1) { const deg = Math.round((D.kind === 'swing' ? D.lim * 90 : D.lim * 100)); App.toast && App.toast(D.kind === 'swing' ? `La porte bute sur ${D.by} à ${deg}° : elle ne s'ouvre pas en grand (90°).` : `La porte coulissante bute sur ${D.by} : ouverte à ${deg} %.`, 3600); } } }
+    if (any && st.mode === 'rendu') st.R.shadowMap.needsUpdate = true;
+    return any;
+  };
+  const pickLeaf = (cx, cy) => {
+    if (!st.leafDefs || !st.leafDefs.length || !st.grp) return null;
+    const r = st.R.domElement.getBoundingClientRect(), rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), st.cam);
+    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false) objs.push(o); });
+    const hit = rc.intersectObjects(objs, false)[0]; return (hit && hit.object.userData.leaf) || null;
+  };
+  V.doors = () => (st && st.leafDefs ? st.leafDefs.map((D) => ({ oid: D.o.oid, kind: D.kind, t: +D.t.toFixed(3), lim: +D.lim.toFixed(3), by: D.by })) : []);
+  V.toggleDoor = (i) => { const D = st && st.leafDefs && st.leafDefs[i]; if (D) { leafToggle(D, performance.now()); st.dirty = true; } return !!D; };
   const build = () => {
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.leafDefs = []; st.leafLines = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
@@ -9224,6 +9282,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (!(s.kind === 'exclusion' && s.lib === 'tremie') && !/^douche/.test(s.lib || '') && !(App.stack && App.stack.ceil(s))) for (let i = 0; i < s.pts.length; i++) st.segs.push([s.pts[i], s.pts[(i + 1) % s.pts.length]]);
     }
     for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) if (i !== m.open) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]); // on entre dans l'escalier par le bas (ou par l'arrivée, à l'étage)
+    leafLimits(shapes, stairs); for (const D of st.leafDefs) { D.seg = leafSeg(D, D.t); st.leaves.push(D.seg); }
     st.segs.push(...st.leaves);
     // dehors : façades, toit et terrain (sinon un sol à perte de vue)
     st.ext = null; const BG = mk(); let hasExt = false; try { hasExt = buildExterior(B, BG, OC, VX); } catch (e) { console.warn('extérieur', e); st.ext = null; }
@@ -9248,6 +9307,14 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     for (const o of meshes) { o.castShadow = !o.userData.glow; o.receiveShadow = true; } // tissu et diffuseurs laissent passer la lumière de leur lampe
     const occ = new T.Mesh(geo(OC), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); occ.castShadow = true; // invisible : il ne fait que de l'ombre
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
+    for (const D of st.leafDefs) { /* un vantail = un pivot (sur ses paumelles) ou un rail, qui tourne ou glisse */
+      const Bl = mk(), L0 = st.L; st.L = []; const rel = D.kind === 'swing' ? [{ x: 0, y: 0 }, G.mul(D.cd, D.L), G.sub(G.mul(D.cd, D.L), G.mul(D.od, 40)), G.mul(D.od, -40)] : D.poly0;
+      prism(Bl, rel, D.z0, D.z1, st.C.acc); const LL = st.L; st.L = L0;
+      D.mat = PH ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, envMapIntensity: 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.FrontSide, shadowSide: T.DoubleSide }) : new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts));
+      const me = new T.Mesh(geo(Bl), D.mat); me.castShadow = me.receiveShadow = true; me.userData.leaf = D;
+      const lgl = new T.BufferGeometry(); lgl.setAttribute('position', new T.Float32BufferAttribute(LL, 3)); const ll = new T.LineSegments(lgl, lines.material.clone()); ll.visible = lines.visible; st.leafLines.push(ll);
+      D.g = new T.Group(); D.g.add(me, ll); if (D.kind === 'swing') D.g.position.set(D.h0.x / 1000, 0, -D.h0.y / 1000); grp.add(D.g); leafApply(D);
+    }
     if (PH) { makeHalos(grp); makeLights(grp); } placeSun(); return true;
   };
 
@@ -9533,7 +9600,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         <div class="fps-seg"><button data-f="sun">Soleil</button><button data-f="grain" aria-pressed="false">Gros grain</button></div>
         <div class="fps-seg"><button data-f="mode" aria-pressed="false" title="Couleurs, ombres douces, lumière du jour">Rendu</button><button data-f="panel" aria-expanded="false">Réglages</button><button data-f="lights" aria-expanded="false" title="Luminaires et moment de la journée">Lumières</button><button data-f="shot" title="Image haute définition à enregistrer">Photo</button></div></div>
       <div class="fps-panel" hidden></div>
-      <div class="fps-hint">${touch ? 'Pouce gauche : marcher · glisser à droite : regarder' : 'ZQSD ou flèches : marcher · glisser : regarder · Maj : presser le pas'}</div>
+      <div class="fps-hint">${touch ? 'Pouce gauche : marcher · glisser à droite : regarder · toucher une porte : l\'ouvrir ou la fermer' : 'ZQSD ou flèches : marcher · glisser : regarder · Maj : presser le pas · clic sur une porte : l\'ouvrir ou la fermer'}</div>
       <div class="fps-joy"><i></i></div>`);
     st.el.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return; const f = b.dataset.f, v = b.dataset.v;
@@ -9586,7 +9653,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (t.dataset.k === 'site') { App.ext.set('site', t.checked); rebuild(); refreshPanel(); return; }
       if (t.dataset.k === 'ext') { App.ext.set('on', t.checked); const p = st.pos; rebuild(); if (!t.checked && p && !walkable(p)) setFloor(st.fid); refreshPanel(); return; }
       if (t.dataset.k === 'vert') { st.vert = t.checked; st.dirty = true; savePrefs(); }
-      else if (t.dataset.k === 'edges') { st.edges = t.checked; if (st.lines) st.lines.visible = st.mode !== 'rendu' || st.edges; st.dirty = true; savePrefs(); }
+      else if (t.dataset.k === 'edges') { st.edges = t.checked; if (st.lines) st.lines.visible = st.mode !== 'rendu' || st.edges; for (const l of st.leafLines || []) l.visible = st.lines ? st.lines.visible : true; st.dirty = true; savePrefs(); }
     });
     const cv = st.el.querySelector('canvas.view');
     cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp); cv.addEventListener('lostpointercapture', onUp);
@@ -9810,6 +9877,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const touch = e.pointerType !== 'mouse';
     if (touch && e.clientX < window.innerWidth * 0.45 && ![...st.ptr.values()].some((p) => p.joy)) { st.ptr.set(e.pointerId, { joy: true, x0: e.clientX, y0: e.clientY }); st.joy = { x: 0, y: 0 }; const j = st.el.querySelector('.fps-joy'); j.style.display = 'block'; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; j.firstChild.style.transform = ''; }
     else st.ptr.set(e.pointerId, { look: true, x: e.clientX, y: e.clientY });
+    const q = st.ptr.get(e.pointerId); if (q) { q.tx = e.clientX; q.ty = e.clientY; q.tt = performance.now(); }
     const h = st.el.querySelector('.fps-hint'); if (h) h.style.opacity = '0';
   };
   const onMove = (e) => {
@@ -9817,7 +9885,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (p.joy) { let dx = e.clientX - p.x0, dy = e.clientY - p.y0; const l = Math.hypot(dx, dy), m = 46; if (l > m) { dx *= m / l; dy *= m / l; } st.joy = { x: dx / m, y: dy / m }; st.el.querySelector('.fps-joy i').style.transform = `translate(${dx}px,${dy}px)`; }
     else { const k = e.pointerType === 'mouse' ? 0.0042 : 0.0058; st.yaw -= (e.clientX - p.x) * k; st.pitch = Math.max(-1.3, Math.min(1.3, st.pitch - (e.clientY - p.y) * k)); p.x = e.clientX; p.y = e.clientY; st.dirty = true; }
   };
-  const onUp = (e) => { const p = st && st.ptr.get(e.pointerId); if (!p) return; st.ptr.delete(e.pointerId); if (p.joy) { st.joy = null; st.el.querySelector('.fps-joy').style.display = 'none'; } };
+  const onUp = (e) => { const p = st && st.ptr.get(e.pointerId); if (!p) return; st.ptr.delete(e.pointerId); if (p.joy) { st.joy = null; st.el.querySelector('.fps-joy').style.display = 'none'; }
+    if (e.type === 'pointerup' && p.tt && performance.now() - p.tt < 450 && Math.hypot(e.clientX - p.tx, e.clientY - p.ty) < 12) { const D = pickLeaf(e.clientX, e.clientY); if (D) { leafToggle(D, performance.now()); st.dirty = true; } } }; /* toucher ou clic bref sur une porte : elle s'ouvre ou se ferme */
 
   /* plan de situation */
   const mapBox = () => { const b = st.bb; if (!st.ext || !outside(st.pos)) return b; const p = st.pos, m = 2500; return { x0: Math.min(b.x0, p.x - m), y0: Math.min(b.y0, p.y - m), x1: Math.max(b.x1, p.x + m), y1: Math.max(b.y1, p.y + m) }; }; /* dehors : la carte s'élargit jusqu'à soi */
@@ -9850,6 +9919,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (walkable(p)) st.pos = p; st.dirty = true; stairHop(); label();
     }
     if (st.pos) { const os = onStair(st.pos), oz = os ? null : outZ(st.pos); if (os && os.z != null) st.fz = os.z; else if (oz != null) st.fz = oz; else if (!os) st.fz = 0; const target = os || oz != null ? st.fz + st.eyeH : Math.max(700, Math.min(st.eyeH, ceilingAt(st.pos) - 140)); if (Math.abs(target - st.eye) > 1) { st.eye += (target - st.eye) * Math.min(1, dt * 6); st.dirty = true; } }
+    if (leafTick(now)) st.dirty = true;
     if (!st.dirty || !st.pos) return; st.dirty = false;
     setCam(); renderFrame(null); drawMap();
     if (st.panelRoom !== (roomAt(st.pos) || {}).id) refreshPanel(); // les teintes du panneau suivent la pièce où l'on est
