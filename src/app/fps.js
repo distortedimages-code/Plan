@@ -141,7 +141,7 @@
       if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1, ns: !!L.ns }); } }
       return;
     }
-    if (/^lit/.test(id) && id !== 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 280, col); prism(B, sub(f, 25, w - 25, 25, d - 70), 280, 480, col); prism(B, sub(f, 0, w, d - 60, d), 280, 950, col); return; }
+    if (/^lit/.test(id) && id !== 'litbebe') { const mc = PH && PL.ikeaCol && PL.ikeaCol(PL.lib.furniture.find((x) => x.id === id), s) ? hexLin('#e7e3dc') : col; prism(B, sub(f, 0, w, 0, d), 0, 280, col); prism(B, sub(f, 25, w - 25, 25, d - 70), 280, 480, mc); prism(B, sub(f, 0, w, d - 60, d), 280, 950, col); return; }
     if (id === 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 900, col); return; }
     if (id === 'tableronde') { prism(B, ellipse(f), 720, 750, col, true); prism(B, sub(f, w / 2 - 45, w / 2 + 45, d / 2 - 45, d / 2 + 45), 0, 720, col); return; }
     if (/^(table|bureau)/.test(id)) { prism(B, sub(f, 0, w, 0, d), 720, 750, col); legs(B, f, 720, 50, 35, col); return; }
@@ -445,6 +445,7 @@
   const furnCol = (s) => {
     const id = s.lib || '', it = PL.lib.furniture.find((x) => x.id === id) || {};
     if (s.kind !== 'meuble') return hexLin('#e6e3dd');
+    { const ik = PL.ikeaCol && PL.ikeaCol(it, s); if (ik) return hexLin(ik.body); } /* coloris IKEA choisi dans la fiche */
     if (id === 'persan') return hexLin('#7a2b23');
     if (it.m === 'pendel3') return hexLin('#b8734a');
     if (it.m === 'tv') return hexLin('#1c1d1f');
@@ -1089,14 +1090,20 @@
     if (d >= 0.35) return `Lumière : fin de journée, soleil bas et doré par les fenêtres, ombres longues et douces.${lamps}`;
     return `Lumière : ${d >= 0.08 ? 'soirée, ciel bleu sombre derrière les fenêtres' : 'nuit noire derrière les fenêtres'}, la pièce éclairée par ses luminaires seulement.${lamps || ' Aucun luminaire allumé : pénombre.'}`;
   };
+  const ikeaPrompt = (r) => { /* meubles IKEA de la pièce avec leur coloris catalogue */
+    if (!r) return ''; const L = [];
+    for (const s of App.shapesOn(r.floor || st.fid)) { if (s.kind !== 'meuble' || !G.pointInPoly(G.centroid(s.pts), r.pts)) continue; const it = PL.lib.furniture.find((x) => x.id === s.lib); const lb = it && PL.ikeaLabel(it, s); if (lb) { const t = `${it.name.replace(/\s*\((IKEA|type [^)]*)\)$/, '')} (IKEA ${PL.IKEA[it.ik].n}) : ${lb.charAt(0).toLowerCase() + lb.slice(1)}`; if (!L.includes(t)) L.push(t); } }
+    return L.length ? `Meubles IKEA à reconnaître, avec leur vrai coloris : ${L.join(' ; ')}.` : '';
+  };
   V.prompt = () => { // prompt d'image fidèle à la capture : géométrie figée, matériaux et lumière décrits
     const r = st.pos && roomAt(st.pos), ph = paintHex(r), pn = (r && r.paint && r.paint.name && (r.paint.ref ? r.paint.name + ' (Unikalo ' + r.paint.ref + ')' : r.paint.name)) || nameOf(V.PAINTS, ph), wn = nameOf(V.WOODS, V.wood());
     const sol = r && r.parquet === false ? 'carrelage clair 60 × 60 cm' : `parquet en lames, teinte ${(wn || 'chêne naturel').toLowerCase()}`;
     return [`Transforme cette image 3D en photographie d'intérieur réaliste${r && r.name ? ` (${r.name.toLowerCase()})` : ''}.`,
       "Garde exactement le même cadrage, la même perspective et la même géométrie : murs, plafond, portes, fenêtres, escalier et meubles restent à leur place, avec leurs proportions. N'ajoute et ne retire aucun meuble ni aucune ouverture.",
       `Matériaux : murs en peinture mate${pn ? ' ' + pn.toLowerCase() : ''} (${ph}), plafond blanc, sol en ${sol}, menuiseries blanches. Les meubles gardent leurs formes ; tu peux leur donner des matières crédibles (bois, tissu, métal) dans des teintes proches de l'image.`,
+      ikeaPrompt(r),
       lightPrompt(r),
-      `Style : photo d'architecte, objectif ${Math.round(st.focal)} mm${st.vert ? ', verticales bien droites' : ''}, netteté naturelle, aucun texte ni filigrane.`].join('\n');
+      `Style : photo d'architecte, objectif ${Math.round(st.focal)} mm${st.vert ? ', verticales bien droites' : ''}, netteté naturelle, aucun texte ni filigrane.`].filter(Boolean).join('\n');
   };
   const copyPrompt = async () => {
     const t = V.prompt(); let ok = false;

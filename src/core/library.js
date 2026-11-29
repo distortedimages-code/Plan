@@ -17,13 +17,13 @@
     F('pax50', 'Rangement', 'Armoire 50 (type Pax)', 50, 58), F('pax100', 'Rangement', 'Armoire 100 (type Pax)', 100, 58), F('pax150', 'Rangement', 'Armoire 150 (type Pax)', 150, 58),
     F('pax200', 'Rangement', 'Dressing 200 (type Pax)', 200, 58), F('dressingL', 'Rangement', 'Dressing d\'angle', 150, 150, { shape: 'L', t: 58 }),
     // IKEA BRIMNES coiffeuse 70 × 42 × 77 cm (réf. 702.904.59) : tiroir à gauche, couvercle rabattable à droite qui cache un miroir et des casiers (77 → 109 cm ouvert)
-    F('brimnes-coif', 'Rangement', 'Coiffeuse BRIMNES 70 × 42, blanc (IKEA)', 70, 42, { short: 'Coiffeuse', m: 'brimcoif', ref: 'H 77 (109 miroir relevé) · passage des jambes 65 cm · tiroir et casiers' }),
+    F('brimnes-coif', 'Rangement', 'Coiffeuse BRIMNES 70 × 42 (IKEA)', 70, 42, { short: 'Coiffeuse', m: 'brimcoif', ref: 'H 77 (109 miroir relevé) · passage des jambes 65 cm · tiroir et casiers' }),
     F('commode3', 'Rangement', 'Commode 3 tiroirs (type Malm)', 80, 48, { m: 'cab', cab: { H: 78, leg: 2, socle: true, rows: [['t', 1], ['t', 1], ['t', 1]] } }), F('commode6', 'Rangement', 'Commode 6 tiroirs (type Malm)', 160, 48, { m: 'cab', cab: { H: 78, leg: 2, socle: true, cols: [{ rows: [['t', 1], ['t', 1], ['t', 1]] }, { rows: [['t', 1], ['t', 1], ['t', 1]] }] } }), F('hemnes8', 'Rangement', 'Commode 8 tiroirs (type Hemnes)', 160, 50, { m: 'cab', cab: { H: 131, leg: 10, rows: null, cols: [{ rows: [['t', 1], ['t', 1], ['t', 1], ['t', 0.7]] }, { rows: [['t', 1], ['t', 1], ['t', 1], ['t', 0.7]] }] } }),
     // rangements vendus sur conforama.fr (cotes de la fiche, code article en référence)
     F('cf-colonne', 'Rangement', 'Étagère colonne 4 niches, tiroir et porte (Conforama)', 30, 24, { short: 'Colonne', m: 'cab', cab: { H: 158, leg: 2, socle: true, rows: [['o', 23], ['t', 9], ['o', 30.5], ['p', 29], ['o', 29], ['o', 29]] }, ref: 'conforama.fr · code S78627361' }),
     F('cf-enfant8', 'Rangement', 'Rangement enfant 8 compartiments (Conforama)', 104, 29, { short: 'Rangement 8 cases', m: 'cab', cab: { H: 101.5, blocks: [{ h: 91, cols: [{ f: 28, rows: [['o', 1], ['o', 1], ['o', 1]] }, { f: 43, rows: [['o', 1], ['o', 1]] }, { f: 28, rows: [['o', 1], ['o', 1], ['o', 1]] }] }, { h: 10.5, cols: [{ rows: [['o', 1]] }] }] }, ref: 'conforama.fr · code B75068399' }),
     F('cf-armoire3', 'Rangement', 'Meuble 3 portes 60 × 90 (Conforama)', 60, 29.5, { short: 'Meuble 3 portes', m: 'cab', cab: { H: 90, leg: 2, socle: true, rows: [['p', 1], ['p', 1], ['p', 1]] }, ref: 'conforama.fr · code J45696588' }),
-    F('besta', 'Rangement', 'Meuble TV (type Bestå)', 180, 42),
+    F('besta', 'Rangement', 'Meuble TV Bestå 180 × 42 (IKEA)', 180, 42, { short: 'Bestå', m: 'besta', ref: 'H 39 · 3 façades de 60 cm, ouverture par pression' }),
     // miroirs muraux (cotes IKEA ; ronds génériques) : hauteur de pose et sens réglables dans la fiche
     // miroirs muraux génériques : carrés, rectangulaires (debout ou couchés), ronds ; largeur dans Dimensions, hauteur dans la fiche
     F('mircar50', 'Miroirs', 'Miroir carré 50 × 50', 50, 3, { short: 'Miroir carré', m: 'mir', mi: { H: 50, shape: 'rect', fr: 20 } }),
@@ -278,7 +278,7 @@
     if (o.foot) { M.solids.push({ pts: rect(u0 + 15, v0 + 20, u1 - 15, v1 - 10), z0, z1: z0 + o.foot }); z0 += o.foot; }
     M.solids.push({ pts: rect(u0, v0, u0 + th, v1), z0, z1 }, { pts: rect(u1 - th, v0, u1, v1), z0, z1 });
     const zb = o.noBottom ? z0 : z0 + th, ztp = z1 - th;
-    M.solids.push({ pts: rect(u0 + th, v0, u1 - th, v1), z0: ztp, z1 }); if (!o.noBottom) M.solids.push({ pts: rect(u0 + th, v0, u1 - th, v1), z0, z1: zb });
+    M.solids.push({ pts: rect(u0 + th, v0, u1 - th, v1), z0: ztp, z1, top: true }); if (!o.noBottom) M.solids.push({ pts: rect(u0 + th, v0, u1 - th, v1), z0, z1: zb });
     M.solids.push({ pts: rect(u0 + th, v1 - bk, u1 - th, v1), z0: zb, z1: ztp });
     const iw = u1 - u0 - 2 * th, nc = cols.length, sf = cols.reduce((a, c) => a + (c.f || 1), 0), ih = ztp - zb; let cu = u0 + th;
     cols.forEach((col, ci) => {
@@ -287,7 +287,7 @@
         const rh = ((ih - (nr - 1) * th) * wt) / sw;
         if (ri) M.solids.push({ pts: rect(cu, v0, cu + cw, v1 - bk), z0: z - th, z1: z });
         if (t === 't' || t === 'p') {
-          M.solids.push({ pts: rect(cu + 2, v0, cu + cw - 2, v0 + 16), z0: z + 2, z1: z + rh - 2 });
+          M.solids.push({ pts: rect(cu + 2, v0, cu + cw - 2, v0 + 16), z0: z + 2, z1: z + rh - 2, fr: true });
           if (t === 't') { const hz = z + rh - Math.min(45, rh / 3), hw = Math.min(60, cw / 4); M.lines.push([[cu + cw / 2 - hw, v0 - 1, hz], [cu + cw / 2 + hw, v0 - 1, hz]]); }
           else { const hu = ci % 2 ? cu + 40 : cu + cw - 40, hz = z + rh / 2, hl = Math.min(60, rh / 4); M.lines.push([[hu, v0 - 1, hz - hl], [hu, v0 - 1, hz + hl]]); }
         }
@@ -300,7 +300,7 @@
   const ring3 = (pts, z) => pts.map((p, k) => [[p[0], p[1], z], [pts[(k + 1) % pts.length][0], pts[(k + 1) % pts.length][1], z]]);
   // cuvette : arrière droit, avant arrondi (forme en D)
   const bowl = (u0, u1, v0, v1, back) => { const ru = (u1 - u0) / 2, cu = (u0 + u1) / 2, vb = v1 - back; return [[u0, v1], [u0, vb]].concat(ell(cu, vb, ru, vb - v0, 18, Math.PI, Math.PI * 2).slice(1, -1)).concat([[u1, vb], [u1, v1]]); };
-  const tap = (cu, v, zt, M) => { M.solids.push({ pts: rect(cu - 15, v - 15, cu + 15, v + 15), z0: zt, z1: zt + 160 }, { pts: rect(cu - 12, v - 130, cu + 12, v), z0: zt + 130, z1: zt + 160 }); M.plan.push({ pts: ell(cu, v, 22, 22, 12) }); };
+  const tap = (cu, v, zt, M) => { M.solids.push({ pts: rect(cu - 15, v - 15, cu + 15, v + 15), z0: zt, z1: zt + 160, mat: 'acier' }, { pts: rect(cu - 12, v - 130, cu + 12, v), z0: zt + 130, z1: zt + 160, mat: 'acier' }); M.plan.push({ pts: ell(cu, v, 22, 22, 12) }); };
   const MODELS = {
     vasque: (w, d, M) => vanity(w, d, M, [w / 2], false),
     vasque2: (w, d, M) => vanity(w, d, M, [w / 4, (3 * w) / 4], false),
@@ -347,6 +347,15 @@
     },
     billy: (w, d, M, it, sh) => billy(w, d, M, it, sh),
     ivar: (w, d, M, it) => shelf(w, d, M, (it.H || 179) * 10, [1, 5], 0, 20, false, true),
+    // BESTÅ banc TV : caisson de 40 cm de profondeur, façades rapportées de 2 cm (une par tranche de 60 cm), ouverture par pression, sans poignée
+    besta: (w, d, M) => {
+      const H = 390, vf = 20, n = Math.max(1, Math.round(w / 600)), fw = w / n; M.h = H;
+      M.solids.push({ pts: rect(0, vf, w, d), z0: 0, z1: H });
+      for (let i = 0; i < n; i++) M.solids.push({ pts: rect(i * fw + 1.5, 0, (i + 1) * fw - 1.5, vf), z0: 2, z1: H - 2, fr: true });
+      for (let i = 1; i < n; i++) M.lines.push([[i * fw, -1, 2], [i * fw, -1, H - 2]]);
+      M.plan.push({ pts: [[0, vf], [w, vf]], open: true });
+      M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'dessus', top: true }];
+    },
     murale: (w, d, M) => { M.dash = true; M.h = 1450; M.solids.push({ pts: rect(0, 0, w, d), z0: 1400, z1: 1450 }); },
     // piano d'étude : joues jusqu'au sol, clavier 88 touches, caisse haute de 30 cm, pupitre, couvercle à 1,24 m, 3 pédales
     pianodroit: (w, d, M) => {
@@ -469,7 +478,7 @@
     // bureau générique : plateau, appuis à gauche et à droite (pieds, panneau, tréteau, caisson), tiroirs sous plateau, voile de fond
     desk: (w, d, M, it, sh) => {
       const k = it.dk, H = PL.deskHeight(it, sh) * 10, tt = k.top || 25, zt = H - tt; M.h = H;
-      M.solids.push({ pts: rect(0, 0, w, d), z0: zt, z1: H });
+      M.solids.push({ pts: rect(0, 0, w, d), z0: zt, z1: H, top: true });
       const side = (sp, left) => {
         if (!sp) return 0;
         if (sp.t === 'pied') { const ls = 45, i = 30, u = left ? i : w - i - ls; for (const v of [i, d - i - ls]) { M.solids.push({ pts: rect(u, v, u + ls, v + ls), z0: 0, z1: zt }); M.plan.push({ pts: rect(u, v, u + ls, v + ls), dash: true }); } return i + ls; }
@@ -480,7 +489,7 @@
       };
       const a = side(k.L, true), b = side(k.R, false), span = w - a - b;
       if (k.back) M.solids.push({ pts: rect(a, d - 30, w - b, d - 14), z0: zt - k.back * 10, z1: zt });
-      for (const [f0, f1] of k.drawer || []) { const u0 = a + span * f0, u1 = a + span * f1; M.solids.push({ pts: rect(u0 + 3, 0, u1 - 3, 16), z0: zt - 105, z1: zt - 4 }, { pts: rect(u0 + 6, 16, u1 - 6, Math.min(d - 40, 420)), z0: zt - 100, z1: zt - 4 }); M.lines.push([[(u0 + u1) / 2 - 50, -1, zt - 40], [(u0 + u1) / 2 + 50, -1, zt - 40]]); }
+      for (const [f0, f1] of k.drawer || []) { const u0 = a + span * f0, u1 = a + span * f1; M.solids.push({ pts: rect(u0 + 3, 0, u1 - 3, 16), z0: zt - 105, z1: zt - 4, fr: true }, { pts: rect(u0 + 6, 16, u1 - 6, Math.min(d - 40, 420)), z0: zt - 100, z1: zt - 4 }); M.lines.push([[(u0 + u1) / 2 - 50, -1, zt - 40], [(u0 + u1) / 2 + 50, -1, zt - 40]]); }
       M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'plateau', top: true }];
     },
     // miroir mural : plaque verticale (rectangle, angles arrondis, bouts ronds ou rond), cadre et reflets ; sens et hauteur de pose réglables
@@ -611,7 +620,7 @@
   // meuble vasque suspendu : caisson 58 cm accroché à 22 cm, plan 6 cm (vasque intégrée) ou plan 2 cm + vasque à poser
   function vanity(w, d, M, centers, vessel) {
     const z0 = 220, zc = 800, zt = vessel ? 820 : 860; M.h = zt;
-    M.solids.push({ pts: rect(15, d - 470, w - 15, d), z0, z1: zc }, { pts: rect(0, 0, w, d), z0: zc, z1: zt });
+    M.solids.push({ pts: rect(15, d - 470, w - 15, d), z0, z1: zc }, { pts: rect(0, 0, w, d), z0: zc, z1: zt, col: vessel ? undefined : '#f4f4f2' }); /* caisson, plan vasque céramique */
     M.lines.push([[15, d - 470, (z0 + zc) / 2], [w - 15, d - 470, (z0 + zc) / 2]]);
     const n = centers.length;
     for (const cu of centers) {
@@ -1087,9 +1096,53 @@
     if (back) M.solids.push({ pts: rect(T, d - 6, w - T, d), z0: 0, z1: H });
     if (!posts) M.plan.push({ pts: [[T, 0], [w - T, 0]], open: true });
   }
+  /* ---------- coloris IKEA par gamme, relevés sur ikea.com (fr, be, ch) en novembre 2026 ; éditions limitées laissées de côté.
+     [clé, nom, teinte, { top: dessus ou plateau, front: façades }] ; le premier est celui par défaut. Teintes approchées pour l'écran. ---------- */
+  const IW = '#f1f0ec', IBN = '#3b312b', ICB = '#dccdb3', IGF = '#55585b', INO = '#2a2a2c';
+  PL.IKEA = {
+    malm: { n: 'MALM', cols: [['blanc', 'Blanc', IW], ['brun-noir', 'Brun noir', IBN], ['chene-blanchi', 'Plaqué chêne blanchi', '#dccbb0'], ['chene', 'Plaqué chêne', '#c79e6d']] },
+    brimnes: { n: 'BRIMNES', cols: [['blanc', 'Blanc', IW], ['noir', 'Noir', INO]] },
+    hemnes: { n: 'HEMNES', cols: [['teinte-blanc', 'Teinté blanc', '#ece8df'], ['brun-noir', 'Brun noir', IBN], ['gris-vert', 'Gris-vert / teinté brun clair', '#8b9585', { top: '#b98a5e' }]] },
+    idanas: { n: 'IDANÄS', cols: [['brun-fonce', 'Brun foncé teinté', '#4b3527'], ['blanc', 'Blanc', IW]] },
+    gursken: { n: 'GURSKEN', cols: [['beige-clair', 'Beige clair', '#d8ccb6']] },
+    olderdalen: { n: 'OLDERDALEN', cols: [['gris-vert-pin', 'Gris-vert / pin', '#7d8a78', { top: '#d8b98b' }]] },
+    knarrevik: { n: 'KNARREVIK', cols: [['noir', 'Noir', INO]] },
+    pax: { n: 'PAX', cols: [['blanc', 'Blanc', IW], ['chene-blanchi', 'Effet chêne blanchi', ICB], ['gris-fonce', 'Gris foncé', IGF], ['gris-beige', 'Gris-beige', '#b7ad9e']], note: 'Couleur du caisson ; les portes PAX se choisissent à part chez IKEA. ' },
+    besta: { n: 'BESTÅ', cols: [['blanc', 'Blanc', IW], ['brun-noir', 'Brun noir', IBN], ['chene-blanchi', 'Effet chêne blanchi', ICB], ['gris-fonce', 'Gris foncé', IGF]],
+      fronts: [['lappviken-blanc', 'Lappviken blanc', IW], ['lappviken-bn', 'Lappviken brun noir', IBN], ['lappviken-cb', 'Lappviken effet chêne blanchi', ICB], ['lappviken-noyer', 'Lappviken motif noyer', '#6e4b34'], ['lappviken-gf', 'Lappviken gris foncé', IGF],
+        ['hedeviken', 'Hedeviken plaqué chêne', '#c49a69'], ['bjorkoviken', 'Björköviken plaqué bouleau', '#d9bf98'], ['bjorkoviken-brun', 'Björköviken brun, placage chêne teinté', '#6a4a35'],
+        ['studsviken', 'Studsviken blanc', '#f3f2ee'], ['smeviken', 'Smeviken blanc', '#f0efea'], ['hanviken', 'Hanviken blanc', '#f2f1ed'], ['forvaltare', 'Förvaltare blanc', '#efeee9'],
+        ['kallviken-gc', 'Kallviken gris clair effet ciment', '#bab8b2'], ['kallviken-gf', 'Kallviken gris foncé effet ciment', '#5e5d5a'], ['selsviken', 'Selsviken noir brillant', '#151516'], ['bergsviken', 'Bergsviken noir', '#232324']] },
+    kallax: { n: 'KALLAX', cols: [['blanc', 'Blanc', IW], ['brun-noir', 'Brun noir', IBN], ['chene-blanchi', 'Effet chêne blanchi', ICB], ['gris-bois', 'Gris / effet bois', '#9a958d'], ['noyer', 'Brun motif noyer', '#6c4a33']] },
+    lack: { n: 'LACK', cols: [['blanc', 'Blanc', IW], ['chene-blanchi', 'Effet chêne blanchi', ICB], ['brun-noir', 'Brun noir', IBN], ['bleu-noir', 'Bleu noir', '#2c3340'], ['rouge', 'Rouge', '#a8312c']] },
+    godmorgon: { n: 'GODMORGON', cols: [['blanc', 'Blanc', IW], ['blanc-brillant', 'Blanc brillant', '#f8f8f6'], ['gris-brillant', 'Gris brillant', '#a2a4a5'], ['chene-blanchi', 'Effet chêne blanchi', ICB], ['frene-brun', 'Effet frêne teinté brun', '#7c5b43'], ['kasjon-gc', 'Kasjön gris clair', '#cfd0cd'], ['gillburen-gf', 'Gillburen gris foncé', '#5a5d5f']] },
+    micke: { n: 'MICKE', cols: [['blanc', 'Blanc', IW], ['brun-noir', 'Brun noir', IBN], ['chene-blanchi', 'Effet chêne blanchi', ICB], ['blanc-anthracite', 'Blanc / anthracite', IW, { front: '#45474a' }], ['anthracite-rouge', 'Anthracite / rouge', '#45474a', { front: '#b0302b' }]] },
+    lagkapten: { n: 'LAGKAPTEN / ALEX', cols: [['blanc', 'Blanc', IW], ['chene-blanchi', 'Effet chêne blanchi', ICB], ['cb-blanc', 'Effet chêne blanchi / blanc', IW, { top: ICB }], ['blanc-cb', 'Blanc / effet chêne blanchi', ICB, { top: IW }],
+      ['gris-bois', 'Gris / effet bois', '#8f8a82'], ['gris-bois-noir', 'Gris / effet bois noir', '#3a3735'], ['teinte-blanc', 'Teinté blanc / motif chêne blanc', IW, { top: '#e2d7c4' }]], note: 'Le premier nom est celui du plateau LAGKAPTEN, le second celui des caissons ALEX. ' },
+    pahl: { n: 'PÅHL', cols: [['blanc', 'Blanc', IW], ['blanc-turquoise', 'Blanc / turquoise', '#5bb2ad', { top: IW }], ['blanc-vert', 'Blanc / vert clair', '#a8c6a0', { top: IW }]] },
+    ivar: { n: 'IVAR', cols: [['pin', 'Pin', '#dcbc8c']] },
+    nissedal: { n: 'NISSEDAL', cols: [['noir', 'Noir', INO], ['blanc', 'Blanc', IW], ['chene-blanchi', 'Effet chêne blanchi', ICB]], note: 'Couleur du cadre. ' },
+    lindbyn: { n: 'LINDBYN', cols: [['noir', 'Noir', INO], ['blanc', 'Blanc', IW]], note: 'Couleur du cadre. ' },
+  };
+  { const IKMAP = { malm: ['lit140', 'lit160', 'chevet', 'commode3', 'commode6', 'malm-bur'], brimnes: ['brimnes-ch', 'brimnes-coif'], hemnes: ['hemnes-ch', 'hemnes8'], idanas: ['idanas-ch'], gursken: ['gursken-ch'],
+      olderdalen: ['olderdalen-ch'], knarrevik: ['knarrevik-ch'], pax: ['pax50', 'pax100', 'pax150', 'pax200'], besta: ['besta'], kallax: ['kallax14', 'kallax2', 'kallax24', 'kallax4', 'kallax24h'], lack: ['lack110', 'lack30'],
+      godmorgon: ['vasque60', 'vasque', 'vasque100', 'vasque120', 'vasque120d', 'vasque140d', 'vasqueG100', 'vasqueD100', 'miroir60', 'miroir80', 'colonnesdb'], micke: ['micke105', 'micke73', 'micke142'], lagkapten: ['lagk140', 'lagk200'],
+      pahl: ['pahl'], ivar: ['ivar', 'ivar50'], nissedal: ['nissedal40', 'nissedal65', 'nissedal65c'], lindbyn: ['lindbyn60', 'lindbyn40'] };
+    for (const [k, ids] of Object.entries(IKMAP)) for (const id of ids) { const it = furniture.find((x) => x.id === id); if (it) it.ik = k; } }
+  /* coloris retenu pour un meuble posé : { key, name, body, top, front, fkey, fname } (sh.icol, sh.ifront pour les façades Bestå) */
+  PL.ikeaCol = (it, sh) => {
+    const F = it && it.ik && PL.IKEA[it.ik]; if (!F) return null;
+    const c = F.cols.find((x) => x[0] === (sh && sh.icol)) || F.cols[0], o = c[3] || {}, r = { key: c[0], name: c[1], body: c[2], top: o.top || null, front: o.front || null };
+    if (F.fronts) { const f = F.fronts.find((x) => x[0] === (sh && sh.ifront)) || F.fronts[0]; r.front = f[2]; r.fkey = f[0]; r.fname = f[1]; }
+    return r;
+  };
+  PL.ikeaLabel = (it, sh) => { const c = PL.ikeaCol(it, sh); return c ? c.name + (c.fname ? ', façades ' + c.fname : '') : ''; };
   PL.furnModel = (id, w, d, sh, env) => { // env : { ceil } hauteur sous plafond (mm) de la pièce, pour les luminaires suspendus
     const it = furniture.find((x) => x.id === id); if (!it || !it.m || !MODELS[it.m]) return null;
-    const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env); return M;
+    const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env);
+    const ik = PL.ikeaCol(it, sh); /* coloris IKEA : caisson, dessus et façades (mode Rendu) */
+    if (ik) for (const q of M.solids) if (!q.col && !q.mat && !q.tex) q.col = (q.top && ik.top) || (q.fr && ik.front) || ik.body;
+    return M;
   };
   /* étages du stand Jaspers (cm, du bas vers le haut) et hauteur du bureau : réglages propres à chaque meuble posé */
   PL.jaspersTiers = (sh) => { const t = sh && Array.isArray(sh.tiers) && sh.tiers.length === 4 ? sh.tiers : [66, 88, 110, 132]; return t.map((v) => Math.max(45, Math.min(136, +v || 0))); };

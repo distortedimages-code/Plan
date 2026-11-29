@@ -334,6 +334,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .fps-chk small{opacity:.6;margin-left:4px}
 /* peinture et déco */
 .dc-sw{display:inline-block;width:18px;height:18px;border:1px solid rgba(0,0,0,.25);flex:none;margin-right:8px;vertical-align:middle}
+.ik-sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.25);flex:none;margin-right:6px;vertical-align:middle}
 .dc-sw.big{width:40px;height:40px;margin-right:12px}
 .dc-row{display:flex;align-items:center;margin:6px 0 8px}
 .dc-txt{font-size:14px;line-height:1.35}
