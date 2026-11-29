@@ -131,7 +131,8 @@
     const M = PL.furnModel && PL.furnModel(id, w, d, s, { ceil: Hc }); // meubles modélisés (bibliothèque), luminaires accrochés au plafond de la pièce
     if (M) {
       const hz = (q) => q.holes && q.holes.map((h) => h.map(([u, v]) => f.at(u, v)));
-      for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q), PH && q.nl); /* pieds métal, plâtre… en mode Rendu */
+      for (const q of M.solids) { prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q), PH && q.nl);
+        if (PH && q.tex) { const o = f.at(0, 0), du = G.norm(G.sub(f.at(1000, 0), o)), dv = G.norm(G.sub(f.at(0, 1000), o)); fill(texBuf(q.tex), q.pts.map(([u, v]) => f.at(u, v)), [], () => q.z1 + 0.6, [0, 1, 0], null, (p) => [G.dot(G.sub(p, o), du) / 2000, G.dot(G.sub(p, o), dv) / 500]); } } /* pieds métal, plâtre… en mode Rendu */
       for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round);
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
@@ -519,7 +520,7 @@
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.rail = []; st.doors = []; st.slopes = {}; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
@@ -591,6 +592,7 @@
       const std = (o) => new T.MeshStandardMaterial(Object.assign({ roughness: 0.92, metalness: 0, envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.FrontSide, shadowSide: T.DoubleSide }, o));
       meshes = [new T.Mesh(geo(B), std({ vertexColors: true })), new T.Mesh(geo(BF), std({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.85 })), new T.Mesh(geo(FL, true), std({ map: floorTextureRender(fid, rooms, bb, App.calepinage(fid)), roughness: 0.5, envMapIntensity: 0.9 }))];
       if (BM.p.length) meshes.push(new T.Mesh(geo(BM), std({ color: 0xe9eef1, metalness: 1, roughness: 0.04, envMapIntensity: 1.3 })));
+      for (const t of Object.values(st.texB)) if (t.B.p.length) meshes.push(new T.Mesh(geo(t.B, true), std({ map: pdtTexture(t.key), roughness: t.key === 'blanc' || t.key === 'noir' ? 0.7 : 0.55, envMapIntensity: 0.8 })));
       for (const g of Object.values(st.glowB)) { if (!g.B.p.length) continue; g.mat = std({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.6, emissive: 0x000000 }); const me = new T.Mesh(geo(g.B), g.mat); me.userData.glow = true; meshes.push(me); }
       st.envMats = meshes.map((m) => m.material); for (const m of st.envMats) m.userData.env0 = m.envMapIntensity;
     } else meshes = [new T.Mesh(geo(B), new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts))), new T.Mesh(geo(FL, true), new T.MeshPhongMaterial(Object.assign({ map: floorTexture(fid, rooms, bb, App.calepinage(fid)) }, matOpts)))];
@@ -604,6 +606,25 @@
   };
 
   /* ---------- luminaires et lumière du jour (mode Rendu) ---------- */
+  /* plan de travail : dessus texturé (lamelles et veinage dans le sens de la longueur), un maillage par finition */
+  const texBuf = (key) => (st.texB[key] = st.texB[key] || { key, B: mk() }).B;
+  const pdtTexture = (key) => {
+    const f = PL.pdt({ pdt: key }), c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d'); // 2000 × 500 mm
+    const R = (k) => rnd(k * 1.7 + key.length * 13.1), hex = (h, m) => { const v = parseInt(h.slice(1), 16), r = Math.min(255, ((v >> 16) & 255) * m), g = Math.min(255, ((v >> 8) & 255) * m), b = Math.min(255, (v & 255) * m); return `rgb(${r | 0},${g | 0},${b | 0})`; };
+    x.fillStyle = f.top; x.fillRect(0, 0, 1024, 256);
+    if (!f.grain) { for (let i = 0; i < 9000; i++) { const g = R(i) - 0.5; x.fillStyle = g > 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'; x.fillRect(R(i + 0.3) * 1024, R(i + 0.6) * 256, 1 + (key === 'beton' ? R(i + 0.9) * 3 : 0), 1 + (key === 'beton' ? R(i + 1.2) * 3 : 0)); } }
+    else {
+      const sw = 256 / 12.5; // lamelles de 40 mm
+      for (let s = 0; s < 13; s++) { const y0 = s * sw; let u = -R(s) * 400;
+        while (u < 1024) { const len = 150 + R(s * 31 + u) * 330, m = 1 + (R(s * 7 + u * 0.13) - 0.5) * 2 * f.vary; x.fillStyle = hex(f.top, m); x.fillRect(u, y0, len, sw + 0.5);
+          x.strokeStyle = hex(f.grain, 1); x.globalAlpha = 0.28; x.lineWidth = 0.7;
+          for (let g = 0; g < 7; g++) { const gy = y0 + R(s * 101 + g + u) * sw, a = 0.6 + R(g * 3 + u) * 1.6; x.beginPath(); for (let px = u; px <= u + len; px += 8) x.lineTo(px, gy + Math.sin((px + g * 40) / (30 + g * 7)) * a); x.stroke(); }
+          x.globalAlpha = 0.5; x.strokeStyle = hex(f.grain, 0.8); x.lineWidth = 0.8; x.beginPath(); for (let k = 0; k <= 6; k++) x.lineTo(u + (k % 2 ? 3 : 0), y0 + (k * sw) / 6); x.stroke(); x.globalAlpha = 1; // aboutage en dents
+          u += len; }
+        x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(0, y0, 1024, 0.6); }
+    }
+    const tex = new T.CanvasTexture(c); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.encoding = T.sRGBEncoding; tex.anisotropy = st.R.capabilities.getMaxAnisotropy ? st.R.capabilities.getMaxAnisotropy() : 1; tex.minFilter = T.LinearMipmapLinearFilter; return tex;
+  };
   const glowBuf = (sid, k) => { const key = sid + '|' + k; return (st.glowB[key] = st.glowB[key] || { sid, k, B: mk() }).B; };
   const kelvin = (K) => { // couleur d'une lumière à K kelvins (approximation de Tanner Helland), en linéaire, luminance ramenée à 1
     const t = K / 100; let r, g, b;

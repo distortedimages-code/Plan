@@ -726,6 +726,8 @@
       case 'azq': App.mutate(() => { s.az = +v; }); break;
       case 'plh': { const it = PL.lib.furniture.find((x) => x.id === s.lib); if (it) App.mutate(() => { App.stack.resizeTo(s, (it.w * 10 * +v) / it.ph, (it.d * 10 * +v) / it.ph); s.ph = +v; }); break; }
       case 'plpot': App.mutate(() => { s.pot = v; }); break;
+      case 'pdt': App.mutate(() => { s.pdt = v; }); break;
+      case 'pdtall': { const k = PL.pdt(s).key; App.mutate(() => { for (const x of App.shapesOn(s.floor)) if (x.kind === 'meuble' && PL.lib.furniture.some((y) => y.id === x.lib && y.m === 'kpdt')) x.pdt = k; }); App.toast('Finition appliquée à tous les plans de travail'); break; }
       case 'azref': App.mutate(() => { if (v === 'marche') { s.azRef = 'marche'; if (!s.az || +s.az === 175) s.az = 190; } else { delete s.azRef; if (+s.az > 200) s.az = 175; } }); break;
       case 'lon': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { on: v === '1' }); }); break;
       case 'lkq': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +v }); }); break;
