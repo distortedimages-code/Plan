@@ -55,6 +55,8 @@
     F('lampan', 'Luminaires', 'Lampe de chevet LAMPAN blanche (IKEA)', 19, 19, { short: 'LAMPAN', m: 'lampe', lp: 'lampan', put: true, lum: { lm: 250 }, ref: 'H 29 · abat-jour Ø 19 · pied Ø 13 · E14' }),
     F('nymane', 'Luminaires', 'Lampe de chevet NYMÅNE blanche (IKEA)', 24, 24, { short: 'NYMÅNE', m: 'lampe', lp: 'nymane', put: true, lum: { lm: 806 }, ref: 'H 33 · Ø 24 · pied Ø 18 · verre dépoli dessus et dessous' }),
     F('agathilda', 'Luminaires', 'Lampe champignon AGATHILDA, opaline et marbre (La Redoute)', 22.3, 22.3, { short: 'AGATHILDA', m: 'lampe', lp: 'agathilda', put: true, lum: { lm: 450 }, ref: 'H 27 · chapeau Ø 22,3 × 12,8 · pied Ø 6,9 · G9' }),
+    // luminaire.fr réf. 9050028 : Rondo beige Ø 45 × 13, métal et textile, liseré caramel en haut et en bas, diffuseur blanc, 4 × E27 (15 W LED max)
+    F('rondo-beige', 'Luminaires', 'Plafonnier Rondo beige Ø 45 (TK Lighting)', 45, 45, { short: 'Plafonnier', m: 'rondo', rc: { fab: '#dbc8a6', trim: '#ad8155', dif: '#f6f2ea' }, ceil: true, lum: { lm: 1880 }, ref: 'H 13 · tissu beige, liseré caramel, diffuseur blanc · 4 × E27 · Ø 45, 60 ou 80 dans la fiche' }),
     F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
@@ -296,7 +298,7 @@
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
-    rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env),
+    rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env, it),
     stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
     lampe: (w, d, M, it, sh) => lampe(w, d, M, it, sh),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
@@ -658,7 +660,7 @@
   /* ---------- luminaires (luminaire.fr) : M.glow = parties qui s'illuminent (tissu, diffuseur), M.lamps = sources de lumière pour la visite en mode Rendu ---------- */
   PL.lumState = (s) => { const q = (s && s.lum) || {}, k = +q.k || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
   PL.stefN = (D) => (D < 520 ? 3 : D < 630 ? 5 : 6); // Stefania : 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68
-  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : it && it.m === 'mir' ? 600 : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
+  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' && it.rc ? Math.round((it.lum.lm * Math.min(w, d)) / 450 / 10) * 10 : it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : it && it.m === 'mir' ? 600 : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
   PL.wallLampZ = (sh, def = 175) => Math.max(300, Math.min(2800, ((sh && +sh.az) || def) * 10)); // centre d'une applique au-dessus du sol (mm)
   PL.bohoH = (D) => Math.round(80 + 0.25 * D); // 280 mm pour Ø 800 ; autres diamètres à l'échelle
   // demi-lune : corde ch le long du mur (v = d), flèche sag vers la pièce
@@ -679,7 +681,7 @@
     M.outline = ell(cu, cv, r1, r1, 40); M.plan.push({ pts: ell(cu, cv, r1, r1, 40) }, { pts: ell(cu, cv, r2, r2, 32), dash: true }); lumCross(M, cu, cv, r2);
     M.glow = [{ pts: ell(cu, cv, r1, r1, 40), z0: C - h1, z1: C, round: true, col: '#ece5d6', k: 0.55 }, { pts: ell(cu, cv, r2, r2, 36), z0: C - H, z1: C - h1, round: true, col: '#b7966b', k: 0.28 },
       { pts: ell(cu, cv, r2 - 12, r2 - 12, 32), z0: C - H - 3, z1: C - H, round: true, col: '#f6f3ec', k: 1.6 }];
-    M.lamps = [{ u: cu, v: cv, z: C - H - 35, kind: 'point', part: 1 }];
+    M.lamps = [{ u: cu, v: cv, z: C - H - 35, kind: 'point', part: 1, ns: true }];
   }
   // plafonnier Lindby Stefania : patère bombée noire brossée d'or, bras en volutes avec des feuilles, tulipes de verre blanc couchées vers l'extérieur ;
   // 9,5 cm d'épaisseur sous le plafond ; 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68 (hauteur des grands modèles supposée identique)
@@ -727,12 +729,17 @@
     }
   }
   // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
-  function rondo(w, d, M, env) {
-    const C = (env && env.ceil) || 2500, D = Math.min(w, d), H = 130, cu = w / 2, cv = d / 2, r = D / 2; M.h = 0; M.fill = false; M.dash = true;
+  function rondo(w, d, M, env, it) {
+    const C = (env && env.ceil) || 2500, D = Math.min(w, d), H = 130, cu = w / 2, cv = d / 2, r = D / 2, rc = it && it.rc; M.h = 0; M.fill = false; M.dash = true;
     M.outline = ell(cu, cv, r, r, 40); M.plan.push({ pts: ell(cu, cv, r, r, 40) }, { pts: ell(cu, cv, r - 15, r - 15, 36), dash: true }); lumCross(M, cu, cv, r);
+    if (rc) { // liseré caramel en haut et en bas de l'abat-jour, qui déborde un peu du tissu ; il cerne le diffuseur vu d'en dessous
+      M.solids.push({ pts: ell(cu, cv, r + 2, r + 2, 44), z0: C - 9, z1: C, round: true, col: rc.trim }, { pts: ell(cu, cv, r + 2, r + 2, 44), z0: C - H - 2, z1: C - H + 7, round: true, col: rc.trim });
+      M.glow = [{ pts: ell(cu, cv, r, r, 40), z0: C - H + 7, z1: C - 9, round: true, col: rc.fab, k: 0.42 }, { pts: ell(cu, cv, r - 14, r - 14, 36), z0: C - H - 4, z1: C - H - 2, round: true, col: rc.dif, k: 1.6 }];
+      M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1, ns: true }]; return;
+    }
     M.solids.push({ pts: ell(cu, cv, r - 6, r - 6, 36), z0: C - 8, z1: C, round: true, col: '#ecebe8' });
     M.glow = [{ pts: ell(cu, cv, r, r, 40), z0: C - H, z1: C - 8, round: true, col: '#f3f2ef', k: 0.55 }, { pts: ell(cu, cv, r - 15, r - 15, 36), z0: C - H - 3, z1: C - H, round: true, col: '#f7f6f3', k: 1.6 }];
-    M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1 }];
+    M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1, ns: true }];
   }
   // symétrie gauche-droite d'un modèle (u → w − u), contours remis dans le même sens
   const mirrorU = (M, w) => {

@@ -2278,6 +2278,8 @@ details[open] summary::after{content:"–"}
     F('lampan', 'Luminaires', 'Lampe de chevet LAMPAN blanche (IKEA)', 19, 19, { short: 'LAMPAN', m: 'lampe', lp: 'lampan', put: true, lum: { lm: 250 }, ref: 'H 29 · abat-jour Ø 19 · pied Ø 13 · E14' }),
     F('nymane', 'Luminaires', 'Lampe de chevet NYMÅNE blanche (IKEA)', 24, 24, { short: 'NYMÅNE', m: 'lampe', lp: 'nymane', put: true, lum: { lm: 806 }, ref: 'H 33 · Ø 24 · pied Ø 18 · verre dépoli dessus et dessous' }),
     F('agathilda', 'Luminaires', 'Lampe champignon AGATHILDA, opaline et marbre (La Redoute)', 22.3, 22.3, { short: 'AGATHILDA', m: 'lampe', lp: 'agathilda', put: true, lum: { lm: 450 }, ref: 'H 27 · chapeau Ø 22,3 × 12,8 · pied Ø 6,9 · G9' }),
+    // luminaire.fr réf. 9050028 : Rondo beige Ø 45 × 13, métal et textile, liseré caramel en haut et en bas, diffuseur blanc, 4 × E27 (15 W LED max)
+    F('rondo-beige', 'Luminaires', 'Plafonnier Rondo beige Ø 45 (TK Lighting)', 45, 45, { short: 'Plafonnier', m: 'rondo', rc: { fab: '#dbc8a6', trim: '#ad8155', dif: '#f6f2ea' }, ceil: true, lum: { lm: 1880 }, ref: 'H 13 · tissu beige, liseré caramel, diffuseur blanc · 4 × E27 · Ø 45, 60 ou 80 dans la fiche' }),
     F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
@@ -2519,7 +2521,7 @@ details[open] summary::after{content:"–"}
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
-    rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env),
+    rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env, it),
     stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
     lampe: (w, d, M, it, sh) => lampe(w, d, M, it, sh),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
@@ -2881,7 +2883,7 @@ details[open] summary::after{content:"–"}
   /* ---------- luminaires (luminaire.fr) : M.glow = parties qui s'illuminent (tissu, diffuseur), M.lamps = sources de lumière pour la visite en mode Rendu ---------- */
   PL.lumState = (s) => { const q = (s && s.lum) || {}, k = +q.k || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
   PL.stefN = (D) => (D < 520 ? 3 : D < 630 ? 5 : 6); // Stefania : 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68
-  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : it && it.m === 'mir' ? 600 : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
+  PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' && it.rc ? Math.round((it.lum.lm * Math.min(w, d)) / 450 / 10) * 10 : it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : it && it.m === 'mir' ? 600 : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
   PL.wallLampZ = (sh, def = 175) => Math.max(300, Math.min(2800, ((sh && +sh.az) || def) * 10)); // centre d'une applique au-dessus du sol (mm)
   PL.bohoH = (D) => Math.round(80 + 0.25 * D); // 280 mm pour Ø 800 ; autres diamètres à l'échelle
   // demi-lune : corde ch le long du mur (v = d), flèche sag vers la pièce
@@ -2902,7 +2904,7 @@ details[open] summary::after{content:"–"}
     M.outline = ell(cu, cv, r1, r1, 40); M.plan.push({ pts: ell(cu, cv, r1, r1, 40) }, { pts: ell(cu, cv, r2, r2, 32), dash: true }); lumCross(M, cu, cv, r2);
     M.glow = [{ pts: ell(cu, cv, r1, r1, 40), z0: C - h1, z1: C, round: true, col: '#ece5d6', k: 0.55 }, { pts: ell(cu, cv, r2, r2, 36), z0: C - H, z1: C - h1, round: true, col: '#b7966b', k: 0.28 },
       { pts: ell(cu, cv, r2 - 12, r2 - 12, 32), z0: C - H - 3, z1: C - H, round: true, col: '#f6f3ec', k: 1.6 }];
-    M.lamps = [{ u: cu, v: cv, z: C - H - 35, kind: 'point', part: 1 }];
+    M.lamps = [{ u: cu, v: cv, z: C - H - 35, kind: 'point', part: 1, ns: true }];
   }
   // plafonnier Lindby Stefania : patère bombée noire brossée d'or, bras en volutes avec des feuilles, tulipes de verre blanc couchées vers l'extérieur ;
   // 9,5 cm d'épaisseur sous le plafond ; 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68 (hauteur des grands modèles supposée identique)
@@ -2950,12 +2952,17 @@ details[open] summary::after{content:"–"}
     }
   }
   // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
-  function rondo(w, d, M, env) {
-    const C = (env && env.ceil) || 2500, D = Math.min(w, d), H = 130, cu = w / 2, cv = d / 2, r = D / 2; M.h = 0; M.fill = false; M.dash = true;
+  function rondo(w, d, M, env, it) {
+    const C = (env && env.ceil) || 2500, D = Math.min(w, d), H = 130, cu = w / 2, cv = d / 2, r = D / 2, rc = it && it.rc; M.h = 0; M.fill = false; M.dash = true;
     M.outline = ell(cu, cv, r, r, 40); M.plan.push({ pts: ell(cu, cv, r, r, 40) }, { pts: ell(cu, cv, r - 15, r - 15, 36), dash: true }); lumCross(M, cu, cv, r);
+    if (rc) { // liseré caramel en haut et en bas de l'abat-jour, qui déborde un peu du tissu ; il cerne le diffuseur vu d'en dessous
+      M.solids.push({ pts: ell(cu, cv, r + 2, r + 2, 44), z0: C - 9, z1: C, round: true, col: rc.trim }, { pts: ell(cu, cv, r + 2, r + 2, 44), z0: C - H - 2, z1: C - H + 7, round: true, col: rc.trim });
+      M.glow = [{ pts: ell(cu, cv, r, r, 40), z0: C - H + 7, z1: C - 9, round: true, col: rc.fab, k: 0.42 }, { pts: ell(cu, cv, r - 14, r - 14, 36), z0: C - H - 4, z1: C - H - 2, round: true, col: rc.dif, k: 1.6 }];
+      M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1, ns: true }]; return;
+    }
     M.solids.push({ pts: ell(cu, cv, r - 6, r - 6, 36), z0: C - 8, z1: C, round: true, col: '#ecebe8' });
     M.glow = [{ pts: ell(cu, cv, r, r, 40), z0: C - H, z1: C - 8, round: true, col: '#f3f2ef', k: 0.55 }, { pts: ell(cu, cv, r - 15, r - 15, 36), z0: C - H - 3, z1: C - H, round: true, col: '#f7f6f3', k: 1.6 }];
-    M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1 }];
+    M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1, ns: true }];
   }
   // symétrie gauche-droite d'un modèle (u → w − u), contours remis dans le même sens
   const mirrorU = (M, w) => {
@@ -7036,8 +7043,8 @@ details[open] summary::after{content:"–"}
         else h += `<p class="hint2">Haut à ${fmt(zc + 65)} cm, bas à ${fmt(zc - 65)} cm. On pose souvent une applique entre 160 et 180 cm (plus bas à côté d'un lit, vers 120 à 140).${su ? ' Elle est contre l\'escalier : « Depuis les marches » mesure la hauteur depuis la marche en dessous.' : ''}</p>`; }
       if (it && it.m === 'stefania') { const f = frame(s), D = f ? Math.round(Math.min(f.w, f.d) / 10) : it.w, n = PL.stefN(D * 10);
         h += `<h3>Modèle</h3><div class="chips sm">${[[3, 46], [5, 58], [6, 68]].map(([k, v]) => `<button data-a="lumd" data-v="${v}" aria-pressed="${n === k}">${k} lampes · Ø ${v}</button>`).join('')}</div><p class="hint2">${n} tulipes de verre blanc (E14), 9,5 cm sous le plafond${n > 3 ? ' (hauteur supposée comme le 3 lampes)' : ''}.</p>`; }
-      if (it && (it.m === 'boho' || it.m === 'rondo')) { const f = frame(s), D = f ? Math.round(Math.min(f.w, f.d) / 10) : it.w, sizes = it.m === 'boho' ? [40, 60, 80] : [30, 45, 50, 60, 80];
-        h += `<h3>Diamètre</h3><div class="chips sm">${sizes.map((v) => `<button data-a="lumd" data-v="${v}" aria-pressed="${Math.abs(D - v) < 1}">Ø ${v}</button>`).join('')}</div><p class="hint2">${it.m === 'boho' ? `Ø ${D} × ${fmt(PL.bohoH(D * 10))} cm. Seul le Ø 80 × 28 est au catalogue : les autres tailles sont à l'échelle.` : `Ø ${D} × 13 cm (hauteur relevée pour les Ø 50 et 80).`}</p>`; }
+      if (it && (it.m === 'boho' || it.m === 'rondo')) { const f = frame(s), D = f ? Math.round(Math.min(f.w, f.d) / 10) : it.w, sizes = it.m === 'boho' ? [40, 60, 80] : it.rc ? [45, 60, 80] : [30, 45, 50, 60, 80];
+        h += `<h3>Diamètre</h3><div class="chips sm">${sizes.map((v) => `<button data-a="lumd" data-v="${v}" aria-pressed="${Math.abs(D - v) < 1}">Ø ${v}</button>`).join('')}</div><p class="hint2">${it.m === 'boho' ? `Ø ${D} × ${fmt(PL.bohoH(D * 10))} cm. Seul le Ø 80 × 28 est au catalogue : les autres tailles sont à l'échelle.` : it.rc ? `Ø ${D} × 13 cm, tissu beige et liseré caramel, diffuseur blanc. Le Ø 45 a 4 douilles E27 (15 W LED au plus chacune).` : `Ø ${D} × 13 cm (hauteur relevée pour les Ø 50 et 80).`}</p>`; }
       if (it && it.lp === 'arstid') h += `<h3>Pied</h3><div class="chips">${[['laiton', 'Laiton'], ['nickel', 'Nickelé']].map(([v, l]) => `<button data-a="lfin" data-v="${v}" aria-pressed="${(s.fin || 'laiton') === v}">${l}</button>`).join('')}</div>`;
       if (it && it.m === 'mir') h += `<h3>Éclairage du miroir</h3><div class="chips">${[['0', 'Sans éclairage'], ['1', 'LED derrière (halo)']].map(([v, l]) => `<button data-a="mhalo" data-v="${v}" aria-pressed="${!!s.halo === (v === '1')}">${l}</button>`).join('')}</div><p class="hint2">Un ruban LED derrière le miroir dessine un halo de lumière sur le mur, visible dans la visite 3D en mode Rendu.</p>`;
       if (it && (it.lum || (it.m === 'mir' && s.halo))) { const f = frame(s), q = PL.lumState(s), lm = PL.lumNominal(it, f ? f.w : it.w * 10, f ? f.d : it.d * 10), kn = q.k <= 2900 ? 'chaud' : q.k <= 3500 ? 'blanc chaud' : q.k <= 4500 ? 'neutre' : 'froid';
@@ -7927,7 +7934,7 @@ details[open] summary::after{content:"–"}
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
       for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round);
       if (PH && M.halo) st.halos.push({ sid: s.id, f, h: M.halo, zo: ZO }); // miroir rétroéclairé : halo sur le mur
-      if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1 }); } }
+      if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1, ns: !!L.ns }); } }
       return;
     }
     if (/^lit/.test(id) && id !== 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 280, col); prism(B, sub(f, 25, w - 25, 25, d - 70), 280, 480, col); prism(B, sub(f, 0, w, d - 60, d), 280, 950, col); return; }
@@ -8384,7 +8391,7 @@ details[open] summary::after{content:"–"}
       const spot = L.kind === 'spot', range = spot ? 5 : 7, o = spot ? new T.SpotLight(0xffffff, 0, range, L.angle || 0.9, 0.75, 2) : new T.PointLight(0xffffff, 0, range, 2);
       o.position.set(L.p.x / 1000, L.z / 1000, -L.p.y / 1000);
       if (spot) { o.target.position.set(o.position.x, o.position.y + (L.dir > 0 ? 1 : -1), o.position.z); grp.add(o.target); }
-      if (ns < MAXSH) { ns++; o.castShadow = true; const m = 512; o.shadow.mapSize.set(m, m); o.shadow.bias = -0.003; o.shadow.normalBias = 0.03; o.shadow.radius = 5; o.shadow.camera.near = 0.02; o.shadow.camera.far = range; }
+      if (!L.ns && ns < MAXSH) { ns++; o.castShadow = true; /* plafonnier plaqué : pas d’ombre de son propre corps sur le plafond */ const m = 512; o.shadow.mapSize.set(m, m); o.shadow.bias = -0.003; o.shadow.normalBias = 0.03; o.shadow.radius = 5; o.shadow.camera.near = 0.02; o.shadow.camera.far = range; }
       grp.add(o); st.lights.push({ o, L });
     }
     applyLamps();

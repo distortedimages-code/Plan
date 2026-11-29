@@ -131,7 +131,7 @@
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
       for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round);
       if (PH && M.halo) st.halos.push({ sid: s.id, f, h: M.halo, zo: ZO }); // miroir rétroéclairé : halo sur le mur
-      if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1 }); } }
+      if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1, ns: !!L.ns }); } }
       return;
     }
     if (/^lit/.test(id) && id !== 'litbebe') { prism(B, sub(f, 0, w, 0, d), 0, 280, col); prism(B, sub(f, 25, w - 25, 25, d - 70), 280, 480, col); prism(B, sub(f, 0, w, d - 60, d), 280, 950, col); return; }
@@ -588,7 +588,7 @@
       const spot = L.kind === 'spot', range = spot ? 5 : 7, o = spot ? new T.SpotLight(0xffffff, 0, range, L.angle || 0.9, 0.75, 2) : new T.PointLight(0xffffff, 0, range, 2);
       o.position.set(L.p.x / 1000, L.z / 1000, -L.p.y / 1000);
       if (spot) { o.target.position.set(o.position.x, o.position.y + (L.dir > 0 ? 1 : -1), o.position.z); grp.add(o.target); }
-      if (ns < MAXSH) { ns++; o.castShadow = true; const m = 512; o.shadow.mapSize.set(m, m); o.shadow.bias = -0.003; o.shadow.normalBias = 0.03; o.shadow.radius = 5; o.shadow.camera.near = 0.02; o.shadow.camera.far = range; }
+      if (!L.ns && ns < MAXSH) { ns++; o.castShadow = true; /* plafonnier plaqué : pas d’ombre de son propre corps sur le plafond */ const m = 512; o.shadow.mapSize.set(m, m); o.shadow.bias = -0.003; o.shadow.normalBias = 0.03; o.shadow.radius = 5; o.shadow.camera.near = 0.02; o.shadow.camera.far = range; }
       grp.add(o); st.lights.push({ o, L });
     }
     applyLamps();
