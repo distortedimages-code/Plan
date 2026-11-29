@@ -34,6 +34,19 @@
     let f; try { f = T.ShapeUtils.triangulateShape(outer.map(V2), holes.map((h) => h.map(V2))); } catch (e) { return; }
     for (const [i, j, k] of f) { const q = [all[i], all[j], all[k]]; if (q.some((x) => !x)) continue; tri(B, P3(q[0], hAt(q[0])), P3(q[1], hAt(q[1])), P3(q[2], hAt(q[2])), hint, col, uvf ? q.map(uvf) : null); }
   };
+  /* surface réglée entre deux contours de même nombre de sommets (a en za, b en zb) : faces tournées vers l'extérieur, ou vers l'axe (in) ; fond optionnel */
+  const loft = (B, f, q, col) => {
+    const A = q.a, Bq = q.b, n = A.length; if (n < 3 || Bq.length !== n) return; let ar = 0; for (let i = 0; i < n; i++) { const p = A[i], r = A[(i + 1) % n]; ar += p[0] * r[1] - r[0] * p[1]; }
+    const W = (p, z) => P3(f.at(p[0], p[1]), z);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, du = A[j][0] - A[i][0], dv = A[j][1] - A[i][1]; let nu = ar > 0 ? dv : -dv, nv = ar > 0 ? -du : du; if (q.in) { nu = -nu; nv = -nv; }
+      const o = f.at(0, 0), wn = G.sub(f.at(nu, nv), o), hz = q.in ? (q.za > q.zb ? 0.3 : -0.3) : 0, L = Math.hypot(wn.x, wn.y) || 1;
+      quad(B, W(A[i], q.za), W(A[j], q.za), W(Bq[j], q.zb), W(Bq[i], q.zb), [wn.x / L, hz, -wn.y / L], col);
+      if (!q.nl) ln(W(A[i], q.za), W(Bq[i], q.zb));
+    }
+    if (!q.nl) for (let i = 0; i < n; i++) { const j = (i + 1) % n; ln(W(A[i], q.za), W(A[j], q.za)); ln(W(Bq[i], q.zb), W(Bq[j], q.zb)); }
+    if (q.cap) fill(B, Bq.map((p) => f.at(p[0], p[1])), [], () => q.zb, q.cap === 'up' ? [0, 1, 0] : [0, -1, 0], col);
+  };
   const outward = (poly, a, b) => { const d = G.norm(G.sub(b, a)); let o = { x: d.y, y: -d.x }; if (G.pointInPoly(G.add(G.lerp(a, b, 0.5), G.mul(o, 2)), poly)) o = G.mul(o, -1); return o; };
   /* prisme vertical : côtés, dessus (et dessous s'il décolle du sol), arêtes */
   const prism = (B, poly, y0, y1, col, smooth, holes, nol) => {
@@ -134,6 +147,8 @@
       for (const q of M.solids) { prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q), PH && q.nl);
         if (PH && q.tex) { const o = f.at(0, 0), du = G.norm(G.sub(f.at(1000, 0), o)), dv = G.norm(G.sub(f.at(0, 1000), o)); fill(texBuf(q.tex), q.pts.map(([u, v]) => f.at(u, v)), [], () => q.z1 + 0.6, [0, 1, 0], null, (p) => [G.dot(G.sub(p, o), du) / 2000, G.dot(G.sub(p, o), dv) / 500]); } } /* pieds métal, plâtre… en mode Rendu */
       for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : PH && q.col ? hexLin(q.col) : col, q.round);
+      for (const q of M.lofts || []) loft(B, f, q, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col); /* parois en pente (cuve de baignoire) */
+      for (const g of M.glass || []) { const Q = g.q.map(([u, v, z]) => P3(f.at(u, v), z)); if (GLS) { const c = hexLin(g.col || '#dfe9ea'); tri(GLS, Q[0], Q[1], Q[2], [0, 0, 1], c); tri(GLS, Q[0], Q[2], Q[3], [0, 0, 1], c); } for (let i = 0; i < 4; i++) ln(Q[i], Q[(i + 1) % 4]); } /* verre : transparent en mode Rendu, arêtes en mode Trait */
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
       for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round, hz(q));
@@ -429,7 +444,7 @@
   };
 
   /* ---------- mode Rendu : couleurs (linéaires), peinture par pièce, parquet planche par planche ---------- */
-  let PH = false, BM = null; // PH : scène construite en mode Rendu ; BM : verre des miroirs, à part
+  let PH = false, BM = null, GLS = null; // PH : scène construite en mode Rendu ; BM : verre des miroirs, à part ; GLS : vitrages de douche (transparents)
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
   const hexLin = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return [0.85, 0.85, 0.85]; const n = parseInt(m[1], 16); return [lin(((n >> 16) & 255) / 255), lin(((n >> 8) & 255) / 255), lin((n & 255) / 255)]; };
   const hexRgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); const n = m ? parseInt(m[1], 16) : 0xb98b5a; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -461,7 +476,8 @@
     if (it.m === 'lightess') return hexLin(PL.LIGHTESS.find((x) => x[0] === PL.lightessCfg(s))[2]); /* métal de l'applique */
     if (it.m === 'arezzo') return hexLin('#b98552'); // manguier massif naturel
     if (it.m === 'billy') { const c = PL.billyCfg(it, s, 0); return hexLin((PL.BILLY_COL.find((x) => x[0] === c.col) || PL.BILLY_COL[0])[2]); }
-    if (it.m === 'vitre') return hexLin('#b9bcbf');
+    if (it.m === 'vitre') return hexLin(it.vg ? PL.BRISTOL.fin.find((x) => x[0] === PL.bristolCfg(s).fin)[2] : '#b9bcbf'); /* profilés */
+    if (it.m === 'neo') return hexLin('#f4f4f2'); /* acrylique blanc */
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
     if (/hemnes|noah|olderdalen|idanas|basseverre|piano|banquette/.test(id)) return hexLin('#c09a6e');
     if (/^lit|canape|lindakra|fauteuil|angle/.test(id)) return hexLin('#d8d2c8');
@@ -729,7 +745,7 @@
   const pickLeaf = (cx, cy) => {
     if (!st.leafDefs || !st.leafDefs.length || !st.grp) return null;
     const r = st.R.domElement.getBoundingClientRect(), rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), st.cam);
-    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false) objs.push(o); });
+    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glass) objs.push(o); });
     const hit = rc.intersectObjects(objs, false)[0]; return (hit && hit.object.userData.leaf) || null;
   };
   V.doors = () => (st && st.leafDefs ? st.leafDefs.map((D) => ({ oid: D.o.oid, kind: D.kind, t: +D.t.toFixed(3), lim: +D.lim.toFixed(3), by: D.by })) : []);
@@ -738,7 +754,7 @@
     PH = st.mode === 'rendu'; st.C = PH ? renderPalette() : st.col;
     const fid = st.fid, f = S.p.floors.find((x) => x.id === fid) || App.floor(); const rooms = App.rooms(fid), shapes = App.shapesOn(fid);
     const Hf = (f.ceiling || 250) * 10 + SLAB, Hc0 = (f.ceiling || 250) * 10;
-    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.leafDefs = []; st.leafLines = []; st.rail = []; st.doors = []; st.slopes = {}; st.fpDefs = []; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
+    const B = mk(), FL = mk(), BF = PH ? mk() : B, OC = mk(); BM = PH ? mk() : null; GLS = PH ? mk() : null; /* OC : caches d'ombre au-dessus des plafonds et sous les sols (le soleil ne fuit plus par la jonction mur-plafond) */ st.L = []; st.segs = []; st.leaves = []; st.leafDefs = []; st.leafLines = []; st.rail = []; st.doors = []; st.slopes = {}; st.fpDefs = []; st.lampDefs = []; st.glowB = {}; st.texB = {}; st.lumList = []; st.lights = []; st.envMats = []; st.halos = []; st.haloMeshes = [];
     const all = shapes.flatMap((s) => s.pts || []); if (!all.length) return false;
     const bb = { x0: Math.min(...all.map((p) => p.x)) - 200, y0: Math.min(...all.map((p) => p.y)) - 200, x1: Math.max(...all.map((p) => p.x)) + 200, y1: Math.max(...all.map((p) => p.y)) + 200 };
     st.bb = bb; st.rooms = rooms; st.Hf = Hf;
@@ -814,6 +830,7 @@
       const std = (o) => new T.MeshStandardMaterial(Object.assign({ roughness: 0.92, metalness: 0, envMapIntensity: 0.7, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.FrontSide, shadowSide: T.DoubleSide }, o));
       meshes = [new T.Mesh(geo(B), std({ vertexColors: true })), new T.Mesh(geo(BF), std({ vertexColors: true, roughness: 0.62, envMapIntensity: 0.85 })), new T.Mesh(geo(FL, true), std({ map: floorTextureRender(fid, rooms, bb, App.calepinage(fid)), roughness: 0.5, envMapIntensity: 0.9 }))];
       if (BM.p.length) meshes.push(new T.Mesh(geo(BM), std({ color: 0xe9eef1, metalness: 1, roughness: 0.04, envMapIntensity: 1.3 })));
+      if (GLS.p.length) { const me = new T.Mesh(geo(GLS), std({ vertexColors: true, transparent: true, opacity: 0.26, roughness: 0.05, metalness: 0, envMapIntensity: 1.6, side: T.DoubleSide, depthWrite: false, polygonOffset: false })); me.userData.glass = true; me.renderOrder = 2; meshes.push(me); } /* parois de douche */
       if (BG.p.length) meshes.push(new T.Mesh(geo(BG), std({ vertexColors: true, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.6 }))); /* vitrages vus de dehors */
       for (const t of Object.values(st.texB)) if (t.B.p.length) meshes.push(new T.Mesh(geo(t.B, true), std({ map: pdtTexture(t.key), roughness: t.key === 'blanc' || t.key === 'noir' ? 0.7 : 0.55, envMapIntensity: 0.8 })));
       for (const g of Object.values(st.glowB)) { if (!g.B.p.length) continue; g.mat = std({ vertexColors: true, roughness: 0.9, envMapIntensity: 0.6, emissive: 0x000000 }); const me = new T.Mesh(geo(g.B), g.mat); me.userData.glow = true; meshes.push(me); }
@@ -822,7 +839,7 @@
     const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(st.L, 3));
     const lines = new T.LineSegments(lg, PH ? new T.LineBasicMaterial({ color: 0x24221f, transparent: true, opacity: 0.22, depthWrite: false }) : new T.LineBasicMaterial({ color: 0x000000 }));
     lines.visible = !PH || st.edges; st.lines = lines;
-    for (const o of meshes) { o.castShadow = !o.userData.glow; o.receiveShadow = true; } // tissu et diffuseurs laissent passer la lumière de leur lampe
+    for (const o of meshes) { o.castShadow = !o.userData.glow && !o.userData.glass; o.receiveShadow = !o.userData.glass; } // tissu et diffuseurs laissent passer la lumière de leur lampe
     const occ = new T.Mesh(geo(OC), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); occ.castShadow = true; // invisible : il ne fait que de l'ombre
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
     for (const D of st.leafDefs) { /* un vantail = un pivot (sur ses paumelles) ou un rail, qui tourne ou glisse */
@@ -1344,7 +1361,7 @@
   /* caissons de faux plafond visibles sur la capture : épaisseurs (cm), pour que l'IA les garde */
   const fpSeen = () => {
     const out = []; if (!st.fpDefs || !st.grp || !st.cam) return out;
-    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow) objs.push(o); });
+    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow && !o.userData.glass) objs.push(o); });
     const rc = new T.Raycaster(), cp = st.cam.position;
     for (const F of st.fpDefs) {
       const c = G.centroid(F.Z), probes = [c].concat(F.Z.map((p) => G.lerp(p, c, 0.15)));
@@ -1355,7 +1372,7 @@
   };
   const lampsSeen = () => {
     const seen = new Set(); if (!st.lampDefs || !st.grp || !st.cam) return seen;
-    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow) objs.push(o); });
+    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow && !o.userData.glass) objs.push(o); });
     const rc = new T.Raycaster(), cp = st.cam.position;
     for (const L of st.lampDefs) {
       if (seen.has(L.sid)) continue; const v = new T.Vector3(L.p.x / 1000, L.z / 1000, -L.p.y / 1000), n = v.clone().project(st.cam);

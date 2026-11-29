@@ -139,6 +139,8 @@
     F('douche120it', 'Salle de bain', 'Douche à l\'italienne 120 × 90 · vitre 70', 120, 90, { short: 'Douche 120 × 90', m: 'walkin', wi: { glass: 70 }, noParquet: true, ref: 'receveur encastré à fleur du carrelage · vitre fixe 2 m' }),
     F('douche120rec', 'Salle de bain', 'Receveur de douche encastré 120 × 90 (sans vitre)', 120, 90, { short: 'Receveur 120 × 90', m: 'walkin', wi: { glass: 0 }, noParquet: true, ref: 'à fleur du carrelage · taille réglable' }),
     F('vitre-douche', 'Salle de bain', 'Vitre de douche fixe 70 × 200', 70, 3, { short: 'Vitre', m: 'vitre', ref: 'verre 8 mm · longueur réglable' }),
+    F('bristol80', 'Salle de bain', 'Paroi de douche fixe Bristol 80 × 195, verre 8 mm (Sklum)', 80, 3, { short: 'Paroi Bristol', m: 'vitre', vg: { H: 1950, prof: 25, bar: 19, sizes: [80, 90, 100, 120], bars: [60, 80, 90, 100, 120], bar0: 90 }, ref: 'verre trempé 8 mm anticalcaire · profilé mural et barre 1,9 × 1,9 cm (120 cm max)' }),
+    F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
     F('lavelinge', 'Salle de bain', 'Lave-linge', 60, 60), F('sechelinge', 'Salle de bain', 'Sèche-linge', 60, 60), F('colonnelavage', 'Salle de bain', 'Lave-linge + sèche-linge superposés', 60, 60, { m: 'colonnelavage' }),
     F('secheserv', 'Salle de bain', 'Sèche-serviettes 50', 50, 10, { m: 'secheserv' }),
     // WC (cotes courantes du commerce)
@@ -327,7 +329,8 @@
     vasqueD: (w, d, M) => vanity(w, d, M, [Math.max(w / 2, w - 280)], true),
     soho: (w, d, M, it) => soho(w, d, M, it.so || 'c'),
     walkin: (w, d, M, it, sh) => walkin(w, d, M, it, sh),
-    vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh),
+    vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh, it),
+    neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
     /* applique Lightess : platine ronde contre le mur (v = d), bras horizontal vers une douille dorée posée sur l'abat-jour cylindrique (ouvert en bas) ;
@@ -833,13 +836,51 @@
     M.solids.push({ pts: rect(uw, v - 12, uw + 20, v + 12), z0: 0, z1: H }, { pts: rect(ub - 8, v + 5, ub + 8, d), z0: H - 90, z1: H - 74 });
   }
   // vitre de douche seule : verre 8 mm de 2 m posé au sol (10 mm de jour), profilé mural au bout choisi, barre de maintien en option vers l'arrière (v)
-  function showerGlass(w, d, M, sh) {
-    const H = 2000, v = d / 2, side = PL.walkinSide(sh), bar = PL.glassBar(sh), uw = side === 'g' ? 0 : w - 20, ue = side === 'g' ? w : 0; M.h = H;
+  function showerGlass(w, d, M, sh, it) {
+    const g = it && it.vg, H = g ? g.H : 2000, v = d / 2, side = PL.walkinSide(sh), bar = PL.glassBar(sh, it), PW = g ? g.prof : 20, uw = side === 'g' ? 0 : w - PW, ue = side === 'g' ? w : 0; M.h = H;
+    const c = g ? PL.bristolCfg(sh) : null, FC = c ? PL.BRISTOL.fin.find((x) => x[0] === c.fin)[2] : null, GC = c ? PL.BRISTOL.verre.find((x) => x[0] === c.verre)[2] : '#dfe9ea';
     for (const t of [v - 4, v + 4]) M.lines.push([[0, t, 10], [w, t, 10]], [[ue, t, 10], [ue, t, H]], [[0, t, H], [w, t, H]]);
     M.lines.push([[ue, v - 4, 10], [ue, v + 4, 10]], [[ue, v - 4, H], [ue, v + 4, H]]);
     for (const [a, b, z0, z1] of [[0.22, 0.42, 950, 1350], [0.3, 0.44, 950, 1180]]) M.lines.push([[w * (side === 'g' ? a : 1 - a), v - 5, z0], [w * (side === 'g' ? b : 1 - b), v - 5, z1]]); // reflets
-    M.solids.push({ pts: rect(uw, 0, uw + 20, d), z0: 0, z1: H }); M.plan.push({ pts: rect(uw, 0, uw + 20, d) });
-    if (bar) { const ub = side === 'g' ? w - 80 : 80; M.solids.push({ pts: rect(ub - 8, v + 4, ub + 8, v + bar), z0: H - 90, z1: H - 74 }); M.plan.push({ pts: [[ub, d], [ub, v + bar]], open: true, dash: true }); }
+    const g0 = side === 'g' ? PW : 0, g1 = side === 'g' ? w : w - PW; M.glass.push({ q: [[g0, v, 10], [g1, v, 10], [g1, v, H], [g0, v, H]], col: GC }); /* le verre (transparent en mode Rendu) */
+    M.solids.push({ pts: rect(uw, 0, uw + PW, d), z0: 0, z1: H, col: FC }); M.plan.push({ pts: rect(uw, 0, uw + PW, d) });
+    if (bar) { const ub = side === 'g' ? w - 80 : 80;
+      if (g) { const b = g.bar / 2; M.solids.push({ pts: rect(ub - 12.5, v - 12.5, ub + 12.5, v + 12.5), z0: H - 35, z1: H, col: FC }, { pts: rect(ub - b, v + 12.5, ub + b, v + bar - 25), z0: H - 29, z1: H - 10, col: FC }, { pts: rect(ub - 12.5, v + bar - 25, ub + 12.5, v + bar), z0: H - 32, z1: H - 7, col: FC }); } /* pince sur le verre, barre carrée 19 mm, patte murale */
+      else M.solids.push({ pts: rect(ub - 8, v + 4, ub + 8, v + bar), z0: H - 90, z1: H - 74 });
+      M.plan.push({ pts: [[ub, d], [ub, v + bar]], open: true, dash: true }); }
+  }
+  /* baignoire bain-douche Jacob Delafon Néo 170 × 90 : zone de douche 90 cm (pan coupé vers le bain de 70 cm), cuve en pente, dossier incliné ;
+     pare-bain Néo 2 volets 111,5 × 140 (verre 6 mm), marchepied en bois glissé dans le retrait côté bain. Cotes relevées sur la vue de dessus du fabricant. */
+  function neoBath(w, d, M, sh) {
+    const c = PL.neoCfg(sh), su = w / 1690, sv = d / 900, X = (u) => (c.side === 'd' ? w - u * su : u * su), Y = (v) => v * sv, P = (pts) => pts.map(([u, v]) => [X(u), Y(v)]);
+    const box = (u0, u1, v0, v1) => rect(Math.min(X(u0), X(u1)), Y(v0), Math.max(X(u0), X(u1)), Y(v1));
+    const WH = c.fin === 'mat' ? '#ecebe7' : '#f7f7f5', ZR = 485, ZB = 120, RT = 18;
+    const O = P([[0, 0], [906, 0], [1033, 200], [1690, 200], [1690, 900], [0, 900]]); /* rebord extérieur */
+    const T = P([[100, 40], [884, 40], [1011, 240], [1645, 240], [1645, 860], [100, 860]]); /* ouverture de la cuve */
+    const BT = P([[196, 96], [848, 96], [981, 305], [1388, 305], [1388, 792], [196, 792]]); /* fond plat (dossier en pente côté bain) */
+    const S0 = P([[6, 6], [903, 6], [1030, 206], [1684, 206], [1684, 894], [6, 894]]), S1 = P([[70, 60], [860, 60], [985, 250], [1520, 250], [1520, 885], [70, 885]]); /* coque vue de dehors */
+    M.outline = O; M.h = ZR;
+    M.solids.push({ pts: O, holes: [T], z0: ZR - RT, z1: ZR, col: WH });
+    M.lofts.push({ a: T, b: BT, za: ZR - RT, zb: ZB, in: true, cap: 'up', col: WH }, { a: S0, b: S1, za: ZR - RT, zb: 100, cap: 'down', col: WH });
+    for (const [u, v] of [[240, 170], [800, 170], [240, 780], [800, 780], [1150, 360], [1150, 800], [1430, 360], [1430, 800]]) M.solids.push({ pts: ell(X(u), Y(v), 16, 16, 10), z0: 0, z1: 100, col: '#7b7d80', round: true }); /* pieds réglables */
+    M.solids.push({ pts: ell(X(301), Y(456), 40 * su, 40 * sv, 20), z0: ZB, z1: ZB + 3, mat: 'acier', round: true }, { pts: ell(X(301), Y(456), 26 * su, 26 * sv, 16), z0: ZB + 3, z1: ZB + 4, col: '#cfd1d3', round: true }); /* bonde extra-plate Ø 52 */
+    for (const [dz, hw] of [[-28, 21], [-14, 32], [0, 35], [14, 32], [28, 21]]) M.solids.push({ pts: box(119, 131, 456 - hw, 456 + hw), z0: 390 + dz - 7, z1: 390 + dz + 7, mat: 'acier' }); /* trop-plein sur la paroi côté douche */
+    M.plan.push({ pts: T }, { pts: ell(X(301), Y(456), 26, 26, 14) });
+    if (c.pb !== 'sans') { /* pare-bain : volet fixe le long de la douche, volet pivotant sur le pan coupé (fermé) */
+      const Hp = 1400, z0 = ZR + 4, z1 = ZR + Hp, K = [X(897), Y(24)], E = [X(1020), Y(218)], A0 = [X(26), Y(22)], A1 = [X(885), Y(22)], noir = c.pb === 'noir', MC = noir ? { col: '#232325' } : { mat: 'acier' };
+      M.glass.push({ q: [[A0[0], A0[1], z0], [A1[0], A1[1], z0], [A1[0], A1[1], z1], [A0[0], A0[1], z1]] }, { q: [[K[0], K[1], z0], [E[0], E[1], z0], [E[0], E[1], z1], [K[0], K[1], z1]] });
+      const bar2 = (p, q, hw) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy) || 1, nx = (-dy / L) * hw, ny = (dx / L) * hw; return [[p[0] + nx, p[1] + ny], [q[0] + nx, q[1] + ny], [q[0] - nx, q[1] - ny], [p[0] - nx, p[1] - ny]]; };
+      M.solids.push(Object.assign({ pts: box(0, 24, 10, 36), z0: ZR, z1: z1 + 10 }, MC)); /* profilé mural */
+      if (noir) for (const [p, q] of [[A0, A1], [K, E]]) { M.solids.push({ pts: bar2(p, q, 9), z0: z1 - 18, z1: z1 + 2, col: '#232325' }, { pts: bar2(p, q, 9), z0, z1: z0 + 18, col: '#232325' }); for (const e of [p, q]) M.solids.push({ pts: rect(e[0] - 9, e[1] - 9, e[0] + 9, e[1] + 9), z0, z1: z1 + 2, col: '#232325' }); } /* cadre noir mat */
+      for (const zc of [z0 + 180, z1 - 180]) M.solids.push(Object.assign({ pts: rect(K[0] - 22, K[1] - 22, K[0] + 22, K[1] + 22), z0: zc - 30, z1: zc + 30 }, MC)); /* charnières */
+      M.plan.push({ pts: [A0, A1], open: true }, { pts: [K, E], open: true }); M.h = z1 + 10;
+    }
+    if (c.mp) { /* marchepied : plateau à 3 lattes, joues, séparation, fond à lattes (bois huilé) */
+      const WD = '#c38d55', uL = (v) => 925 + v * 0.635, sl = (z0, z1) => { for (let k = 0; k < 3; k++) { const a = 4 + k * 64, b = a + 58; M.solids.push({ pts: P([[uL(a), a], [1684, a], [1684, b], [uL(b), b]]), z0, z1, col: WD }); } };
+      sl(140, 160); sl(0, 16);
+      M.solids.push({ pts: P([[925, 0], [943, 0], [943 + 195 * 0.635, 195], [925 + 195 * 0.635, 195]]), z0: 16, z1: 140, col: WD }, { pts: box(1666, 1684, 0, 195), z0: 16, z1: 140, col: WD }, { pts: box(1331, 1349, 0, 195), z0: 16, z1: 140, col: WD });
+      const ST = P([[925, 0], [1684, 0], [1684, 195], [uL(195), 195]]); M.plan.push({ pts: ST, dash: true }); for (const v of [62, 130]) M.plan.push({ pts: P([[uL(v), v], [1684, v]]), open: true, dash: true });
+    }
   }
   // suspension 3 lumières : patère (baldaquin) cuivre au plafond, 3 câbles, abat-jour cylindre cuivre Ø 16 × 8 cm
   // coiffé d'un verre clair (diffuseur blanc dedans) ; au plan, symbole de point lumineux (cercle barré) en traits fins
@@ -1333,7 +1374,7 @@
   PL.lightessCfg = (sh) => (PL.LIGHTESS.some((x) => x[0] === (sh && sh.lgt)) ? sh.lgt : 'dore');
   PL.furnModel = (id, w, d, sh, env) => { // env : { ceil } hauteur sous plafond (mm) de la pièce, pour les luminaires suspendus
     const it = furniture.find((x) => x.id === id); if (!it || !it.m || !MODELS[it.m]) return null;
-    const M = { outline: null, plan: [], solids: [], slabs: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env);
+    const M = { outline: null, plan: [], solids: [], slabs: [], lofts: [], glass: [], lines: [], glow: [], lamps: null, dash: false, fill: true, h: 0, decks: null }; MODELS[it.m](w, d, M, it, sh, env);
     const ik = PL.ikeaCol(it, sh); /* coloris IKEA : caisson, dessus et façades (mode Rendu) */
     if (ik) for (const q of M.solids) if (!q.col && !q.mat && !q.tex) q.col = (q.top && ik.top) || (q.fr && ik.front) || ik.body;
     return M;
@@ -1362,7 +1403,11 @@
   PL.pendantRange = (C) => [Math.max(300, C - 2000), Math.max(300, C - 400)];
   PL.pendantBottom = (sh, C = 2500) => { const [lo, hi] = PL.pendantRange(C); return Math.max(lo, Math.min(hi, ((sh && +sh.lz) || 145) * 10)); };
   PL.walkinSide = (sh) => (sh && sh.vside === 'd' ? 'd' : 'g');
-  PL.glassBar = (sh) => Math.max(0, Math.min(2000, ((sh && +sh.vbar) || 0) * 10)); // barre de maintien (mm, 0 : sans)
+  PL.glassBar = (sh, it) => { const b = sh && sh.vbar != null ? +sh.vbar : (it && it.vg && it.vg.bar0) || 0; return Math.max(0, Math.min(2000, (b || 0) * 10)); }; // barre de maintien (mm, 0 : sans)
+  PL.BRISTOL = { fin: [['or', 'Or brossé', '#c6a467'], ['noir', 'Noir mat', '#262628'], ['gris', 'Gris brossé', '#a3a6a9']], verre: [['clair', 'Transparent', '#e2ecec'], ['fume', 'Gris fumé', '#6b7072']] };
+  PL.bristolCfg = (sh) => { const t = (sh && sh.bri) || {}; return { fin: PL.BRISTOL.fin.some((x) => x[0] === t.fin) ? t.fin : 'or', verre: PL.BRISTOL.verre.some((x) => x[0] === t.verre) ? t.verre : 'clair' }; };
+  PL.NEO = { side: [['g', 'Douche à gauche'], ['d', 'Douche à droite']], pb: [['chrome', 'Chromé'], ['noir', 'Noir mat'], ['sans', 'Sans']], fin: [['brillant', 'Blanc brillant'], ['mat', 'Blanc mat']] };
+  PL.neoCfg = (sh) => { const t = (sh && sh.neo) || {}, ok = (k, v, d0) => (PL.NEO[k].some((x) => x[0] === v) ? v : d0); return { side: ok('side', t.side, 'g'), pb: ok('pb', t.pb, 'chrome'), fin: ok('fin', t.fin, 'brillant'), mp: t.mp !== false }; };
   PL.chairSeat = (sh) => Math.max(42, Math.min(52, (sh && +sh.seat) || 46));
   PL.deskTop = (sh) => Math.max(63, Math.min(127, (sh && +sh.top) || 72));
 
