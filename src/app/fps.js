@@ -36,13 +36,17 @@
   };
   const outward = (poly, a, b) => { const d = G.norm(G.sub(b, a)); let o = { x: d.y, y: -d.x }; if (G.pointInPoly(G.add(G.lerp(a, b, 0.5), G.mul(o, 2)), poly)) o = G.mul(o, -1); return o; };
   /* prisme vertical : côtés, dessus (et dessous s'il décolle du sol), arêtes */
-  const prism = (B, poly, y0, y1, col, smooth) => {
-    const n = poly.length; if (n < 3 || y1 - y0 < 1) return;
-    for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; if (G.dist(a, b) < 0.5) continue; const o = outward(poly, a, b); quad(B, P3(a, y0), P3(b, y0), P3(b, y1), P3(a, y1), H3(o), col); }
-    fill(B, poly, [], () => y1, [0, 1, 0], col); if (y0 > 5) fill(B, poly, [], () => y0, [0, -1, 0], col);
-    const corner = (i) => { const a = poly[(i + n - 1) % n], b = poly[i], c = poly[(i + 1) % n], u = G.sub(b, a), v = G.sub(c, b); return Math.abs(Math.atan2(G.cross(u, v), G.dot(u, v))) > 0.2 || !(G.dist(a, b) > 0.5 && G.dist(b, c) > 0.5); }; // arête verticale aux vrais angles seulement (pas le long d'un arrondi)
-    for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; ln(P3(a, y1), P3(b, y1)); ln(P3(a, y0), P3(b, y0)); if (!smooth && corner(i)) ln(P3(a, y0), P3(a, y1)); }
-    if (smooth) for (const k of [0, Math.round(n / 4), Math.round(n / 2), Math.round((3 * n) / 4)]) ln(P3(poly[k % n], y0), P3(poly[k % n], y1));
+  const prism = (B, poly, y0, y1, col, smooth, holes) => {
+    const n = poly.length; if (n < 3 || y1 - y0 < 1) return; holes = (holes || []).filter((h) => h.length >= 3);
+    const ring = (R, sg) => { // côtés d'un contour (sg −1 : un trou, faces tournées vers son intérieur)
+      const m = R.length;
+      for (let i = 0; i < m; i++) { const a = R[i], b = R[(i + 1) % m]; if (G.dist(a, b) < 0.5) continue; const o = G.mul(outward(R, a, b), sg); quad(B, P3(a, y0), P3(b, y0), P3(b, y1), P3(a, y1), H3(o), col); }
+      const corner = (i) => { const a = R[(i + m - 1) % m], b = R[i], c = R[(i + 1) % m], u = G.sub(b, a), v = G.sub(c, b); return Math.abs(Math.atan2(G.cross(u, v), G.dot(u, v))) > 0.2 || !(G.dist(a, b) > 0.5 && G.dist(b, c) > 0.5); }; /* arête verticale aux vrais angles seulement (pas le long d'un arrondi) */
+      for (let i = 0; i < m; i++) { const a = R[i], b = R[(i + 1) % m]; ln(P3(a, y1), P3(b, y1)); ln(P3(a, y0), P3(b, y0)); if (!smooth && corner(i)) ln(P3(a, y0), P3(a, y1)); }
+      if (smooth) for (const k of [0, Math.round(m / 4), Math.round(m / 2), Math.round((3 * m) / 4)]) ln(P3(R[k % m], y0), P3(R[k % m], y1));
+    };
+    ring(poly, 1); for (const h of holes) ring(h, -1);
+    fill(B, poly, holes, () => y1, [0, 1, 0], col); if (y0 > 5) fill(B, poly, holes, () => y0, [0, -1, 0], col);
   };
   /* demi-plan (Sutherland–Hodgman) : garde le côté dot(p − o, nr) ≥ 0 */
   const clip = (poly, o, nr) => { const out = []; const side = (p) => G.dot(G.sub(p, o), nr); for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], sa = side(a), sb = side(b); if (sa >= 0) out.push(a); if ((sa >= 0) !== (sb >= 0)) out.push(G.lerp(a, b, sa / (sa - sb))); } return out; };
@@ -125,11 +129,12 @@
     const f = frameOf(P), w = f.w, d = f.d;
     const M = PL.furnModel && PL.furnModel(id, w, d, s, { ceil: Hc }); // meubles modélisés (bibliothèque), luminaires accrochés au plafond de la pièce
     if (M) {
-      for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round); /* pieds métal, plâtre… en mode Rendu */
+      const hz = (q) => q.holes && q.holes.map((h) => h.map(([u, v]) => f.at(u, v)));
+      for (const q of M.solids) prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q)); /* pieds métal, plâtre… en mode Rendu */
       for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : col, q.round);
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
-      for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round);
+      for (const q of M.glow || []) prism(PH && M.lamps ? glowBuf(s.id, q.k || 0.5) : B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH ? hexLin(q.col || '#f4f1ea') : col, q.round, hz(q));
       if (PH && M.halo) st.halos.push({ sid: s.id, f, h: M.halo, zo: ZO }); // miroir rétroéclairé : halo sur le mur
       if (M.lamps) { if (!st.lumList.includes(s.id)) st.lumList.push(s.id); if (PH) { const lm = PL.lumNominal((PL.lib.furniture || []).find((x) => x.id === id), w, d); for (const L of M.lamps) st.lampDefs.push({ sid: s.id, p: f.at(L.u, L.v), z: L.z + ZO, kind: L.kind, dir: L.dir || -1, angle: L.angle, lm: lm * (L.part || 1), gain: L.gain || 1, ns: !!L.ns }); } }
       return;
@@ -208,11 +213,15 @@
   const nextFloor = (fid, up) => { const f0 = S.p.floors.find((x) => x.id === fid); if (!f0) return null; return S.p.floors.filter((x) => (up ? lvl(x) > lvl(f0) : lvl(x) < lvl(f0))).sort((a, b) => (up ? lvl(a) - lvl(b) : lvl(b) - lvl(a)))[0] || null; };
   /* une volée dessinée sur deux étages : si le départ n'a été réglé que d'un côté, l'autre le reprend (sinon un escalier en U peut partir du mauvais côté) */
   const aligned = (s) => {
-    if (!s.stair || s.stair.userSet) return s; const down = s.stair.dir === 'descend', f = nextFloor(s.floor, !down); if (!f) return s;
-    const o = App.shapesOn(f.id).find((x) => x.kind === 'escalier' && x.stair && x.stair.userSet && x.stair.start && (x.stair.dir === 'descend') !== down && G.dist(G.centroid(x.pts), G.centroid(s.pts)) < 3000);
-    if (!o) return s; const off = G.sub(G.centroid(s.pts), G.centroid(o.pts));
-    return Object.assign({}, s, { stair: Object.assign({}, s.stair, { start: G.add(o.stair.start, off) }) });
+    if (!s.stair || (s.stair.userSet && s.stair.fin)) return s; const down = s.stair.dir === 'descend', f = nextFloor(s.floor, !down); if (!f) return s;
+    const twin = (ok) => App.shapesOn(f.id).find((x) => x.kind === 'escalier' && x.stair && ok(x.stair) && (x.stair.dir === 'descend') !== down && G.dist(G.centroid(x.pts), G.centroid(s.pts)) < 3000);
+    const o = s.stair.userSet ? null : twin((q) => q.userSet && q.start), oF = s.stair.fin ? null : twin((q) => q.fin); if (!o && !oF) return s;
+    const add = {}; if (o) add.start = G.add(o.stair.start, G.sub(G.centroid(s.pts), G.centroid(o.pts))); if (oF) add.fin = oF.stair.fin;
+    return Object.assign({}, s, { stair: Object.assign({}, s.stair, add) });
   };
+  /* finitions de l'escalier : marches, contremarches, côtés (une volée maçonnée a des côtés enduits comme les murs) */
+  const TREADS = { parquet: null, chene: '#c9a27a', noyer: '#7a5236', beton: '#a9a59d', carrelage: '#d9d4cb', blanc: '#efeeea' };
+  const stairCols = (s) => { const fin = (s.stair && s.stair.fin) || {}; if (!PH) return { T: st.C.stair, R: st.C.stair, S: st.C.stair }; const T = TREADS[fin.tread] ? hexLin(TREADS[fin.tread]) : st.C.stair; return { T, R: fin.riser === 'blanc' ? hexLin('#f1f0ec') : T, S: fin.side === 'marche' ? T : st.C.wall }; };
   const linkOf = (m, fid) => {
     const f0 = S.p.floors.find((x) => x.id === fid); if (!f0) return null;
     const f = nextFloor(fid, !m.down); if (!f) return null;
@@ -245,9 +254,9 @@
     return stepAt(s, App.shapesOn(s.floor).filter((o) => o.kind === 'escalier').map((o) => stairModel(aligned(o), Hf)).filter(Boolean));
   };
   const buildStair = (B, m, Hc, rooms) => {
-    const { s, pieces, risers, top, base, down, Hf } = m, P = s.pts, COL = st.C.stair;
+    const { s, pieces, risers, top, base, down, Hf } = m, P = s.pts, SC = stairCols(s), COL = SC.T;
     for (const pc of pieces) fill(B, pc.poly, [], () => top(pc.k), [0, 1, 0], COL);
-    for (const r of risers) { const y0 = base + r.k * m.rise, y1 = top(r.k); quad(B, P3(r.a, y0), P3(r.b, y0), P3(r.b, y1), P3(r.a, y1), H3(r.back), COL); ln(P3(r.a, y1), P3(r.b, y1)); ln(P3(r.a, y0), P3(r.b, y0)); }
+    for (const r of risers) { const y0 = base + r.k * m.rise, y1 = top(r.k); quad(B, P3(r.a, y0), P3(r.b, y0), P3(r.b, y1), P3(r.a, y1), H3(r.back), SC.R); ln(P3(r.a, y1), P3(r.b, y1)); ln(P3(r.a, y0), P3(r.b, y0)); }
     // côtés : découpés aux extrémités des marches
     const ends = risers.flatMap((r) => [r.a, r.b]);
     for (let i = 0; i < P.length; i++) {
@@ -258,7 +267,7 @@
       for (let j = 0; j < us.length - 1; j++) {
         const k = ks[j]; if (k == null) continue; const pa = G.add(a, G.mul(d, us[j])), pb = G.add(a, G.mul(d, us[j + 1])), h = top(k);
         if (down) quad(B, P3(pa, base), P3(pb, base), P3(pb, 0), P3(pa, 0), H3(o, -1), st.C.wall);
-        else quad(B, P3(pa, 0), P3(pb, 0), P3(pb, h), P3(pa, h), H3(o), COL);
+        else quad(B, P3(pa, 0), P3(pb, 0), P3(pb, h), P3(pa, h), H3(o), SC.S);
         ln(P3(pa, h), P3(pb, h));
         const hn = j + 1 < ks.length && ks[j + 1] != null ? top(ks[j + 1]) : 0; ln(P3(pb, h), P3(pb, hn));
         if (j === 0) ln(P3(pa, 0), P3(pa, h));

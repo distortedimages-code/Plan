@@ -56,6 +56,8 @@
     F('nymane', 'Luminaires', 'Lampe de chevet NYMÅNE blanche (IKEA)', 24, 24, { short: 'NYMÅNE', m: 'lampe', lp: 'nymane', put: true, lum: { lm: 806 }, ref: 'H 33 · Ø 24 · pied Ø 18 · verre dépoli dessus et dessous' }),
     F('agathilda', 'Luminaires', 'Lampe champignon AGATHILDA, opaline et marbre (La Redoute)', 22.3, 22.3, { short: 'AGATHILDA', m: 'lampe', lp: 'agathilda', put: true, lum: { lm: 450 }, ref: 'H 27 · chapeau Ø 22,3 × 12,8 · pied Ø 6,9 · G9' }),
     // luminaire.fr réf. 9050028 : Rondo beige Ø 45 × 13, métal et textile, liseré caramel en haut et en bas, diffuseur blanc, 4 × E27 (15 W LED max)
+    // plafonnier LED « 5 têtes » en feuilles (Amazon, captures envoyées) : Ø 58 × H 8, fer forgé blanc et acrylique, 3000/4000/6000 K ; chaque tête = deux feuilles ajourées
+    F('fleur5', 'Luminaires', 'Plafonnier LED feuilles, 5 têtes, blanc (Ø 58)', 58, 58, { short: 'Plafonnier', m: 'fleur5', ceil: true, lum: { lm: 4500, k: 4000 }, ref: 'Ø 58 × H 8 · fer forgé blanc et acrylique · LED 3000, 4000 ou 6000 K' }),
     F('rondo-beige', 'Luminaires', 'Plafonnier Rondo beige Ø 45 (TK Lighting)', 45, 45, { short: 'Plafonnier', m: 'rondo', rc: { fab: '#dbc8a6', trim: '#ad8155', dif: '#f6f2ea' }, ceil: true, lum: { lm: 1880 }, ref: 'H 13 · tissu beige, liseré caramel, diffuseur blanc · 4 × E27 · Ø 45, 60 ou 80 dans la fiche' }),
     F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
@@ -299,6 +301,7 @@
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
     rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env, it),
+    fleur5: (w, d, M, it, sh, env) => fleur5(w, d, M, env),
     stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
     lampe: (w, d, M, it, sh) => lampe(w, d, M, it, sh),
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
@@ -658,7 +661,7 @@
     M.lamps = [{ u: w / 2, v: cv, z: zb - 40, kind: 'point', part: 1 }];
   }
   /* ---------- luminaires (luminaire.fr) : M.glow = parties qui s'illuminent (tissu, diffuseur), M.lamps = sources de lumière pour la visite en mode Rendu ---------- */
-  PL.lumState = (s) => { const q = (s && s.lum) || {}, k = +q.k || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
+  PL.lumState = (s) => { const q = (s && s.lum) || {}, it0 = s && s.lib && PL.lib && (PL.lib.furniture || []).find((x) => x.id === s.lib), k = +q.k || (it0 && it0.lum && it0.lum.k) || 2700, i = q.i == null ? 100 : +q.i; return { on: q.on !== false, k: Math.max(2200, Math.min(6500, k)), i: Math.max(1, Math.min(100, i)) }; };
   PL.stefN = (D) => (D < 520 ? 3 : D < 630 ? 5 : 6); // Stefania : 3 lampes Ø 46, 5 lampes Ø 58, 6 lampes Ø 68
   PL.lumNominal = (it, w, d) => (it && it.m === 'rondo' && it.rc ? Math.round((it.lum.lm * Math.min(w, d)) / 450 / 10) * 10 : it && it.m === 'rondo' ? 800 * Math.ceil(Math.min(w, d) / 250 - 0.2) : it && it.m === 'stefania' ? 470 * PL.stefN(Math.min(w, d)) : it && it.m === 'mir' ? 600 : (it && it.lum && it.lum.lm) || 800); // lumens à 100 %
   PL.wallLampZ = (sh, def = 175) => Math.max(300, Math.min(2800, ((sh && +sh.az) || def) * 10)); // centre d'une applique au-dessus du sol (mm)
@@ -729,6 +732,33 @@
     }
   }
   // plafonnier Rondo (TK Lighting) : tambour de tissu blanc de 13 cm, platine métal au plafond, diffuseur blanc dessous
+  /* plafonnier LED en feuilles : 5 têtes de deux feuilles ajourées (une grande, une petite) en moulinet autour d'une patère ronde ;
+     chaque feuille est un anneau en amande, un peu courbé : cerclage métal blanc et dessous en acrylique qui s'allume */
+  function fleur5(w, d, M, env) {
+    const C = (env && env.ceil) || 2500, cu = w / 2, cv = d / 2, R = Math.min(w, d) / 2; M.h = 0; M.fill = false; M.dash = true;
+    const loop = (L, Wm, bw, bend) => { // anneau dans son repère : x de la base (0) à la pointe (L)
+      const N = 30, h = (u) => (Wm / 2) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(Math.min(1, Math.max(0, u)), 0.72))), 0.75), a = bw * 1.1, b = bw * 2.3, o = [], i = [];
+      for (let k = 0; k < N; k++) { const t = k / N, c = (1 - Math.cos(2 * Math.PI * t)) / 2, sg = t < 0.5 ? 1 : -1, x = L * c, xi = a + (L - a - b) * c;
+        o.push([x, sg * h(x / L) * (sg < 0 ? 0.86 : 1)]); i.push([xi, sg * Math.max(4, h(xi / L) * (sg < 0 ? 0.86 : 1) - bw)]); }
+      const bd = (p) => [p[0], p[1] + (bend * p[0] * p[0]) / L]; return { o: o.map(bd), i: i.map(bd).reverse() };
+    };
+    const heads = [];
+    for (let k = 0; k < 5; k++) { const th = (k * 2 * Math.PI) / 5;
+      heads.push({ lp: loop(235, 116, 16, 0.22), r0: 50, a0: th, ax: th + 0.32, z0: C - 74, z1: C - 44 });
+      heads.push({ lp: loop(172, 88, 14, 0.26), r0: 46, a0: th + 0.62, ax: th + 0.62 + 0.42, z0: C - 80, z1: C - 54 }); }
+    const place = (H, p) => { const bx = Math.cos(H.a0) * H.r0, by = Math.sin(H.a0) * H.r0, c = Math.cos(H.ax), s = Math.sin(H.ax); return [bx + p[0] * c - p[1] * s, by + p[0] * s + p[1] * c]; };
+    let mr = 1; for (const H of heads) for (const p of H.lp.o) { const q = place(H, p); mr = Math.max(mr, Math.hypot(q[0], q[1])); }
+    const sc = (R - 3) / mr, P = (H, p) => { const q = place(H, p); return [cu + q[0] * sc, cv + q[1] * sc]; };
+    M.outline = ell(cu, cv, R, R, 40); M.plan.push({ pts: ell(cu, cv, R, R, 40), dash: true }, { pts: ell(cu, cv, 75, 75, 24) });
+    M.solids.push({ pts: ell(cu, cv, 75, 75, 32), z0: C - 22, z1: C, round: true, col: '#f1f1ef' }, { pts: ell(cu, cv, 46, 46, 24), z0: C - 70, z1: C - 22, round: true, col: '#ececea' });
+    M.glow = [];
+    for (const H of heads) {
+      const o = H.lp.o.map((p) => P(H, p)), i = H.lp.i.map((p) => P(H, p)); M.plan.push({ pts: o }, { pts: i });
+      M.solids.push({ pts: o, holes: [i], z0: H.z0, z1: H.z1, col: '#ececea' }); // cerclage
+      M.glow.push({ pts: o, holes: [i], z0: H.z0 - 3, z1: H.z0 + 1, col: '#fbfbf9', k: 1.5 }); // acrylique en dessous
+    }
+    M.lamps = [{ u: cu, v: cv, z: C - 140, kind: 'point', part: 1, ns: true }];
+  }
   function rondo(w, d, M, env, it) {
     const C = (env && env.ceil) || 2500, D = Math.min(w, d), H = 130, cu = w / 2, cv = d / 2, r = D / 2, rc = it && it.rc; M.h = 0; M.fill = false; M.dash = true;
     M.outline = ell(cu, cv, r, r, 40); M.plan.push({ pts: ell(cu, cv, r, r, 40) }, { pts: ell(cu, cv, r - 15, r - 15, 36), dash: true }); lumCross(M, cu, cv, r);

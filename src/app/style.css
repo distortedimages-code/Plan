@@ -239,6 +239,7 @@ details[open] summary::after{content:"–"}
 .picker button[aria-pressed=true] svg .a{stroke:var(--red)}
 .picker button[aria-pressed=true]::after{content:"";position:absolute;right:6px;top:6px;width:8px;height:8px;background:var(--red)}
 .hint2{font-size:12.5px!important;color:var(--ink-2);margin:6px 0!important;line-height:1.4}
+label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .preview{margin:16px 0 6px;padding:12px 12px 12px 20px;border:1px solid var(--ink);position:relative;font-size:14px;line-height:1.45}
 .preview::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--hatch-red)}
 .preview b{font-weight:800}
