@@ -9835,6 +9835,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   };
   const chipX = (k, v, l, on) => `<button data-f="xset" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
   const kName = (k) => (k <= 2900 ? 'chaud' : k <= 3500 ? 'blanc chaud' : k <= 4500 ? 'neutre' : 'froid');
+  const kLum = (k) => (k <= 2900 ? 'chaude' : k <= 3500 ? 'blanc chaud' : k <= 4500 ? 'neutre' : 'froide'); /* accordé à « lumière » */
   const dayLabel = (v) => `${v} % · ${v >= 75 ? 'plein jour' : v >= 35 ? 'fin de journée' : v >= 8 ? 'soirée' : 'nuit'}`;
   const lightsHTML = () => {
     const rd = st.mode === 'rendu', r = st.pos && roomAt(st.pos), dv = Math.round(st.day * 100), chip = (f, v, l, on) => `<button data-f="${f}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
@@ -9892,7 +9893,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     } finally { out.dispose(); st.cap = false; resize(); st.dirty = true; }
   };
   const takeShot = () => {
-    if (!st.pos) return; let c; try { c = capture(); } catch (e) { App.toast && App.toast('La photo n\'a pas pu être prise sur cet appareil.'); return; }
+    if (!st.pos) return; try { st.shotSeen = lampsSeen(); } catch (e) { st.shotSeen = null; } let c; try { c = capture(); } catch (e) { App.toast && App.toast('La photo n\'a pas pu être prise sur cet appareil.'); return; }
     const rd = st.mode === 'rendu';
     c.toBlob((blob) => {
       if (!blob || !st) return; st.shot = blob; if (st.shotUrl) URL.revokeObjectURL(st.shotUrl); st.shotUrl = URL.createObjectURL(blob);
@@ -9961,9 +9962,25 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Vue Calepin' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = blob === st.ai ? st.aiUrl : st.shotUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   };
+  /* luminaires vraiment visibles sur la photo : dans le cadre et pas cachés par un mur (le prompt ne nomme que ceux-là, sinon l'IA les dessine quand même) */
+  const lampsSeen = () => {
+    const seen = new Set(); if (!st.lampDefs || !st.grp || !st.cam) return seen;
+    const objs = []; st.grp.traverse((o) => { if (o.isMesh && o.visible && o.material && o.material.colorWrite !== false && !o.userData.glow) objs.push(o); });
+    const rc = new T.Raycaster(), cp = st.cam.position;
+    for (const L of st.lampDefs) {
+      if (seen.has(L.sid)) continue; const v = new T.Vector3(L.p.x / 1000, L.z / 1000, -L.p.y / 1000), n = v.clone().project(st.cam);
+      if (n.z > 1 || n.z < -1 || Math.abs(n.x) > 1.08 || Math.abs(n.y) > 1.08) continue; /* hors du cadre ou derrière soi */
+      const dir = v.clone().sub(cp), dist = dir.length(); rc.set(cp, dir.normalize()); rc.far = dist;
+      const h = rc.intersectObjects(objs, false)[0]; if (!h || h.distance > dist - 0.35) seen.add(L.sid); /* rien devant, ou seulement le corps du luminaire */
+    }
+    return seen;
+  };
   const lightPrompt = (r) => {
     const on = st.mode === 'rendu' ? (st.lumList || []).map((id) => App.byId(id)).filter((s) => s && lampQ(s.id).on && (!r || G.pointInPoly(G.centroid(s.pts), r.pts))) : [];
-    const k = on.length ? Math.round(on.reduce((a, s) => a + lampQ(s.id).k, 0) / on.length / 100) * 100 : 0, lamps = on.length ? ` Luminaires allumés (${on.map((s) => (s.name || 'luminaire').toLowerCase()).join(', ')}), lumière ${kName(k)} vers ${k} K, avec le halo qu'ils font sur les murs et le plafond.` : '';
+    const seen = st.shotSeen || lampsSeen(), vis = on.filter((s) => seen.has(s.id)), off = on.length - vis.length;
+    const k = on.length ? Math.round(on.reduce((a, s) => a + lampQ(s.id).k, 0) / on.length / 100) * 100 : 0;
+    const lamps = (vis.length ? ` Luminaires allumés visibles sur l'image (${vis.map((s) => (s.name || 'luminaire').toLowerCase()).join(', ')}), lumière ${kLum(k)} vers ${k} K, avec le halo qu'ils font sur les murs et le plafond.` : '')
+      + (off ? ` ${off > 1 ? `${off} autres luminaires allumés, hors du cadre, éclairent` : 'Un autre luminaire allumé, hors du cadre, éclaire'} aussi la pièce${vis.length ? '' : ` (lumière ${kLum(k)} vers ${k} K)`} : n'en dessine aucun, ni au plafond ni ailleurs.` : '');
     const d = st.mode === 'rendu' ? st.day : 1;
     if (d >= 0.75) return `Lumière : jour naturel qui entre par les fenêtres, ombres douces placées comme sur l'image, couleurs fidèles, sans surexposition.${lamps}`;
     if (d >= 0.35) return `Lumière : fin de journée, soleil bas et doré par les fenêtres, ombres longues et douces.${lamps}`;
@@ -9987,7 +10004,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const r = st.pos && roomAt(st.pos), ph = paintHex(r), pn = (r && r.paint && r.paint.name && (r.paint.ref ? r.paint.name + ' (Unikalo ' + r.paint.ref + ')' : r.paint.name)) || nameOf(V.PAINTS, ph), wn = nameOf(V.WOODS, V.wood());
     const sol = r && r.parquet === false ? 'carrelage clair 60 × 60 cm' : `parquet en lames, teinte ${(wn || 'chêne naturel').toLowerCase()}`;
     return [`Transforme cette image 3D en photographie d'intérieur réaliste${r && r.name ? ` (${r.name.toLowerCase()})` : ''}.`,
-      "Garde exactement le même cadrage, la même perspective et la même géométrie : murs, plafond, portes, fenêtres, escalier et meubles restent à leur place, avec leurs proportions. N'ajoute et ne retire aucun meuble ni aucune ouverture.",
+      "Garde exactement le même cadrage, la même perspective et la même géométrie : murs, plafond, portes, fenêtres, escalier et meubles restent à leur place, avec leurs proportions. N'ajoute et ne retire aucun meuble, aucun luminaire ni aucune ouverture : un plafond vide sur l'image reste vide.",
       `Matériaux : murs en peinture mate${pn ? ' ' + pn.toLowerCase() : ''} (${ph}), plafond blanc, sol en ${sol}, menuiseries blanches. Les meubles gardent leurs formes ; tu peux leur donner des matières crédibles (bois, tissu, métal) dans des teintes proches de l'image.`,
       ikeaPrompt(r),
       lightPrompt(r),
