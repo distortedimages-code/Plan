@@ -851,6 +851,27 @@
   }
   /* baignoire bain-douche Jacob Delafon Néo 170 × 90 : zone de douche 90 cm (pan coupé vers le bain de 70 cm), cuve en pente, dossier incliné ;
      pare-bain Néo 2 volets 111,5 × 140 (verre 6 mm), marchepied en bois glissé dans le retrait côté bain. Cotes relevées sur la vue de dessus du fabricant. */
+  /* habillage de la baignoire Néo : panneaux le long des côtés libres (façade, pan coupé, retrait côté bain, bouts au choix), sous le rebord ;
+     carrelage : carreaux un à un (joints de 3 mm, légères nuances de teinte), sinon tablier aluminium laqué blanc */
+  function apron(M, P, c, H) {
+    const O = [[0, 0], [906, 0], [1033, 200], [1690, 200], [1690, 900], [0, 900]];
+    const inset = (pts, t) => { const n = pts.length, L = pts.map((a, i) => { const b = pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return { p: [a[0] - (dy / l) * t, a[1] + (dx / l) * t], d: [dx / l, dy / l] }; });
+      return L.map((e, i) => { const f = L[(i - 1 + n) % n], cr = f.d[0] * e.d[1] - f.d[1] * e.d[0]; if (Math.abs(cr) < 1e-9) return e.p; const t = ((e.p[0] - f.p[0]) * e.d[1] - (e.p[1] - f.p[1]) * e.d[0]) / cr; return [f.p[0] + f.d[0] * t, f.p[1] + f.d[1] * t]; }); };
+    const Oo = P(inset(O, 12)), Oi = P(inset(O, 40)), n = Oo.length; let ar = 0; for (let i = 0; i < n; i++) { const a = Oo[i], b = Oo[(i + 1) % n]; ar += a[0] * b[1] - b[0] * a[1]; }
+    const free = [0, 1, 2].concat(c.ends === 'bain' || c.ends === 'deux' ? [3] : [], c.ends === 'douche' || c.ends === 'deux' ? [5] : []);
+    const tile = c.hab === 'carrelage', T = tile ? PL.NEO.tc.find((x) => x[0] === c.tc) : null, F = tile ? PL.NEO.tf.find((x) => x[0] === c.tf) : null;
+    const grout = T ? T[3] : '#efefed', shade = (hex, k) => '#' + [1, 3, 5].map((q) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(q, q + 2), 16) * (1 + k))))).map((v) => v.toString(16).padStart(2, '0')).join('');
+    let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    for (const i of free) {
+      const a = Oo[i], b = Oo[(i + 1) % n]; M.solids.push({ pts: [a, b, Oi[(i + 1) % n], Oi[i]], z0: 0, z1: H, col: tile ? grout : '#f1f1ef', nl: tile });
+      if (!tile) { M.lines.push([[a[0], a[1], 12], [b[0], b[1], 12]]); continue; } /* tablier : ligne d'ombre au pied */
+      const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, sg = ar > 0 ? 1 : -1, nx = uy * sg, ny = -ux * sg, g = 3, tw = F[2], th = F[3];
+      for (let s0 = 0; s0 < L - 1; s0 += tw) for (let z0 = 0; z0 < H - 1; z0 += th) {
+        const s1 = Math.min(L, s0 + tw), z1 = Math.min(H, z0 + th), p = (s, k) => [a[0] + ux * s + nx * k, a[1] + uy * s + ny * k];
+        M.solids.push({ pts: [p(s0 + g / 2, 0), p(s1 - g / 2, 0), p(s1 - g / 2, 5), p(s0 + g / 2, 5)], z0: z0 + g / 2, z1: z1 - g / 2, col: shade(T[2], (rnd() - 0.5) * 0.07) }); /* 5 mm : plus épais que la sonde d'orientation des faces */
+      }
+    }
+  }
   function neoBath(w, d, M, sh) {
     const c = PL.neoCfg(sh), su = w / 1690, sv = d / 900, X = (u) => (c.side === 'd' ? w - u * su : u * su), Y = (v) => v * sv, P = (pts) => pts.map(([u, v]) => [X(u), Y(v)]);
     const box = (u0, u1, v0, v1) => rect(Math.min(X(u0), X(u1)), Y(v0), Math.max(X(u0), X(u1)), Y(v1));
@@ -861,8 +882,10 @@
     const S0 = P([[6, 6], [903, 6], [1030, 206], [1684, 206], [1684, 894], [6, 894]]), S1 = P([[70, 60], [860, 60], [985, 250], [1520, 250], [1520, 885], [70, 885]]); /* coque vue de dehors */
     M.outline = O; M.h = ZR;
     M.solids.push({ pts: O, holes: [T], z0: ZR - RT, z1: ZR, col: WH });
-    M.lofts.push({ a: T, b: BT, za: ZR - RT, zb: ZB, in: true, cap: 'up', col: WH }, { a: S0, b: S1, za: ZR - RT, zb: 100, cap: 'down', col: WH });
-    for (const [u, v] of [[240, 170], [800, 170], [240, 780], [800, 780], [1150, 360], [1150, 800], [1430, 360], [1430, 800]]) M.solids.push({ pts: ell(X(u), Y(v), 16, 16, 10), z0: 0, z1: 100, col: '#7b7d80', round: true }); /* pieds réglables */
+    M.lofts.push({ a: T, b: BT, za: ZR - RT, zb: ZB, in: true, cap: 'up', col: WH });
+    if (c.hab === 'nu') { M.lofts.push({ a: S0, b: S1, za: ZR - RT, zb: 100, cap: 'down', col: WH });
+      for (const [u, v] of [[240, 170], [800, 170], [240, 780], [800, 780], [1150, 360], [1150, 800], [1430, 360], [1430, 800]]) M.solids.push({ pts: ell(X(u), Y(v), 16, 16, 10), z0: 0, z1: 100, col: '#7b7d80', round: true }); /* pieds réglables */
+    } else apron(M, P, c, ZR - RT); /* habillage : carrelage ou tablier aluminium, du sol au rebord */
     M.solids.push({ pts: ell(X(301), Y(456), 40 * su, 40 * sv, 20), z0: ZB, z1: ZB + 3, mat: 'acier', round: true }, { pts: ell(X(301), Y(456), 26 * su, 26 * sv, 16), z0: ZB + 3, z1: ZB + 4, col: '#cfd1d3', round: true }); /* bonde extra-plate Ø 52 */
     for (const [dz, hw] of [[-28, 21], [-14, 32], [0, 35], [14, 32], [28, 21]]) M.solids.push({ pts: box(119, 131, 456 - hw, 456 + hw), z0: 390 + dz - 7, z1: 390 + dz + 7, mat: 'acier' }); /* trop-plein sur la paroi côté douche */
     M.plan.push({ pts: T }, { pts: ell(X(301), Y(456), 26, 26, 14) });
@@ -1406,8 +1429,11 @@
   PL.glassBar = (sh, it) => { const b = sh && sh.vbar != null ? +sh.vbar : (it && it.vg && it.vg.bar0) || 0; return Math.max(0, Math.min(2000, (b || 0) * 10)); }; // barre de maintien (mm, 0 : sans)
   PL.BRISTOL = { fin: [['or', 'Or brossé', '#c6a467'], ['noir', 'Noir mat', '#262628'], ['gris', 'Gris brossé', '#a3a6a9']], verre: [['clair', 'Transparent', '#e2ecec'], ['fume', 'Gris fumé', '#6b7072']] };
   PL.bristolCfg = (sh) => { const t = (sh && sh.bri) || {}; return { fin: PL.BRISTOL.fin.some((x) => x[0] === t.fin) ? t.fin : 'or', verre: PL.BRISTOL.verre.some((x) => x[0] === t.verre) ? t.verre : 'clair' }; };
-  PL.NEO = { side: [['g', 'Douche à gauche'], ['d', 'Douche à droite']], pb: [['chrome', 'Chromé'], ['noir', 'Noir mat'], ['sans', 'Sans']], fin: [['brillant', 'Blanc brillant'], ['mat', 'Blanc mat']] };
-  PL.neoCfg = (sh) => { const t = (sh && sh.neo) || {}, ok = (k, v, d0) => (PL.NEO[k].some((x) => x[0] === v) ? v : d0); return { side: ok('side', t.side, 'g'), pb: ok('pb', t.pb, 'chrome'), fin: ok('fin', t.fin, 'brillant'), mp: t.mp !== false }; };
+  PL.NEO = { side: [['g', 'Douche à gauche'], ['d', 'Douche à droite']], pb: [['chrome', 'Chromé'], ['noir', 'Noir mat'], ['sans', 'Sans']], fin: [['brillant', 'Blanc brillant'], ['mat', 'Blanc mat']],
+    hab: [['nu', 'Coque nue'], ['carrelage', 'Carrelage'], ['alu', 'Tablier alu blanc']], ends: [['aucun', 'Aucun (en niche)'], ['douche', 'Côté douche'], ['bain', 'Côté bain'], ['deux', 'Les deux']],
+    tf: [['metro', '7,5 × 30 vertical', 75, 300], ['6030', '60 × 30 horizontal', 600, 300], ['3060', '30 × 60 vertical', 300, 600], ['carre', '10 × 10', 100, 100]],
+    tc: [['blanc', 'Blanc', '#f0efea', '#c9c6bf'], ['gris', 'Gris clair', '#c8c7c2', '#a9a7a1'], ['beige', 'Beige', '#d8ccb6', '#b8ad99'], ['sauge', 'Vert sauge', '#a7b59e', '#8e9a86'], ['terracotta', 'Terracotta', '#c27b56', '#d9cfc4'], ['noir', 'Noir', '#2e2e30', '#8b8a87']] };
+  PL.neoCfg = (sh) => { const t = (sh && sh.neo) || {}, ok = (k, v, d0) => (PL.NEO[k].some((x) => x[0] === v) ? v : d0); return { side: ok('side', t.side, 'g'), pb: ok('pb', t.pb, 'chrome'), fin: ok('fin', t.fin, 'brillant'), mp: t.mp !== false, hab: ok('hab', t.hab, 'nu'), ends: ok('ends', t.ends, 'aucun'), tf: ok('tf', t.tf, 'metro'), tc: ok('tc', t.tc, 'blanc') }; };
   PL.chairSeat = (sh) => Math.max(42, Math.min(52, (sh && +sh.seat) || 46));
   PL.deskTop = (sh) => Math.max(63, Math.min(127, (sh && +sh.top) || 72));
 
