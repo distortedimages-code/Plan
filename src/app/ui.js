@@ -718,6 +718,7 @@
       case 'tvw': App.mutate(() => { if (v === '1') { App.stack.toFloor(s); s.floorLock = true; s.tvw = true; } else { s.tvw = false; delete s.floorLock; App.stack.place(s); } }); break;
       case 'tvzq': App.mutate(() => { s.tvz = +v; }); break;
       case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
+      case 'miroir': App.mutate(() => { s.miroir = v === '1'; }); break;
       case 'azq': App.mutate(() => { s.az = +v; }); break;
       case 'lon': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { on: v === '1' }); }); break;
       case 'lkq': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +v }); }); break;

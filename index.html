@@ -2239,6 +2239,8 @@ details[open] summary::after{content:"–"}
     F('knarrevik-ch', 'Chevets', 'Chevet Knarrevik (IKEA)', 37, 28, { short: 'Knarrevik', m: 'cab', cab: { H: 45, leg: 0, metal: true, rows: [['o', 1], ['o', 1.3]] } }),
     F('pax50', 'Rangement', 'Armoire 50 (type Pax)', 50, 58), F('pax100', 'Rangement', 'Armoire 100 (type Pax)', 100, 58), F('pax150', 'Rangement', 'Armoire 150 (type Pax)', 150, 58),
     F('pax200', 'Rangement', 'Dressing 200 (type Pax)', 200, 58), F('dressingL', 'Rangement', 'Dressing d\'angle', 150, 150, { shape: 'L', t: 58 }),
+    // IKEA BRIMNES coiffeuse 70 × 42 × 77 cm (réf. 702.904.59) : tiroir à gauche, couvercle rabattable à droite qui cache un miroir et des casiers (77 → 109 cm ouvert)
+    F('brimnes-coif', 'Rangement', 'Coiffeuse BRIMNES 70 × 42, blanc (IKEA)', 70, 42, { short: 'Coiffeuse', m: 'brimcoif', ref: 'H 77 (109 miroir relevé) · passage des jambes 65 cm · tiroir et casiers' }),
     F('commode3', 'Rangement', 'Commode 3 tiroirs (type Malm)', 80, 48, { m: 'cab', cab: { H: 78, leg: 2, socle: true, rows: [['t', 1], ['t', 1], ['t', 1]] } }), F('commode6', 'Rangement', 'Commode 6 tiroirs (type Malm)', 160, 48, { m: 'cab', cab: { H: 78, leg: 2, socle: true, cols: [{ rows: [['t', 1], ['t', 1], ['t', 1]] }, { rows: [['t', 1], ['t', 1], ['t', 1]] }] } }), F('hemnes8', 'Rangement', 'Commode 8 tiroirs (type Hemnes)', 160, 50, { m: 'cab', cab: { H: 131, leg: 10, rows: null, cols: [{ rows: [['t', 1], ['t', 1], ['t', 1], ['t', 0.7]] }, { rows: [['t', 1], ['t', 1], ['t', 1], ['t', 0.7]] }] } }),
     // rangements vendus sur conforama.fr (cotes de la fiche, code article en référence)
     F('cf-colonne', 'Rangement', 'Étagère colonne 4 niches, tiroir et porte (Conforama)', 30, 24, { short: 'Colonne', m: 'cab', cab: { H: 158, leg: 2, socle: true, rows: [['o', 23], ['t', 9], ['o', 30.5], ['p', 29], ['o', 29], ['o', 29]] }, ref: 'conforama.fr · code S78627361' }),
@@ -2515,6 +2517,7 @@ details[open] summary::after{content:"–"}
     harper: (w, d, M, it, sh) => harper(w, d, M, sh),
     trevtv: (w, d, M, it) => trevtv(w, d, M, it),
     kingston: (w, d, M, it, sh) => kingston(w, d, M, sh),
+    brimcoif: (w, d, M, it, sh) => brimcoif(w, d, M, sh),
     arezzo: (w, d, M, it, sh) => arezzo(w, d, M, sh),
     trevtable: (w, d, M) => trevtable(w, d, M),
     tv: (w, d, M, it, sh) => tvSet(w, d, M, it, sh),
@@ -2990,6 +2993,26 @@ details[open] summary::after{content:"–"}
     for (let k = 1; k < n; k++) M.plan.push({ pts: [[E + k * dw, o], [E + k * dw, o + 20]], open: true });
     if (st.open) { M.plan.push({ pts: rect(E, o - dh, w - E, o), dash: true }); for (let k = 1; k < n; k++) M.plan.push({ pts: [[E + k * dw, o - dh], [E + k * dw, o]], open: true, dash: true }); }
     M.decks = [{ pts: rect(0, 0, w, d), z: zt, name: 'dessus', top: true, th: T }, { pts: rect(E, 0, w - E, d), z: zb + 20, name: 'fond', r: 0, th: 20 }, { pts: rect(E, 0, w - E, d), z: mid + 18, name: 'étagère', r: 1, th: 18 }];
+  }
+  // coiffeuse BRIMNES : deux joues pleines, plateau de 18 mm à 77 cm, ceinture de 12 cm avec un tiroir à gauche et un casier à droite sous un couvercle
+  // rabattable (35 cm de large) ; relevé, il montre son miroir et l'intérieur rouge des casiers ; panneau arrière sous la ceinture ; jambes libres sous 65 cm
+  function brimcoif(w, d, M, sh) {
+    const open = !!(sh && sh.miroir), T = 18, H = 770, ZK = 650, um = w / 2, hb = 60, RED = '#b3262b'; M.h = open ? 1090 : H;
+    M.solids.push({ pts: rect(0, 0, T, d), z0: 0, z1: H - T }, { pts: rect(w - T, 0, w, d), z0: 0, z1: H - T }, { pts: rect(T, d - T, w - T, d), z0: 330, z1: H - T }); // joues, fond
+    M.solids.push({ pts: rect(T, 0, w - T, d - T), z0: ZK, z1: ZK + 12 }); // fond de ceinture
+    M.solids.push({ pts: rect(T + 2, 0, um - 1.5, T), z0: ZK + 14, z1: H - T - 2 }, { pts: rect(um + 1.5, 0, w - T - 2, T), z0: ZK + 14, z1: H - T - 2 }, { pts: rect(um - 6, T, um + 6, d - T), z0: ZK + 12, z1: H - T }); // façades, séparation
+    M.lines.push([[um, -1, ZK + 14], [um, -1, H - T - 2]], [[T + 2, -1, ZK + 14], [w - T - 2, -1, ZK + 14]]);
+    if (!open) { M.solids.push({ pts: rect(0, 0, w, d), z0: H - T, z1: H }); M.lines.push([[um, 0, H + 1], [um, d - hb, H + 1]], [[um, d - hb, H + 1], [w, d - hb, H + 1]]); }
+    else {
+      M.solids.push({ pts: rect(0, 0, um, d), z0: H - T, z1: H }, { pts: rect(um, 0, w, T), z0: H - T, z1: H }, { pts: rect(um, d - hb, w, d), z0: H - T, z1: H }); // plateau gauche, chant avant, bande arrière
+      M.solids.push({ pts: rect(um + 6, T, w - T, d - T), z0: ZK + 12, z1: ZK + 20, col: RED }); // fond rouge des casiers
+      for (const v of [T + 110, T + 220]) M.solids.push({ pts: rect(um + 6, v, w - T, v + 8), z0: ZK + 20, z1: H - T - 10, col: RED });
+      const lu0 = um + 4, lu1 = w - 4, v0 = d - hb - T, v1 = d - hb, z1 = H + 320; // couvercle relevé, miroir côté utilisateur
+      M.slabs.push({ face: [[lu0, H], [lu1, H], [lu1, z1], [lu0, z1]], v0, v1 }, { face: [[lu0 + 25, H + 25], [lu1 - 25, H + 25], [lu1 - 25, z1 - 25], [lu0 + 25, z1 - 25]], v0: v0 - 2, v1: v0, mat: 'mirror' });
+      M.plan.push({ pts: rect(um, v0, w, v1), dash: true });
+    }
+    M.plan.push({ pts: [[um, 0], [um, d]], open: true, dash: true }, { pts: [[0, T], [w, T]], open: true });
+    M.decks = [{ pts: open ? rect(0, 0, um, d) : rect(0, 0, w, d), z: H, name: 'dessus', top: true, th: T }];
   }
   // table extensible Treveris : plateau 3 cm à coins arrondis, ceinture en retrait, pieds ronds fuselés légèrement évasés ;
   // ouverture au centre : 0, 1 ou 2 rallonges de 50 cm (220, 270, 320 cm), joints dessinés sur le plateau
@@ -5257,6 +5280,7 @@ details[open] summary::after{content:"–"}
       case 'tvw': App.mutate(() => { if (v === '1') { App.stack.toFloor(s); s.floorLock = true; s.tvw = true; } else { s.tvw = false; delete s.floorLock; App.stack.place(s); } }); break;
       case 'tvzq': App.mutate(() => { s.tvz = +v; }); break;
       case 'lit': App.mutate(() => { s.lit = v === '1'; }); break;
+      case 'miroir': App.mutate(() => { s.miroir = v === '1'; }); break;
       case 'azq': App.mutate(() => { s.az = +v; }); break;
       case 'lon': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { on: v === '1' }); }); break;
       case 'lkq': App.mutate(() => { s.lum = Object.assign(PL.lumState(s), { k: +v }); }); break;
@@ -6970,6 +6994,8 @@ details[open] summary::after{content:"–"}
           + `<p class="hint2">Dessus à <b>${fmt(zt)} cm</b> du sol · ${n} abattant${pl ? 's' : ''} ${ki ? 'push-to-open' : 'à vérin'} : ${pl ? 'ils s\'ouvrent' : 'il s\'ouvre'} vers le bas et ${pl ? 'restent' : 'reste'} à plat devant le meuble, sur ${fmt(U.flap)} cm (pointillés sur le plan)`
           + (ki ? ` · passe-câbles au dos. La fiche annonce 10 kg au plus sur le dessus : un grand téléviseur se fixe plutôt au mur, au-dessus. Pour ranger une box ou une machine dans une case, choisissez la case dans sa fiche.</p>`
             : ` · étagère fixe derrière, espace passe-câbles. Manguier massif de 57 kg : en suspendu, il faut des fixations adaptées à un mur plein. Sur pieds : 6 tiges noires d'environ 17 cm (estimées sur la photo, la fiche ne les cote pas). Une box ou une machine se range sur le fond ou l'étagère depuis sa fiche.</p>`); }
+      if (it && it.m === 'brimcoif') { const o = !!s.miroir;
+        h += `<h3>Coiffeuse BRIMNES</h3><div class="chips">${[['0', 'Couvercle fermé'], ['1', 'Miroir relevé']].map(([v, l]) => `<button data-a="miroir" data-v="${v}" aria-pressed="${o === (v === '1')}">${l}</button>`).join('')}</div><p class="hint2">70 × 42 cm, plateau à 77 cm, ${o ? '109 cm en haut du miroir relevé' : 'miroir caché sous le couvercle de droite (109 cm relevé)'}. Tiroir à gauche (intérieur 29 × 34 × 6 cm), casiers sous le couvercle, 65 cm sous la ceinture pour les jambes : un tabouret de 40 à 45 cm y va bien.</p>`; }
       if (it && it.m === 'trevtable') { const f = frame(s), n = PL.trevLeaves(f ? f.w : it.w * 10);
         h += `<h3>Rallonges</h3><div class="chips">${[[0, 'Fermée · 220'], [1, '1 rallonge · 270'], [2, '2 rallonges · 320']].map(([v, l]) => `<button data-a="trevx" data-v="${v}" aria-pressed="${n === v}">${l}</button>`).join('')}</div><p class="hint2">Les rallonges de 50 cm se glissent au centre (elles se rangent sous le plateau) ; la table s'allonge autour de son milieu. Jusqu'à 12 personnes avec les deux.</p>`; }
       if (it && it.m === 'pendel3') { const room = App.rooms().find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)), C = room ? App.feat.ceiling(room) * 10 : 2500, [lo, hi] = PL.pendantRange(C), zb = PL.pendantBottom(s, C);
