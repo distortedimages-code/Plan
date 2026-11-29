@@ -83,6 +83,7 @@
     for (const r of rooms) { path(r.pts); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(1, Math.min(1.8, 40 * z)); ctx.lineJoin = 'miter'; ctx.stroke(); }
     App.opHandles = null; const selOp = App.ops.selected();
     drawOpenings(rooms, selOp);
+    if (S.mode === 'deco' && App.deco) App.deco.draw(ctx, rooms, z);
     if (S.mode === 'plan' && z > 0.03) for (const r of rooms) drawWallLocks(r);
     // formes libres et mobilier
     for (const s of shapes) if (s.kind === 'forme') drawFree(s);
@@ -95,7 +96,7 @@
     if (S.step && showCal) drawStep();
     const sel = App.selected(); const ctxSel = S.sel && (S.sel.oid || S.sel.wall != null);
     if (sel && sel.pts && sel.kind !== 'piece' && S.layers.cotes) drawDims(sel, true);
-    if (sel && sel.kind === 'piece' && !ctxSel && !(App.resize && App.resize.active(sel))) drawDims(sel, true);
+    if (sel && sel.kind === 'piece' && !ctxSel && S.mode !== 'deco' && !(App.resize && App.resize.active(sel))) drawDims(sel, true);
     // mesures
     for (const m of App.measuresOn(fid)) drawMeasure(m, S.sel && S.sel.id === m.id);
     // électricité
@@ -107,8 +108,8 @@
     App.wallHandle = null; App.tipHandles = [];
     if (S.skPlan && S.skPlan.handle) { const w = App.sketch.tipPoint(); if (w) drawTip(w, S.skPlan.handle, `+ ${App.fmtCm(S.skPlan.len, 0)} cm`); }
     else if (S.pending) drawPending();
-    else if (sel && S.sel.wall != null) drawWallSel(sel, S.sel.wall);
-    else if (sel && !ctxSel) drawSelection(sel);
+    else if (sel && S.sel.wall != null && S.mode !== 'deco') drawWallSel(sel, S.sel.wall);
+    else if (sel && !ctxSel && S.mode !== 'deco') drawSelection(sel); // peinture : surlignage propre à l'onglet Déco
     if (S.opInfo) { const q = App.w2s(S.opInfo.p); pill(S.opInfo.txt, q.x, q.y - 30, true); }
     if (S.draft) drawDraft();
     if (S.guides) drawGuides(S.guides, true);

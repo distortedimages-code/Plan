@@ -332,3 +332,20 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .fps-lamp .fps-chk{font-weight:600}
 .fps-panel input.fps-k{accent-color:#e0a050}
 .fps-chk small{opacity:.6;margin-left:4px}
+/* peinture et déco */
+.dc-sw{display:inline-block;width:18px;height:18px;border:1px solid rgba(0,0,0,.25);flex:none;margin-right:8px;vertical-align:middle}
+.dc-sw.big{width:40px;height:40px;margin-right:12px}
+.dc-row{display:flex;align-items:center;margin:6px 0 8px}
+.dc-txt{font-size:14px;line-height:1.35}
+.dc-pick{border:1px solid var(--ink);padding:10px;margin:8px 0 12px;background:var(--paper)}
+.dc-cur{display:flex;align-items:center;gap:4px;margin-bottom:8px}.dc-cur>div{flex:1;font-size:14px}
+.dc-q{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--ink);margin-bottom:8px;background:var(--paper);color:var(--ink)}
+.dc-fams{margin-bottom:8px}
+.dc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(30px,1fr));gap:4px;max-height:300px;overflow-y:auto;padding:2px}
+.dc-t{aspect-ratio:1;border:1px solid rgba(0,0,0,.18);padding:0;min-height:28px;cursor:pointer}
+.dc-t[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.dc-t[hidden]{display:none}
+.item small{display:block;font-size:12px;color:var(--ink-2);font-weight:400;margin-top:2px}
+.item .v small{text-align:right}
+.dc-zed{border-top:1px solid var(--ink);margin-top:12px;padding-top:4px}
+.item.on{background:var(--ink-5,#eee)}

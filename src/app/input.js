@@ -58,13 +58,14 @@
     for (const th of App.tipHandles || []) if (G.dist(th.sp, sp) < 24) return { t: 'wtip', th };
     const so = App.ops.selected(), H = App.opHandles;
     if (so && H && H.oid === so.o.oid) { if (G.dist(H.s0, sp) < 16) return { t: 'opend', oid: so.o.oid, e: 0 }; if (G.dist(H.s1, sp) < 16) return { t: 'opend', oid: so.o.oid, e: 1 }; if (G.distPointSeg(sp, H.s0, H.s1) < 14) return { t: 'opmove', oid: so.o.oid }; }
-    if (S.sel && S.sel.wall != null && App.wallHandle) { const h = App.wallHandle; if (G.dist(h, sp) < 24 || G.distPointSeg(sp, h.s0, h.s1) < 11) return { t: 'wmove', id: S.sel.id, i: S.sel.wall }; }
-    if (sel && sel.pts && !sel.locked && S.sel && !S.sel.oid && S.sel.wall == null) {
+    if (S.mode !== 'deco' && S.sel && S.sel.wall != null && App.wallHandle) { const h = App.wallHandle; if (G.dist(h, sp) < 24 || G.distPointSeg(sp, h.s0, h.s1) < 11) return { t: 'wmove', id: S.sel.id, i: S.sel.wall }; }
+    if (S.mode !== 'deco' && sel && sel.pts && !sel.locked && S.sel && !S.sel.oid && S.sel.wall == null) {
       const rh = S.tool === 'select' && App.resize.hit(sel, sp); if (rh) return { t: 'resize', id: sel.id, h: rh }; // poignées de taille d'abord (le mur central d'un U est près du centre)
       if (S.tool === 'select' && App.moveHandle && G.dist(sp, App.moveHandle) < 20) return { t: 'move', id: sel.id };
       if (!App.resize.active(sel)) { let bi = -1, bd = 16; for (let i = 0; i < sel.pts.length; i++) { const d = G.dist(App.w2s(sel.pts[i]), sp); if (d < bd) { bd = d; bi = i; } } if (bi >= 0) return { t: 'vertex', id: sel.id, i: bi }; } // le point le plus proche (deux points peuvent être à quelques pixels)
       if (S.tool === 'select' && ['meuble', 'poteau', 'forme', 'escalier'].includes(sel.kind) && G.pointInPoly(w, sel.pts)) return { t: 'move', id: sel.id };
     }
+    if (S.mode === 'deco') { const hw = hitWall(sp); if (hw) return hw; const r = App.deco && App.deco.hitRoom(w); return r ? { t: 'shape', id: r.id } : null; } // peinture : un mur ou une pièce, rien d'autre
     const ho = S.mode !== 'mobilier' && S.mode !== 'elec' ? hitOpening(sp, w) : null; if (ho && ho.d <= 7) return ho;
     for (const l of App.labelRects) if (G.dist(l, sp) < l.r) return { t: l.ang ? 'angle' : 'dim', id: l.id, i: l.i, x: l.x, y: l.y };
     const elecOn = S.layers.elec || S.mode === 'elec';

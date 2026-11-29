@@ -344,7 +344,7 @@
   };
 
   const buildOpening = (B, r, I, W, nin) => {
-    const { o, g, sill, top, depth, tw, lib } = I, out = G.mul(nin, -1), p0 = g.p0, p1 = g.p1, WALL = PH ? paintCol(r) : st.C.wall;
+    const { o, g, sill, top, depth, tw, lib } = I, out = G.mul(nin, -1), p0 = g.p0, p1 = g.p1, WALL = PH ? hexLin(wallHex(r, o.wall)) : st.C.wall;
     ln(P3(p0, sill), P3(p0, top)); ln(P3(p1, sill), P3(p1, top)); if (top < App.feat.ceiling(r) * 10 - 1) ln(P3(p0, top), P3(p1, top)); if (sill > 0) ln(P3(p0, sill), P3(p1, sill));
     const mine = !tw || String(o.oid) < String(tw.o.oid);
     if (mine && depth > 5) {
@@ -438,6 +438,7 @@
   V.wood = () => (S.p.render && S.p.render.wood) || '#b98b5a';
   const nameOf = (list, hex) => { const f = list.find((x) => x[1].toLowerCase() === String(hex || '').toLowerCase()); return f ? f[0] : null; };
   const paintHex = (r) => (r && r.paint && r.paint.hex) || V.PAINT0;
+  const wallHex = (r, i) => (r && r.wallPaint && r.wallPaint[i] && r.wallPaint[i].hex) || paintHex(r); // teinte propre à un mur (onglet Déco), sinon celle de la pièce
   const paintCol = (r) => hexLin(paintHex(r));
   const MATS = { noir: '#2a2a2c', acier: '#a4a6a9', blanc: '#f2f1ec', bois: '#c09a6e' }; // matières propres à une partie d'un meuble (pieds, tiroir…)
   const furnCol = (s) => {
@@ -544,11 +545,12 @@
         const W = App.ops.wall(r, i); if (W.el < 1) continue;
         let nin = W.nin; if (!G.pointInPoly(G.add(G.lerp(W.a, W.b, 0.5), G.mul(nin, 15)), r.pts)) nin = G.mul(nin, -1);
         const ops = (r.openings || []).filter((o) => o.wall === i).map((o) => opInfo(r, o, Hc, nin)).filter(Boolean);
-        const us = uniq([0, W.el, ...ops.flatMap((o) => [o.u0, o.u1])], 0, W.el), vs = uniq([0, Hc, ...ops.flatMap((o) => [o.sill, o.top])], 0, Hc);
+        const zs = PH ? (r.paintZones || []).filter((z) => z.wall === i) : [], wcI = PH ? hexLin(wallHex(r, i)) : wc; // zones peintes : le mur est découpé à leurs bords
+        const us = uniq([0, W.el, ...ops.flatMap((o) => [o.u0, o.u1]), ...zs.flatMap((z) => [z.u0, z.u1])], 0, W.el), vs = uniq([0, Hc, ...ops.flatMap((o) => [o.sill, o.top]), ...zs.flatMap((z) => [z.z0, z.z1])], 0, Hc);
         for (let a = 0; a < us.length - 1; a++) for (let b = 0; b < vs.length - 1; b++) {
           const um = (us[a] + us[a + 1]) / 2, vm = (vs[b] + vs[b + 1]) / 2; if (ops.some((o) => um > o.u0 && um < o.u1 && vm > o.sill && vm < o.top)) continue;
-          const pa = G.add(W.a, G.mul(W.d, us[a])), pb = G.add(W.a, G.mul(W.d, us[a + 1]));
-          quad(B, P3(pa, vs[b]), P3(pb, vs[b]), P3(pb, vs[b + 1]), P3(pa, vs[b + 1]), H3(nin), wc);
+          const pa = G.add(W.a, G.mul(W.d, us[a])), pb = G.add(W.a, G.mul(W.d, us[a + 1])), zc = zs.filter((z) => um > z.u0 && um < z.u1 && vm > z.z0 && vm < z.z1).pop();
+          quad(B, P3(pa, vs[b]), P3(pb, vs[b]), P3(pb, vs[b + 1]), P3(pa, vs[b + 1]), H3(nin), zc ? hexLin(zc.hex) : wcI);
         }
         ln(P3(W.a, 0), P3(W.b, 0)); if (!sl.length) ln(P3(W.a, Hc), P3(W.b, Hc));
         const Wp = App.ops.wall(r, (i - 1 + n) % n); if (Math.abs(G.cross(Wp.d, W.d)) > 0.1 || G.dot(Wp.d, W.d) < 0) ln(P3(W.a, 0), P3(W.a, sl.length ? Math.min(Hc, ...sl.filter((z) => z.inside(W.a)).map((z) => z.hAt(W.a))) : Hc));
@@ -1067,7 +1069,7 @@
     return `Lumière : ${d >= 0.08 ? 'soirée, ciel bleu sombre derrière les fenêtres' : 'nuit noire derrière les fenêtres'}, la pièce éclairée par ses luminaires seulement.${lamps || ' Aucun luminaire allumé : pénombre.'}`;
   };
   V.prompt = () => { // prompt d'image fidèle à la capture : géométrie figée, matériaux et lumière décrits
-    const r = st.pos && roomAt(st.pos), ph = paintHex(r), pn = nameOf(V.PAINTS, ph), wn = nameOf(V.WOODS, V.wood());
+    const r = st.pos && roomAt(st.pos), ph = paintHex(r), pn = (r && r.paint && r.paint.name && (r.paint.ref ? r.paint.name + ' (Unikalo ' + r.paint.ref + ')' : r.paint.name)) || nameOf(V.PAINTS, ph), wn = nameOf(V.WOODS, V.wood());
     const sol = r && r.parquet === false ? 'carrelage clair 60 × 60 cm' : `parquet en lames, teinte ${(wn || 'chêne naturel').toLowerCase()}`;
     return [`Transforme cette image 3D en photographie d'intérieur réaliste${r && r.name ? ` (${r.name.toLowerCase()})` : ''}.`,
       "Garde exactement le même cadrage, la même perspective et la même géométrie : murs, plafond, portes, fenêtres, escalier et meubles restent à leur place, avec leurs proportions. N'ajoute et ne retire aucun meuble ni aucune ouverture.",

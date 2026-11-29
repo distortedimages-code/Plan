@@ -5,7 +5,7 @@
   const ui = (App.ui = {});
   const LOCK = '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>';
   const UNLOCK = '<svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7"/><path d="M5 7V5a3 3 0 0 1 6 0"/></svg>';
-  const TABS = [['pieces', 'Plan'], ['calepinage', 'Calepinage'], ['mobilier', 'Mobilier'], ['elec', 'Électricité', 'Élec.'], ['import', 'Importer', 'Import'], ['projet', 'Projet']];
+  const TABS = [['pieces', 'Plan'], ['calepinage', 'Calepinage'], ['mobilier', 'Mobilier'], ['elec', 'Électricité', 'Élec.'], ['deco', 'Déco'], ['import', 'Importer', 'Import'], ['projet', 'Projet']];
   const KIND = { piece: 'Pièce', meuble: 'Meuble', poteau: 'Poteau', exclusion: 'Zone sans parquet', escalier: 'Escalier', plafond: 'Zone de plafond bas', forme: 'Forme' };
   const wallName = (i, n) => String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + ((i + 1) % n) % 26);
   const num = (v) => { const x = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return isFinite(x) ? x : null; };
@@ -94,7 +94,7 @@
     $('tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { S.sel = null; ui.setTab(b.dataset.tab); if ($('sheet').dataset.h === 'min') ui.sheet('half'); App.render(); } };
     const panel = $('panel');
     panel.addEventListener('click', onPanelClick); panel.addEventListener('change', onPanelChange);
-    panel.addEventListener('input', (e) => { const t = e.target; if (t.dataset.live === 'libq') { ui.libQ = t.value; ui.libFilter(); return; } if (t.dataset.live === 'name' && App.selected()) { App.selected().name = t.value; App.render(); } if (t.dataset.live === 'bgop') { const v = +t.value / 100; App.setBgOpacity(v); panel.querySelectorAll('[data-bgop-v]').forEach((x) => { x.textContent = Math.round(v * 100) + ' %'; }); panel.querySelectorAll('input[data-live=bgop]').forEach((x) => { if (x !== t) x.value = t.value; }); } });
+    panel.addEventListener('input', (e) => { const t = e.target; if (t.dataset.live === 'dcq' && App.deco) { App.deco.filter(t.value); return; } if (t.dataset.live === 'libq') { ui.libQ = t.value; ui.libFilter(); return; } if (t.dataset.live === 'name' && App.selected()) { App.selected().name = t.value; App.render(); } if (t.dataset.live === 'bgop') { const v = +t.value / 100; App.setBgOpacity(v); panel.querySelectorAll('[data-bgop-v]').forEach((x) => { x.textContent = Math.round(v * 100) + ' %'; }); panel.querySelectorAll('input[data-live=bgop]').forEach((x) => { if (x !== t) x.value = t.value; }); } });
     // poignée du panneau
     const grip = $('grip'); let gy = null, gh = 0;
     grip.addEventListener('pointerdown', (e) => { gy = e.clientY; gh = $('sheet').getBoundingClientRect().height; grip.setPointerCapture(e.pointerId); });
@@ -118,7 +118,7 @@
 
   const dropPending = () => { if (S.pending && App.walls) App.walls.cancel(true); };
   ui.setMode = (m) => {
-    dropPending(); if (App.sketch) App.sketch.cancel(true); S.mode = m; const tab = { plan: 'pieces', mobilier: 'mobilier', calepinage: 'calepinage', elec: 'elec' }[m];
+    dropPending(); if (App.sketch) App.sketch.cancel(true); S.mode = m; const tab = { plan: 'pieces', mobilier: 'mobilier', calepinage: 'calepinage', elec: 'elec', deco: 'deco' }[m];
     if (S.tool === 'elec' && m !== 'elec') ui.setTool('select');
     S.sel = null; ui.setTab(tab); App.render();
   };
@@ -398,6 +398,7 @@
 
   function renderPanel() {
     const panel = $('panel'); const sel = App.selected();
+    if (S.tab === 'deco' && App.deco) { panel.innerHTML = App.deco.panel(); App.deco.bind(panel); return; }
     let html = '';
     if (sel && S.sel.oid && App.ops.selected()) html = App.ctx.inspOpening();
     else if (sel && S.sel.wall != null && sel.pts && S.sel.wall < sel.pts.length) html = App.ctx.inspWall();
@@ -677,6 +678,7 @@
   /* ---------- clics ---------- */
   async function onPanelClick(e) {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v; const s = App.selected();
+    if (a.startsWith('dc-') && App.deco) { App.deco.act(a, v, b); return; }
     switch (a) {
       case 'tab': ui.setTab(v); break;
       case 'mode': ui.setMode(v); break;
@@ -794,6 +796,7 @@
   function onPanelChange(e) {
     const t = e.target, c = t.dataset.c; if (!c) return; const s = App.selected();
     const val = t.type === 'checkbox' ? t.checked : t.value;
+    if (c.startsWith('dc-') && App.deco) { App.deco.change(c, val, t); return; }
     if (c === 'name') { App.mutate(() => { s.name = val; }); return; }
     if (c === 'pname') { App.mutate((P) => { P.name = val; }); return; }
     if (c === 'kind') { App.mutate(() => { s.kind = val; if (val === 'escalier') s.stair = s.stair || { dir: 'monte' }; }); return; }
