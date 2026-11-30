@@ -148,6 +148,7 @@
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
     F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
     F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
+    F('trep', 'Salle de bain', 'Table à repasser 158 × 45 cm avec repose-fer', 158, 45, { short: 'Table à repasser', m: 'trep', ref: 'plateau ≈ 120 × 42 cm · repose-fer à grille · pieds en X à patins · hauteur réglable (95 cm sur la photo)' }),
     F('pana150', 'Salle de bain', 'Panier à linge bambou PANA ECO 150 L, 2 compartiments (60 × 40 × 63)', 60, 40, { short: 'Panier bambou 150 L', m: 'pana', H: 630, ref: 'bambou, sac en tissu amovible à 2 compartiments · couvercle · poignées en corde' }),
     F('pana104', 'Salle de bain', 'Panier à linge bambou PANA ECO 104 L (52 × 32 × 63)', 52, 32, { short: 'Panier bambou 104 L', m: 'pana', H: 630, ref: 'bambou, sac en tissu amovible · couvercle · poignées en corde' }),
     F('pana72', 'Salle de bain', 'Panier à linge bambou PANA ECO 72 L (40 × 30 × 60)', 40, 30, { short: 'Panier bambou 72 L', m: 'pana', H: 600, ref: 'bambou, sac en tissu amovible · couvercle · poignées en corde' }),
@@ -353,6 +354,27 @@
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
     romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
+    trep: (w, d, M, it, sh) => { /* table à repasser : plateau en pointe sur housse, repose-fer à grille au bout, pieds en X (tube double + barre) sur patins ; hauteur réglable, repose-fer à droite ou à gauche */
+      const c = PL.trepCfg(sh), CV = PL.TREP.find((x) => x[0] === c.col)[2], BK = '#232325', RB = '#141414', TR = '#38393b', WR = '#58595c', H = c.h * 10, cv = d / 2, BL = Math.min(1220, w - 340), BW = Math.min(210, d / 2 - 12), RC = 40; M.h = H;
+      const hw = (u, b) => (u < 650 ? b * Math.sqrt(Math.max(0, 1 - Math.pow(1 - u / 650, 2.2))) : u > BL - RC ? b - RC + Math.sqrt(Math.max(0, RC * RC - (u - BL + RC) ** 2)) : b);
+      const us = []; for (let k = 0; k <= 16; k++) us.push(650 * (1 - Math.cos((k / 16) * Math.PI / 2))); for (let k = 0; k <= 6; k++) us.push(BL - RC + RC * Math.sin((k / 6) * Math.PI / 2));
+      const side = (b, sg, u0, u1) => us.filter((u) => u >= u0 && u <= u1).map((u) => [u, cv + sg * hw(u, b)]);
+      const board = (b, u0, u1) => { const top = side(b, 1, u0, u1), bot = side(b, -1, u0, u1).reverse(); if (u0 < 1) bot.pop(); return top.concat(bot); };
+      M.solids.push({ pts: board(BW, 0, BL), z0: H - 26, z1: H, round: true, col: CV }, { pts: board(BW - 14, 14, BL - 10), z0: H - 46, z1: H - 26, round: true, col: BK }); /* housse et plateau métal */
+      const ru0 = BL - 30, ru1 = w - 6, rv = Math.min(168, BW - RC + 2);
+      M.solids.push({ pts: rrect(BL - 20, cv - rv + 18, w - 40, cv + rv - 18, 30), z0: H - 64, z1: H - 44, round: true, col: TR }, { pts: rrect(BL + 40, cv - rv + 50, w - 80, cv + rv - 50, 24), z0: H - 44, z1: H - 40, round: true, col: '#4a4b4e' }); /* repose-fer */
+      M.solids.push({ pts: rect(ru0, cv - rv, ru1, cv - rv + 6), z0: H - 14, z1: H - 8, col: WR }, { pts: rect(ru0, cv + rv - 6, ru1, cv + rv), z0: H - 14, z1: H - 8, col: WR }, { pts: rect(ru1, cv - rv, w, cv + rv), z0: H - 14, z1: H - 8, col: WR }, { pts: rect(w - 6, cv - rv, w, cv - rv + 6), z0: H - 52, z1: H - 14, col: WR }, { pts: rect(w - 6, cv + rv - 6, w, cv + rv), z0: H - 52, z1: H - 14, col: WR }); /* grille */
+      const L = 1050, zt = H - 48, vz = zt - 18, hx = Math.sqrt(Math.max(0, L * L - vz * vz)), uA = 480, uB = 850, fA = Math.min(w - 40, uA + hx), fB = Math.max(40, uB - hx);
+      const leg = (uf, ut, v0, v1) => M.slabs.push({ face: [[uf - 12, 10], [uf + 12, 10], [ut + 12, zt], [ut - 12, zt]], v0, v1, col: BK });
+      leg(fA, uA, cv - 56, cv - 36); leg(fA, uA, cv + 36, cv + 56); leg(fB, uB, cv - 16, cv + 16); /* pieds en X */
+      const ix = (() => { const a1 = (zt - 18) / (uA - fA), a2 = (zt - 18) / (uB - fB), u = (a1 * fA - a2 * fB) / (a1 - a2); return [u, 18 + a1 * (u - fA)]; })();
+      M.slabs.push({ face: ell(ix[0], ix[1], 9, 9, 10), v0: cv - 62, v1: cv + 62, round: true, col: '#6d6e71' }); /* axe */
+      for (const ut of [uA, uB]) M.slabs.push({ face: ell(ut, zt - 4, 10, 10, 10), v0: cv - 62, v1: cv + 62, round: true, col: BK });
+      for (const uf of [fA, fB]) M.slabs.push({ face: ell(uf, 16, 14, 14, 12), v0: 30, v1: d - 30, round: true, col: BK }, { face: ell(uf, 18, 18, 18, 12), v0: 0, v1: 42, round: true, col: RB }, { face: ell(uf, 18, 18, 18, 12), v0: d - 42, v1: d, round: true, col: RB }); /* patins */
+      const top = side(BW, 1, 0, BL), bot = side(BW, -1, 0, BL).reverse(); bot.pop(); M.outline = top.concat([[w, cv + rv], [w, cv - rv]], bot);
+      M.plan.push({ pts: rect(BL - 20, cv - rv + 18, w - 40, cv + rv - 18) }); for (const uf of [fA, fB]) M.plan.push({ pts: rect(uf - 15, 0, uf + 15, d), dash: true });
+      if (c.side === 'g') mirrorU(M, w);
+    },
     pana: (w, d, M, it, sh) => { /* panier PANA ECO : lattes de bambou, liseré brun, sac blanc rabattu sur le bord (2 compartiments au-delà de 50 cm), poignées en corde, couvercle à charnière qui s'ouvre d'un toucher */
       const c = PL.panaCfg(sh), T = PL.PANA.find((x) => x[0] === c.col), B = T[2], TR = T[3], WL = '#f0eee8', RP = '#ece8de', H = (it.H || 630) - 18, sw = 20; M.h = H + 18;
       let seed = 3; const jit = () => { seed = (seed * 9301 + 49297) % 233280; const k = 1 + (seed / 233280 - 0.5) * 0.12; return '#' + [1, 3, 5].map((q) => Math.min(255, Math.round(parseInt(B.slice(q, q + 2), 16) * k)).toString(16).padStart(2, '0')).join(''); };
@@ -1621,6 +1643,8 @@
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.TREP = [['beige', 'Beige', '#dbd1bf'], ['gris', 'Gris clair', '#bfc1c3'], ['anthra', 'Anthracite', '#4b4d51']];
+  PL.trepCfg = (sh) => { const t = (sh && sh.trep) || {}; return { h: [80, 85, 90, 95, 100].includes(+t.h) ? +t.h : 95, side: t.side === 'g' ? 'g' : 'd', col: PL.TREP.some((x) => x[0] === t.col) ? t.col : 'beige' }; };
   PL.PANA = [['naturel', 'Naturel', '#d6b47b', '#5d3b25'], ['gris', 'Gris', '#8e8d89', '#4f4f4d'], ['noir', 'Noir', '#302e2c', '#1c1c1c'], ['blanc', 'Blanc', '#ebe7dd', '#a39d93'], ['grisclair', 'Gris clair', '#c5c3bd', '#85847f'], ['marron', 'Marron foncé', '#5c4332', '#36261b']];
   PL.panaCfg = (sh) => ({ col: PL.PANA.some((x) => x[0] === (sh && sh.pana && sh.pana.col)) ? sh.pana.col : 'naturel' });
   PL.retCfg = (sh) => ({ fils: sh && sh.ret && +sh.ret.fils === 5 ? 5 : 4 });
