@@ -486,6 +486,8 @@
     if (it.m === 'neo') return hexLin('#f4f4f2'); /* acrylique blanc */
     if (it.m === 'washer' || it.m === 'dryer') return hexLin('#f5f5f3'); /* tôle laquée blanche */
     if (it.m === 'haier') return hexLin('#f4f4f2');
+    if (it.m === 'valberg') return hexLin('#f5f5f3');
+    if (it.m === 'romo' || it.m === 'romobot') return hexLin('#3a3d41');
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
     if (it.m === 'paxk') return hexLin(PL.PAX.col.find((x) => x[0] === PL.paxCfg(s, it).col)[2]);
     if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');

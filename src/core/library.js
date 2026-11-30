@@ -124,6 +124,7 @@
     F('prima-evier80', 'Cuisine', 'Meuble sous-évier Primalight 80, 2 portes (Castorama)', 80, 57, { short: 'Sous-évier 80', m: 'prima', pr: 'evier80', ref: 'H 86 sans plan · P 57 · 1 étagère · reçoit un évier à poser de 80' }),
     F('prima-haut60', 'Cuisine', 'Meuble haut Primalight 60, 1 porte (Castorama)', 60, 34.6, { short: 'Haut 60', m: 'prima', pr: 'haut60', ceil: true, ref: 'H 60 · P 34,6 · à fixer au mur, hauteur de pose réglable' }),
     // leroymerlin.fr : évier Primagran Riga 80 XXL en granit, 78 × 50, bac 74 × 39 × 20, à poser sur un meuble de 80 (découpe 76 × 48)
+    F('valberg238', 'Cuisine', 'Congélateur armoire Valberg UF 238 E W625C, 238 L', 59.5, 63.2, { short: 'Congélateur Valberg', m: 'valberg', ref: '172,2 × 59,5 × 63,2 cm · froid ventilé, dégivrage automatique · porte réversible' }),
     F('haun518', 'Cuisine', 'Congélateur encastrable Haier UP 55 Série 6, 200 L (HAUN518EW)', 54, 54.5, { short: 'Congélateur Haier', m: 'haier', ref: '54 × 54,5 × 176,9 cm · Total No Frost · 9 tiroirs transparents · porte réversible' }),
     F('riga80', 'Cuisine', 'Évier granit Primagran Riga 78 × 50, 1 bac (à poser sur meuble 80)', 78, 50, { short: 'Évier Riga', m: 'riga', put: true, ref: 'bac 74 × 39 × 20 cm · granit · bonde Ø 90 · se pose sur le sous-évier 80' }),
     // meubles vasque suspendus (cotes type Godmorgon : caisson 47 cm de profondeur, plan vasque 49 cm, dessus à 86 cm)
@@ -145,6 +146,8 @@
     F('vitre-douche', 'Salle de bain', 'Vitre de douche fixe 70 × 200', 70, 3, { short: 'Vitre', m: 'vitre', ref: 'verre 8 mm · longueur réglable' }),
     F('bristol80', 'Salle de bain', 'Paroi de douche fixe Bristol 80 × 195, verre 8 mm (Sklum)', 80, 3, { short: 'Paroi Bristol', m: 'vitre', vg: { H: 1950, prof: 25, bar: 19, sizes: [80, 90, 100, 120], bars: [60, 80, 90, 100, 120], bar0: 90 }, ref: 'verre trempé 8 mm anticalcaire · profilé mural et barre 1,9 × 1,9 cm (120 cm max)' }),
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
+    F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
+    F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
     F('etendoir100', 'Salle de bain', 'Étendoir mural rabattable 100 cm, 6 m de séchage (KROMS)', 100, 50, { short: 'Étendoir mural 100', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 100 × 10,5 cm, ouvert 50 cm' }),
     F('etendoir80', 'Salle de bain', 'Étendoir mural rabattable 80 cm (KROMS)', 80, 50, { short: 'Étendoir mural 80', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 80 × 10,5 cm, ouvert 50 cm' }),
     F('bosch-s4', 'Salle de bain', 'Lave-linge Bosch Série 4, 9 kg (WGG04409FR)', 59.8, 63.2, { short: 'Lave-linge Bosch', m: 'washer', ref: '84,8 × 59,8 × 58,8 cm (63,2 hublot compris) · hublot 32 cm · kit de superposition' }),
@@ -342,6 +345,9 @@
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
     haier: (w, d, M, it, sh) => freezerHaier(w, d, M, sh),
+    valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
+    romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
+    romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
     etendoir: (w, d, M, it, sh) => { /* étendoir mural KROMS : rail et embouts fixes ; bras et barres = pièces animées (dépliage d'un toucher en visite 3D) */
       const col = PL.etdCfg(sh).col === 'noir' ? '#27282b' : '#f2f2f0', zt = PL.wallLampZ(sh, it.az0 || 170), Z0 = zt - 105, RD = 14, HV = d - 40, AL = Math.min(w / 2 - 2, HV), AT = 6, nb = 6;
       M.h = zt; M.fill = false; M.outline = rect(0, 0, w, d);
@@ -928,6 +934,44 @@
     M.doors = [{ side: c.ch, u0: 2, u1: 2 + L, v: 0, th: DT, z0: fac ? 24 : 22, z1: fac ? H + 6 : H - 2, col: DC, ex }];
     const hu = c.ch === 'g' ? 2 : 2 + L, sg = c.ch === 'g' ? 1 : -1, arc = []; for (let j = 0; j <= 12; j++) { const a = (j / 12) * Math.PI / 2; arc.push([hu + sg * Math.cos(a) * L, -Math.sin(a) * L]); }
     M.plan.push({ pts: rect(2, 0, 2 + L, DT) }, { pts: arc, open: true, dash: true }, { pts: [[hu, 0], [hu, -L]], open: true, dash: true }, { pts: rect(wt, F, w - wt, d - 60), dash: true });
+  }
+  /* congélateur armoire Valberg UF 238 E W625C : 1722 × 595 × 632 mm, 238 L, froid ventilé ; porte réversible animée, intérieur type (tiroirs et abattants) */
+  function freezerValberg(w, d, M, sh) {
+    const ch = sh && sh.vb && sh.vb.ch === 'g' ? 'g' : 'd', H = 1722, DT = 58, F = DT + 2, WH = '#f5f5f3', LI = '#eef0f1', wt = 45, iz0 = 120, iz1 = H - 80;
+    M.h = H; M.outline = rect(0, 0, w, d);
+    M.solids.push({ pts: rect(0, F, wt, d), z0: 15, z1: H, col: WH }, { pts: rect(w - wt, F, w, d), z0: 15, z1: H, col: WH }, { pts: rect(wt, F, w - wt, d), z0: iz1, z1: H, col: WH }, { pts: rect(wt, F, w - wt, d), z0: 15, z1: iz0, col: WH }, { pts: rect(wt, d - 70, w - wt, d), z0: iz0, z1: iz1, col: LI });
+    for (const [u, v] of [[50, F + 40], [w - 50, F + 40], [50, d - 50], [w - 50, d - 50]]) M.solids.push({ pts: ell(u, v, 16, 16, 10), z0: 0, z1: 15, col: '#5c5e61', round: true });
+    const zs = [iz0 + 8]; for (const hh of [190, 190, 190, 250, 250, 190]) zs.push(zs[zs.length - 1] + hh); /* 2 abattants en haut, tiroirs dessous (disposition type) */
+    zs.forEach((z, k) => { if (k === zs.length - 1) return; const zt = zs[k + 1] - 14, flap = k >= 4;
+      M.solids.push({ pts: rect(wt + 2, F + 10, w - wt - 2, d - 74), z0: z - 8, z1: z, col: '#dde3e6' });
+      if (flap) M.glass.push({ q: [[wt + 4, F + 14, z + 10], [w - wt - 4, F + 14, z + 10], [w - wt - 4, F + 14, zt], [wt + 4, F + 14, zt]], col: '#d6e6ee' });
+      else { M.solids.push({ pts: rect(wt + 10, F + 22, w - wt - 10, d - 80), z0: z, z1: z + 6, col: '#cfd8dd' }); M.glass.push({ q: [[wt + 8, F + 20, z], [w - wt - 8, F + 20, z], [w - wt - 8, F + 20, zt], [wt + 8, F + 20, zt]], col: '#d6e6ee' }); M.solids.push({ pts: rect(w / 2 - 70, F + 12, w / 2 + 70, F + 20), z0: zt - 26, z1: zt - 8, col: '#c3ced4' }); } });
+    const L = w - 4, ua = L - 32, ex = [{ pts: [[ua - 10, 0], [ua + 10, 0], [ua + 10, 34], [ua - 10, 34]], z0: 1000, z1: 1560, col: '#e9eae8' }, { pts: [[ua - 10, 0], [ua + 10, 0], [ua + 10, 12], [ua - 10, 12]], z0: 990, z1: 1010, col: '#d8d9d7' }, { pts: [[ua - 10, 0], [ua + 10, 0], [ua + 10, 12], [ua - 10, 12]], z0: 1550, z1: 1570, col: '#d8d9d7' }]; /* poignée verticale */
+    M.doors = [{ side: ch, u0: 2, u1: 2 + L, v: 0, th: DT, z0: 20, z1: H - 4, col: WH, ex }];
+    const hu = ch === 'g' ? 2 : 2 + L, sg = ch === 'g' ? 1 : -1, arc = []; for (let j = 0; j <= 12; j++) { const a = (j / 12) * Math.PI / 2; arc.push([hu + sg * Math.cos(a) * L, -Math.sin(a) * L]); }
+    M.plan.push({ pts: rect(2, 0, 2 + L, DT) }, { pts: arc, open: true, dash: true }, { pts: [[hu, 0], [hu, -L]], open: true, dash: true });
+  }
+  /* DJI Romo P : robot Ø 351 × 98 mm (capot transparent), station 425 × 453 × 440 mm à façade arrondie transparente, sur sa plaque de base */
+  function romoRobot(M, cu, cv, z, r) {
+    M.solids.push({ pts: ell(cu, cv, r - 6, r - 6, 32), z0: z + 12, z1: z + 70, col: '#34373b', round: true }, { pts: ell(cu, cv, r, r, 32), z0: z + 22, z1: z + 62, col: '#5a5e63', round: true }); /* châssis et pare-chocs */
+    M.solids.push({ pts: ell(cu, cv, r - 30, r - 30, 28), z0: z + 70, z1: z + 86, col: '#7d8a93', round: true }, { pts: ell(cu, cv - r * 0.15, r * 0.32, r * 0.22, 20), z0: z + 70, z1: z + 92, col: '#2b2e31', round: true }); /* mécanique sous le capot */
+    M.solids.push({ pts: ell(cu, cv - r + 26, 40, 9, 12), z0: z + 52, z1: z + 70, col: '#141618', round: true }); /* caméras avant */
+    const ring = ell(cu, cv, r - 8, r - 8, 24); for (let k = 0; k < ring.length; k++) { const a = ring[k], b = ring[(k + 1) % ring.length]; M.glass.push({ q: [[a[0], a[1], z + 70], [b[0], b[1], z + 70], [b[0], b[1], z + 98], [a[0], a[1], z + 98]], col: '#dbe6ec' }); } /* capot transparent */
+    M.plan.push({ pts: ell(cu, cv, r, r, 32) }, { pts: ell(cu, cv - r + 26, 40, 9, 12) });
+  }
+  function romoStation(w, d, M, sh) {
+    const H = 440, inR = !(sh && sh.romo && sh.romo.robot === false), dk = '#2e3033', lg = '#d6d9dc', fr = 150;
+    M.h = H;
+    const body = []; for (let k = 0; k <= 8; k++) { const a = Math.PI + (k / 8) * (Math.PI / 2); body.push([fr + Math.cos(a) * fr, fr + Math.sin(a) * fr]); } for (let k = 0; k <= 8; k++) { const a = 1.5 * Math.PI + (k / 8) * (Math.PI / 2); body.push([w - fr + Math.cos(a) * fr, fr + Math.sin(a) * fr]); } body.push([w, d], [0, d]); /* façade arrondie aux angles */
+    M.outline = rect(0, 0, w, d);
+    M.solids.push({ pts: rect(0, 0, w, d), z0: 0, z1: 12, col: dk }); /* plaque de base */
+    M.solids.push({ pts: rect(0, 60, 34, d), z0: 12, z1: 118, col: dk }, { pts: rect(w - 34, 60, w, d), z0: 12, z1: 118, col: dk }, { pts: rect(34, 380, w - 34, d), z0: 12, z1: 118, col: dk }, { pts: body, z0: 118, z1: 134, col: dk }); /* baie d'accueil du robot */
+    M.solids.push({ pts: rect(26, 250, w - 26, d - 16), z0: 134, z1: 428, col: '#4a4d52' }, { pts: rect(40, 46, w / 2 - 8, 250), z0: 140, z1: 396, col: '#a9bcc6' }, { pts: rect(w / 2 + 8, 46, w - 40, 250), z0: 140, z1: 380, col: '#8f9aa1' }, { pts: rect(w / 2 - 70, 120, w / 2 + 70, 250), z0: 300, z1: 420, col: '#c8ccd0' }); /* mécanique, réservoirs eau propre (4 L) et sale (3,2 L), sac à poussière */
+    M.solids.push({ pts: body, z0: 428, z1: H, col: lg }, { pts: rect(w / 2 - 60, d / 2 - 12, w / 2 + 60, d / 2 + 12), z0: H, z1: H + 6, col: '#b3b7bb' }); /* couvercle et poignée */
+    const fb = body.slice(0, 18); for (let k = 0; k < fb.length - 1; k++) { const a = fb[k], b = fb[k + 1]; M.glass.push({ q: [[a[0], a[1], 134], [b[0], b[1], 134], [b[0], b[1], 428], [a[0], a[1], 428]], col: '#dbe6ec' }); } /* façade transparente */
+    M.glass.push({ q: [[0, fr, 134], [0, d, 134], [0, d, 428], [0, fr, 428]], col: '#dbe6ec' }, { q: [[w, fr, 134], [w, d, 134], [w, d, 428], [w, fr, 428]], col: '#dbe6ec' });
+    M.plan.push({ pts: body });
+    if (inR) romoRobot(M, w / 2, 200, 12, 175);
   }
   /* lave-linge Bosch Série 4 WGG04409FR (84,8 × 59,8 × 58,8 cm hors hublot, hublot 32 cm blanc et gris foncé) et sèche-linge AEG Série 9000
      (85 × 59,6 cm, 66,3 cm porte comprise, bandeau et hublot noirs) ; le dessus du lave-linge reçoit le sèche-linge, avec ou sans kit de superposition */
