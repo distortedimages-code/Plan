@@ -148,6 +148,7 @@
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
     F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
     F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
+    F('panierlinge', 'Salle de bain', 'Panier à linge pliable sur roulettes, 60 L', 40, 31, { short: 'Panier à linge', m: 'panierl', ref: '40 × 31 × 50 cm · parois ajourées · 2 poignées · 4 roulettes à frein' }),
     F('retract4', 'Salle de bain', 'Étendoir rétractable mural 4 fils, jusqu\'à 3,2 m (Wakects)', 28, 250, { short: 'Étendoir rétractable', m: 'retract', ceil: true, az0: 180, ref: 'boîtier 28 × 6,2 × 5 cm, barre 27,5 cm · réglez la profondeur sur la distance jusqu\'au mur d\'en face' }),
     F('etendoir100', 'Salle de bain', 'Étendoir mural rabattable 100 cm, 6 m de séchage (KROMS)', 100, 50, { short: 'Étendoir mural 100', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 100 × 10,5 cm, ouvert 50 cm' }),
     F('etendoir80', 'Salle de bain', 'Étendoir mural rabattable 80 cm (KROMS)', 80, 50, { short: 'Étendoir mural 80', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 80 × 10,5 cm, ouvert 50 cm' }),
@@ -349,6 +350,18 @@
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
     romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
+    panierl: (w, d, M) => { /* panier à linge 40 × 31 × 50 cm : bac ajouré à rebord, plaque en façade, poignées en sangle sur les petits côtés, 4 roulettes */
+      const C = '#eeebe3', DOT = '#7d7f80', H = 500, Z0 = 60, t = 5, S = '#8c8e90'; M.h = H + 60;
+      M.solids.push({ pts: rect(4, 4, w - 4, 4 + t), z0: Z0, z1: H - 20, col: C }, { pts: rect(4, d - 4 - t, w - 4, d - 4), z0: Z0, z1: H - 20, col: C }, { pts: rect(4, 4, 4 + t, d - 4), z0: Z0, z1: H - 20, col: C }, { pts: rect(w - 4 - t, 4, w - 4, d - 4), z0: Z0, z1: H - 20, col: C }, { pts: rect(4, 4, w - 4, d - 4), z0: Z0, z1: Z0 + 12, col: C });
+      M.solids.push({ pts: rect(0, 0, w, d), holes: [rect(12, 12, w - 12, d - 12)], z0: H - 20, z1: H, col: C }); /* rebord */
+      M.slabs.push({ face: rect(w * 0.27, 392, w * 0.73, 440), v0: 1, v1: 4, col: '#f3f1ea' }); /* plaque en façade */
+      const dot = (pts, z) => M.solids.push({ pts, z0: z - 4.5, z1: z + 4.5, col: DOT });
+      for (let z = Z0 + 40; z <= H - 40; z += 28) { for (let u = 30; u <= w - 30; u += 26) { if (!(z > 380 && z < 452 && u > w * 0.25 && u < w * 0.75)) dot(rect(u - 4.5, 3, u + 4.5, 4.2), z); dot(rect(u - 4.5, d - 4.2, u + 4.5, d - 3), z); }
+        for (let v = 30; v <= d - 30; v += 26) { dot(rect(3, v - 4.5, 4.2, v + 4.5), z); dot(rect(w - 4.2, v - 4.5, w - 3, v + 4.5), z); } } /* parois ajourées */
+      for (const u of [-6, w + 1]) { M.solids.push({ pts: rect(u, 52, u + 5, 78), z0: H - 60, z1: H + 48, col: S }, { pts: rect(u, d - 78, u + 5, d - 52), z0: H - 60, z1: H + 48, col: S }, { pts: rect(u, 52, u + 5, d - 52), z0: H + 36, z1: H + 60, col: S }); } /* poignées */
+      for (const [u, v] of [[32, 30], [w - 32, 30], [32, d - 48], [w - 32, d - 48]]) M.slabs.push({ face: ell(u, 26, 26, 26, 18), v0: v, v1: v + 18, round: true, col: '#e4e2dc' }), M.solids.push({ pts: rect(u - 12, v - 2, u + 12, v + 20), z0: 42, z1: Z0, col: '#d8d6d0' }); /* roulettes */
+      M.plan.push({ pts: rect(12, 12, w - 12, d - 12) });
+    },
     retract: (w, d, M, it, sh) => { /* étendoir rétractable : boîtier au mur (v = d), barre à crochets sur le mur d'en face (v = 0), fils qui se déroulent d'un toucher en visite 3D */
       const c = PL.retCfg(sh), zc = PL.wallLampZ(sh, it.az0 || 180), col = '#f3f3f1', n = c.fils, HD = 62, hv = d - HD, R = 25, cu = (k) => 40 + (k * (w - 80)) / (n - 1);
       M.h = zc + R; M.fill = false; M.outline = rect(0, 0, w, d);
