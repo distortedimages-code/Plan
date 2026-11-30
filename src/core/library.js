@@ -124,6 +124,7 @@
     F('prima-evier80', 'Cuisine', 'Meuble sous-évier Primalight 80, 2 portes (Castorama)', 80, 57, { short: 'Sous-évier 80', m: 'prima', pr: 'evier80', ref: 'H 86 sans plan · P 57 · 1 étagère · reçoit un évier à poser de 80' }),
     F('prima-haut60', 'Cuisine', 'Meuble haut Primalight 60, 1 porte (Castorama)', 60, 34.6, { short: 'Haut 60', m: 'prima', pr: 'haut60', ceil: true, ref: 'H 60 · P 34,6 · à fixer au mur, hauteur de pose réglable' }),
     // leroymerlin.fr : évier Primagran Riga 80 XXL en granit, 78 × 50, bac 74 × 39 × 20, à poser sur un meuble de 80 (découpe 76 × 48)
+    F('haun518', 'Cuisine', 'Congélateur encastrable Haier UP 55 Série 6, 200 L (HAUN518EW)', 54, 54.5, { short: 'Congélateur Haier', m: 'haier', ref: '54 × 54,5 × 176,9 cm · Total No Frost · 9 tiroirs transparents · porte réversible' }),
     F('riga80', 'Cuisine', 'Évier granit Primagran Riga 78 × 50, 1 bac (à poser sur meuble 80)', 78, 50, { short: 'Évier Riga', m: 'riga', put: true, ref: 'bac 74 × 39 × 20 cm · granit · bonde Ø 90 · se pose sur le sous-évier 80' }),
     // meubles vasque suspendus (cotes type Godmorgon : caisson 47 cm de profondeur, plan vasque 49 cm, dessus à 86 cm)
     F('vasque60', 'Meubles vasque', 'Meuble vasque 60 (type Godmorgon)', 63, 49, { m: 'vasque' }), F('vasque', 'Meubles vasque', 'Meuble vasque 80 (type Godmorgon)', 83, 49, { m: 'vasque' }),
@@ -338,6 +339,7 @@
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh, it),
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
+    haier: (w, d, M, it, sh) => freezerHaier(w, d, M, sh),
     etag5: (w, d, M, it, sh) => { /* étagère Arrocco 50 × 31 × 183 : joues et dessus de 18 mm, socle en retrait de 7,7 cm, 5 cases de 32,9 cm, fond 3 mm */
       const col = PL.etagCfg(sh).col === 'noir' ? '#28292c' : '#f3f3f1', H = 1830, t = 18, P = 77, cs = (H - t - P - t - 4 * t) / 5; M.h = H;
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H, col }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H, col }, { pts: rect(t, 0, w - t, d), z0: H - t, z1: H, col }, { pts: rect(t, 22, w - t, 40), z0: 0, z1: P, col }, { pts: rect(t, 0, w - t, d - 6), z0: P, z1: P + t, col }, { pts: rect(t, d - 6, w - t, d - 3), z0: P + t, z1: H - t, col });
@@ -895,6 +897,26 @@
         M.plan.push({ pts: rect(u0, 0, u1, DT) }, { pts: arc, open: true, dash: true }, { pts: [[hu, 0], [hu, -L]], open: true, dash: true }); /* débattement de la porte */
       }
     }
+  }
+  /* congélateur encastrable Haier UP 55 Série 6 HAUN518EW : 540 × 545 × 1769 mm, Total No Frost, 9 tiroirs en plastique transparent,
+     commandes électroniques en haut de la cuve ; porte réversible (vantail animé dans la visite 3D), nue ou habillée d'une façade de meuble */
+  function freezerHaier(w, d, M, sh) {
+    const c = PL.haierCfg(sh), H = 1769, fac = c.facade !== 'appareil', FT = fac ? 18 : 0, DT = 26 + FT, WH = '#f4f4f2', LI = '#eef0f1', wt = 40, iz0 = 100, iz1 = H - 70, F = DT + 2;
+    M.h = H + (fac ? 6 : 0); M.outline = rect(0, 0, w, d);
+    M.solids.push({ pts: rect(0, F, wt, d), z0: 20, z1: H, col: WH }, { pts: rect(w - wt, F, w, d), z0: 20, z1: H, col: WH }, { pts: rect(wt, F, w - wt, d), z0: iz1, z1: H, col: WH }, { pts: rect(wt, F, w - wt, d), z0: 20, z1: iz0, col: WH }, { pts: rect(wt, d - 60, w - wt, d), z0: iz0, z1: iz1, col: LI }); /* cuve isolée, ouverte devant */
+    for (const [u, v] of [[60, d - 60], [w - 60, d - 60]]) M.solids.push({ pts: ell(u, v, 16, 16, 10), z0: 0, z1: 20, col: '#55575a', round: true });
+    M.solids.push({ pts: rect(wt, F, w - wt, F + 40), z0: iz1 - 40, z1: iz1, col: '#e4e6e8' }); M.slabs.push({ face: rect(w / 2 - 70, iz1 - 32, w / 2 + 70, iz1 - 10), v0: F - 1, v1: F, col: '#22303a' }); /* commandes électroniques */
+    const n = 9, slot = (iz1 - 50 - iz0) / n; /* 9 tiroirs transparents sur clayettes */
+    for (let k = 0; k < n; k++) { const z = iz0 + 8 + k * slot, zt = z + slot - 22;
+      M.solids.push({ pts: rect(wt + 2, F + 12, w - wt - 2, d - 64), z0: z - 8, z1: z, col: '#dfe4e7' }, { pts: rect(wt + 10, F + 22, w - wt - 10, d - 70), z0: z, z1: z + 6, col: '#cfd8dd' });
+      M.glass.push({ q: [[wt + 8, F + 20, z], [w - wt - 8, F + 20, z], [w - wt - 8, F + 20, zt], [wt + 8, F + 20, zt]], col: '#d6e6ee' }, { q: [[wt + 10, F + 22, z], [wt + 10, d - 70, z], [wt + 10, d - 70, zt - 30], [wt + 10, F + 22, zt - 30]], col: '#d6e6ee' }, { q: [[w - wt - 10, F + 22, z], [w - wt - 10, d - 70, z], [w - wt - 10, d - 70, zt - 30], [w - wt - 10, F + 22, zt - 30]], col: '#d6e6ee' });
+      M.solids.push({ pts: rect(w / 2 - 60, F + 14, w / 2 + 60, F + 22), z0: zt - 22, z1: zt - 6, col: '#c3ced4' }); } /* poignée moulée du tiroir */
+    const L = w - 4, ex = [], DC = fac ? PL.HAIER.facade.find((x) => x[0] === c.facade)[2] : WH;
+    if (fac && c.poignee === 'barre') { const ua = L - 50; ex.push({ pts: [[ua - 9, 0], [ua + 9, 0], [ua + 9, 30], [ua - 9, 30]], z0: 980, z1: 1380, col: '#b9bcbf' }); }
+    if (!fac) ex.push({ pts: [[L - 14, 0], [L - 4, 0], [L - 4, 8], [L - 14, 8]], z0: 60, z1: H - 60, col: '#e2e3e1' }); /* joint de porte d'appareil */
+    M.doors = [{ side: c.ch, u0: 2, u1: 2 + L, v: 0, th: DT, z0: fac ? 24 : 22, z1: fac ? H + 6 : H - 2, col: DC, ex }];
+    const hu = c.ch === 'g' ? 2 : 2 + L, sg = c.ch === 'g' ? 1 : -1, arc = []; for (let j = 0; j <= 12; j++) { const a = (j / 12) * Math.PI / 2; arc.push([hu + sg * Math.cos(a) * L, -Math.sin(a) * L]); }
+    M.plan.push({ pts: rect(2, 0, 2 + L, DT) }, { pts: arc, open: true, dash: true }, { pts: [[hu, 0], [hu, -L]], open: true, dash: true }, { pts: rect(wt, F, w - wt, d - 60), dash: true });
   }
   /* lave-linge Bosch Série 4 WGG04409FR (84,8 × 59,8 × 58,8 cm hors hublot, hublot 32 cm blanc et gris foncé) et sèche-linge AEG Série 9000
      (85 × 59,6 cm, 66,3 cm porte comprise, bandeau et hublot noirs) ; le dessus du lave-linge reçoit le sèche-linge, avec ou sans kit de superposition */
@@ -1501,6 +1523,8 @@
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.HAIER = { facade: [['appareil', 'Porte d\'appareil blanche', '#f4f4f2'], ['blanc', 'Façade blanche', '#f2f2f0'], ['gris', 'Façade gris', '#8d9093'], ['chene', 'Façade chêne', '#c9a77c'], ['noir', 'Façade noire', '#2c2c2e']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée']] };
+  PL.haierCfg = (sh) => { const t = (sh && sh.frz) || {}, ok = (k, v, d0) => (PL.HAIER[k].some((x) => x[0] === v) ? v : d0); return { facade: ok('facade', t.facade, 'appareil'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'g' ? 'g' : 'd' }; };
   PL.ETAG = { col: [['blanc', 'Blanc', '#f3f3f1'], ['noir', 'Noir', '#28292c']] };
   PL.etagCfg = (sh) => ({ col: sh && sh.etag && sh.etag.col === 'noir' ? 'noir' : 'blanc' });
   PL.WASH = { kit: [['kit', 'Kit de superposition'], ['tablette', 'Kit avec tablette'], ['sans', 'Sans kit']] };
