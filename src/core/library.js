@@ -148,6 +148,9 @@
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
     F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
     F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
+    F('pana150', 'Salle de bain', 'Panier à linge bambou PANA ECO 150 L, 2 compartiments (60 × 40 × 63)', 60, 40, { short: 'Panier bambou 150 L', m: 'pana', H: 630, ref: 'bambou, sac en tissu amovible à 2 compartiments · couvercle · poignées en corde' }),
+    F('pana104', 'Salle de bain', 'Panier à linge bambou PANA ECO 104 L (52 × 32 × 63)', 52, 32, { short: 'Panier bambou 104 L', m: 'pana', H: 630, ref: 'bambou, sac en tissu amovible · couvercle · poignées en corde' }),
+    F('pana72', 'Salle de bain', 'Panier à linge bambou PANA ECO 72 L (40 × 30 × 60)', 40, 30, { short: 'Panier bambou 72 L', m: 'pana', H: 600, ref: 'bambou, sac en tissu amovible · couvercle · poignées en corde' }),
     F('panierlinge', 'Salle de bain', 'Panier à linge pliable sur roulettes, 60 L', 40, 31, { short: 'Panier à linge', m: 'panierl', ref: '40 × 31 × 50 cm · parois ajourées · 2 poignées · 4 roulettes à frein' }),
     F('retract4', 'Salle de bain', 'Étendoir rétractable mural 4 fils, jusqu\'à 3,2 m (Wakects)', 28, 250, { short: 'Étendoir rétractable', m: 'retract', ceil: true, az0: 180, ref: 'boîtier 28 × 6,2 × 5 cm, barre 27,5 cm · réglez la profondeur sur la distance jusqu\'au mur d\'en face' }),
     F('etendoir100', 'Salle de bain', 'Étendoir mural rabattable 100 cm, 6 m de séchage (KROMS)', 100, 50, { short: 'Étendoir mural 100', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 100 × 10,5 cm, ouvert 50 cm' }),
@@ -350,6 +353,20 @@
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
     romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
+    pana: (w, d, M, it, sh) => { /* panier PANA ECO : lattes de bambou, liseré brun, sac blanc rabattu sur le bord (2 compartiments au-delà de 50 cm), poignées en corde, couvercle à charnière qui s'ouvre d'un toucher */
+      const c = PL.panaCfg(sh), T = PL.PANA.find((x) => x[0] === c.col), B = T[2], TR = T[3], WL = '#f0eee8', RP = '#ece8de', H = (it.H || 630) - 18, sw = 20; M.h = H + 18;
+      let seed = 3; const jit = () => { seed = (seed * 9301 + 49297) % 233280; const k = 1 + (seed / 233280 - 0.5) * 0.12; return '#' + [1, 3, 5].map((q) => Math.min(255, Math.round(parseInt(B.slice(q, q + 2), 16) * k)).toString(16).padStart(2, '0')).join(''); };
+      for (let u = 0; u < w - 1; u += sw) { const u1 = Math.min(w, u + sw); M.solids.push({ pts: rect(u, 0, u1, 8), z0: 30, z1: H - 70, col: jit() }, { pts: rect(u, d - 8, u1, d), z0: 30, z1: H - 70, col: jit() }); }
+      for (let v = 8; v < d - 9; v += sw) { const v1 = Math.min(d - 8, v + sw); M.solids.push({ pts: rect(0, v, 8, v1), z0: 30, z1: H - 70, col: jit() }, { pts: rect(w - 8, v, w, v1), z0: 30, z1: H - 70, col: jit() }); } /* lattes */
+      M.solids.push({ pts: rect(-2, -2, w + 2, d + 2), holes: [rect(6, 6, w - 6, d - 6)], z0: 0, z1: 30, col: TR }); for (const [u, v] of [[-2, -2], [w - 12, -2], [-2, d - 12], [w - 12, d - 12]]) M.solids.push({ pts: rect(u, v, u + 14, v + 14), z0: 30, z1: H - 70, col: TR }); /* liseré et angles */
+      M.solids.push({ pts: rect(-3, -3, w + 3, d + 3), holes: [rect(4, 4, w - 4, d - 4)], z0: H - 80, z1: H, col: WL }, { pts: rect(8, 8, w - 8, d - 8), z0: 40, z1: 52, col: WL }); /* sac rabattu et fond */
+      if (w >= 500) M.solids.push({ pts: rect(w / 2 - 2, 10, w / 2 + 2, d - 10), z0: 60, z1: H - 30, col: WL }); /* séparation des 2 compartiments */
+      for (const u of [-14, w + 4]) M.solids.push({ pts: rect(u, d / 2 - 75, u + 10, d / 2 - 63), z0: 400, z1: 480, col: RP }, { pts: rect(u, d / 2 + 63, u + 10, d / 2 + 75), z0: 400, z1: 480, col: RP }, { pts: rect(u, d / 2 - 75, u + 10, d / 2 + 75), z0: 388, z1: 402, col: RP }); /* poignées en corde */
+      const lid = [{ pts: rect(-2, -2, w + 2, 10), z0: H, z1: H + 18, col: TR }, { pts: rect(-2, d - 10, w + 2, d + 2), z0: H, z1: H + 18, col: TR }, { pts: rect(-2, 10, 10, d - 10), z0: H, z1: H + 18, col: TR }, { pts: rect(w - 10, 10, w + 2, d - 10), z0: H, z1: H + 18, col: TR }, { pts: rect(10, 10, w - 10, d - 10), z0: H, z1: H + 6, col: B }]; for (let u = 6; u < w - 7; u += sw) lid.push({ pts: rect(u, 4, Math.min(w - 6, u + sw), d - 4), z0: H + 2, z1: H + 19, col: jit() });
+      M.rack = [{ solids: lid, tilt: { from: [w / 2, d + 2], dir: [1, 0], z: H + 18, ang: Math.PI / 2 } }];
+      for (const q of lid) q.rk = true; M.solids.push(...lid); /* couvercle : pièce animée en visite, posé tel quel ailleurs */
+      M.plan.push({ pts: rect(6, 6, w - 6, d - 6) }); if (w >= 500) M.plan.push({ pts: [[w / 2, 10], [w / 2, d - 10]], open: true, dash: true });
+    },
     panierl: (w, d, M) => { /* panier à linge 40 × 31 × 50 cm : bac ajouré à rebord, plaque en façade, poignées en sangle sur les petits côtés, 4 roulettes */
       const C = '#eeebe3', DOT = '#7d7f80', H = 500, Z0 = 60, t = 5, S = '#8c8e90'; M.h = H + 60;
       M.solids.push({ pts: rect(4, 4, w - 4, 4 + t), z0: Z0, z1: H - 20, col: C }, { pts: rect(4, d - 4 - t, w - 4, d - 4), z0: Z0, z1: H - 20, col: C }, { pts: rect(4, 4, 4 + t, d - 4), z0: Z0, z1: H - 20, col: C }, { pts: rect(w - 4 - t, 4, w - 4, d - 4), z0: Z0, z1: H - 20, col: C }, { pts: rect(4, 4, w - 4, d - 4), z0: Z0, z1: Z0 + 12, col: C });
@@ -1604,6 +1621,8 @@
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.PANA = [['naturel', 'Naturel', '#d6b47b', '#5d3b25'], ['gris', 'Gris', '#8e8d89', '#4f4f4d'], ['noir', 'Noir', '#302e2c', '#1c1c1c'], ['blanc', 'Blanc', '#ebe7dd', '#a39d93'], ['grisclair', 'Gris clair', '#c5c3bd', '#85847f'], ['marron', 'Marron foncé', '#5c4332', '#36261b']];
+  PL.panaCfg = (sh) => ({ col: PL.PANA.some((x) => x[0] === (sh && sh.pana && sh.pana.col)) ? sh.pana.col : 'naturel' });
   PL.retCfg = (sh) => ({ fils: sh && sh.ret && +sh.ret.fils === 5 ? 5 : 4 });
   PL.etdCfg = (sh) => ({ col: sh && sh.etd && sh.etd.col === 'noir' ? 'noir' : 'blanc' });
   PL.HAIER = { facade: [['appareil', 'Porte d\'appareil blanche', '#f4f4f2'], ['blanc', 'Façade blanche', '#f2f2f0'], ['gris', 'Façade gris', '#8d9093'], ['chene', 'Façade chêne', '#c9a77c'], ['noir', 'Façade noire', '#2c2c2e']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée']] };

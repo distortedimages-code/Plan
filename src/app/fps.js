@@ -50,7 +50,7 @@
   };
   const outward = (poly, a, b) => { const d = G.norm(G.sub(b, a)); let o = { x: d.y, y: -d.x }; if (G.pointInPoly(G.add(G.lerp(a, b, 0.5), G.mul(o, 2)), poly)) o = G.mul(o, -1); return o; };
   /* prisme vertical : côtés, dessus (et dessous s'il décolle du sol), arêtes */
-  const prism = (B, poly, y0, y1, col, smooth, holes, nol) => {
+  const prism = (B, poly, y0, y1, col, smooth, holes, nol, bot) => { /* bot : face du dessous même au ras du sol (couvercle qui bascule) */
     const n = poly.length; if (n < 3 || y1 - y0 < 1) return; holes = (holes || []).filter((h) => h.length >= 3);
     const ring = (R, sg) => { // côtés d'un contour (sg −1 : un trou, faces tournées vers son intérieur)
       const m = R.length;
@@ -61,7 +61,7 @@
       if (smooth) for (const k of [0, Math.round(m / 4), Math.round(m / 2), Math.round((3 * m) / 4)]) ln(P3(R[k % m], y0), P3(R[k % m], y1));
     };
     ring(poly, 1); for (const h of holes) ring(h, -1);
-    fill(B, poly, holes, () => y1, [0, 1, 0], col); if (y0 > 5) fill(B, poly, holes, () => y0, [0, -1, 0], col);
+    fill(B, poly, holes, () => y1, [0, 1, 0], col); if (y0 > 5 || bot) fill(B, poly, holes, () => y0, [0, -1, 0], col);
   };
   /* demi-plan (Sutherland–Hodgman) : garde le côté dot(p − o, nr) ≥ 0 */
   const clip = (poly, o, nr) => { const out = []; const side = (p) => G.dot(G.sub(p, o), nr); for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], sa = side(a), sb = side(b); if (sa >= 0) out.push(a); if ((sa >= 0) !== (sb >= 0)) out.push(G.lerp(a, b, sa / (sa - sb))); } return out; };
@@ -153,6 +153,9 @@
         M.doors.forEach((q, k) => { const cd = q.side === 'd' ? G.mul(U, -1) : U; st.leafDefs.push({ kind: 'swing', furn: true, o: { oid: s.id + ':' + k }, self: s.id, into: FD.home || null, h0: f.at(q.side === 'd' ? q.u1 : q.u0, q.v), cd, od, L: q.u1 - q.u0, th: q.th, s: Math.sign(G.cross(cd, od)) || 1, A: Math.PI / 2, z0: ZO + q.z0, z1: ZO + q.z1, rgb: PH && q.col ? hexLin(q.col) : col, ex: (q.ex || []).map((e) => Object.assign({}, e, { z0: ZO + e.z0, z1: ZO + e.z1 })) }); }); }
       if (M.rack && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), hand = Math.sign(G.cross(G.sub(f.at(1, 0), o0), G.sub(f.at(0, 1), o0))) || 1; /* pièces mobiles (étendoir) : un seul toucher les déplie toutes */
         const parts = M.rack.map((p) => {
+          if (p.tilt) { const pv = f.at(p.tilt.from[0], p.tilt.from[1]), dw = G.norm(G.sub(f.at(p.tilt.from[0] + p.tilt.dir[0], p.tilt.from[1] + p.tilt.dir[1]), pv)), th = Math.atan2(dw.y, dw.x), hz = ZO + p.tilt.z; /* couvercle : pivote autour de sa charnière horizontale */
+            const sol = p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.rot(G.sub(f.at(u, v), pv), -th)), z0: ZO + q.z0 - hz, z1: ZO + q.z1 - hz, col: q.col })); let cy = 0, nn = 0; for (const q of sol) for (const pt of q.pts) { cy += pt.y; nn++; }
+            return { solids: sol, pv, th, hz, tilt: p.tilt.ang * (Math.sign(cy / (nn || 1)) || 1) }; }
           if (p.stretch) { const pv = f.at(p.stretch.from[0], p.stretch.from[1]), dw = G.norm(G.sub(f.at(p.stretch.from[0] + p.stretch.dir[0], p.stretch.from[1] + p.stretch.dir[1]), pv)), th = Math.atan2(dw.y, dw.x); /* fils qui se déroulent : géométrie dans l'axe du fil, étirée de 0 à 1 */
             return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.rot(G.sub(f.at(u, v), pv), -th)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, th, stretch: true }; }
           const pv = f.at(p.pivot[0], p.pivot[1]); return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.sub(f.at(u, v), pv)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, ang: (p.ang || 0) * hand, off: p.off ? G.sub(f.at(p.off[0], p.off[1]), o0) : null, dz: p.off ? p.off[2] || 0 : 0 }; });
@@ -493,6 +496,7 @@
     if (it.m === 'romo' || it.m === 'romobot') return hexLin('#3a3d41');
     if (it.m === 'retract') return hexLin('#f3f3f1');
     if (it.m === 'panierl') return hexLin('#eeebe3');
+    if (it.m === 'pana') return hexLin(PL.PANA.find((x) => x[0] === PL.panaCfg(s).col)[2]);
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
     if (it.m === 'paxk') return hexLin(PL.PAX.col.find((x) => x[0] === PL.paxCfg(s, it).col)[2]);
     if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');
@@ -744,7 +748,7 @@
     }
   };
   const leafApply = (D) => {
-    if (D.kind === 'rack') { const k = 1 - D.t; for (const p of D.parts) if (p.g && p.stretch) { p.g.rotation.y = p.th; p.g.scale.set(Math.max(0.002, D.t), 1, 1); p.g.position.set(p.pv.x / 1000, 0, -p.pv.y / 1000); } else if (p.g) { p.g.rotation.y = p.ang * k; p.g.position.set((p.pv.x + (p.off ? p.off.x * k : 0)) / 1000, (p.dz * k) / 1000, -(p.pv.y + (p.off ? p.off.y * k : 0)) / 1000); } if (D.mat) D.mat.color.setRGB(1, 1, 1); return; }
+    if (D.kind === 'rack') { const k = 1 - D.t; for (const p of D.parts) if (p.g && p.tilt != null) { p.g.rotation.order = 'YXZ'; p.g.rotation.y = p.th; p.g.rotation.x = p.tilt * D.t; p.g.position.set(p.pv.x / 1000, p.hz / 1000, -p.pv.y / 1000); } else if (p.g && p.stretch) { p.g.rotation.y = p.th; p.g.scale.set(Math.max(0.002, D.t), 1, 1); p.g.position.set(p.pv.x / 1000, 0, -p.pv.y / 1000); } else if (p.g) { p.g.rotation.y = p.ang * k; p.g.position.set((p.pv.x + (p.off ? p.off.x * k : 0)) / 1000, (p.dz * k) / 1000, -(p.pv.y + (p.off ? p.off.y * k : 0)) / 1000); } if (D.mat) D.mat.color.setRGB(1, 1, 1); return; }
     if (D.g) { if (D.kind === 'swing') D.g.rotation.y = D.s * D.t * D.A; else { const sh = G.mul(D.dir, D.t * D.W); D.g.position.set(sh.x / 1000, 0, -sh.y / 1000); } }
     if (D.seg) { const q = leafSeg(D, D.t); D.seg[0] = q[0]; D.seg[1] = q[1]; }
     const red = D.by && D.t > 0.005 && D.t >= D.lim - 0.002; /* arrêté contre un meuble ou un mur */
@@ -864,7 +868,7 @@
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
     for (const D of st.leafDefs) { /* un vantail = un pivot (sur ses paumelles) ou un rail, qui tourne ou glisse */
       if (D.kind === 'rack') { D.mat = PH ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts));
-        for (const p of D.parts) { const Bp = mk(), L0 = st.L; st.L = []; for (const q of p.solids) prism(Bp, q.pts, q.z0, q.z1, PH && q.col ? hexLin(q.col) : D.rgb); const LL = st.L; st.L = L0;
+        for (const p of D.parts) { const Bp = mk(), L0 = st.L; st.L = []; for (const q of p.solids) prism(Bp, q.pts, q.z0, q.z1, PH && q.col ? hexLin(q.col) : D.rgb, false, null, false, p.tilt != null); const LL = st.L; st.L = L0;
           const me = new T.Mesh(geo(Bp), D.mat); me.castShadow = me.receiveShadow = true; me.userData.leaf = D; const lgl = new T.BufferGeometry(); lgl.setAttribute('position', new T.Float32BufferAttribute(LL, 3)); const ll = new T.LineSegments(lgl, lines.material.clone()); ll.visible = lines.visible; st.leafLines.push(ll);
           p.g = new T.Group(); p.g.add(me, ll); grp.add(p.g); }
         leafApply(D); continue; }
