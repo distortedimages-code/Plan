@@ -152,7 +152,10 @@
       if (M.doors && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), U = G.norm(G.sub(f.at(1, 0), o0)), od = G.mul(G.norm(G.sub(f.at(0, 1), o0)), -1); /* portes de meuble : pivot sur la charnière, ouverture vers l'avant */
         M.doors.forEach((q, k) => { const cd = q.side === 'd' ? G.mul(U, -1) : U; st.leafDefs.push({ kind: 'swing', furn: true, o: { oid: s.id + ':' + k }, self: s.id, into: FD.home || null, h0: f.at(q.side === 'd' ? q.u1 : q.u0, q.v), cd, od, L: q.u1 - q.u0, th: q.th, s: Math.sign(G.cross(cd, od)) || 1, A: Math.PI / 2, z0: ZO + q.z0, z1: ZO + q.z1, rgb: PH && q.col ? hexLin(q.col) : col, ex: (q.ex || []).map((e) => Object.assign({}, e, { z0: ZO + e.z0, z1: ZO + e.z1 })) }); }); }
       if (M.rack && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), hand = Math.sign(G.cross(G.sub(f.at(1, 0), o0), G.sub(f.at(0, 1), o0))) || 1; /* pièces mobiles (étendoir) : un seul toucher les déplie toutes */
-        const parts = M.rack.map((p) => { const pv = f.at(p.pivot[0], p.pivot[1]); return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.sub(f.at(u, v), pv)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, ang: (p.ang || 0) * hand, off: p.off ? G.sub(f.at(p.off[0], p.off[1]), o0) : null, dz: p.off ? p.off[2] || 0 : 0 }; });
+        const parts = M.rack.map((p) => {
+          if (p.stretch) { const pv = f.at(p.stretch.from[0], p.stretch.from[1]), dw = G.norm(G.sub(f.at(p.stretch.from[0] + p.stretch.dir[0], p.stretch.from[1] + p.stretch.dir[1]), pv)), th = Math.atan2(dw.y, dw.x); /* fils qui se déroulent : géométrie dans l'axe du fil, étirée de 0 à 1 */
+            return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.rot(G.sub(f.at(u, v), pv), -th)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, th, stretch: true }; }
+          const pv = f.at(p.pivot[0], p.pivot[1]); return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.sub(f.at(u, v), pv)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, ang: (p.ang || 0) * hand, off: p.off ? G.sub(f.at(p.off[0], p.off[1]), o0) : null, dz: p.off ? p.off[2] || 0 : 0 }; });
         st.leafDefs.push({ kind: 'rack', furn: true, o: { oid: s.id + ':r' }, self: s.id, parts, rgb: col, t: 0, lim: 1, z0: 0, z1: 0 }); }
       for (const g of M.glass || []) { const Q = g.q.map(([u, v, z]) => P3(f.at(u, v), z)); if (GLS) { const c = hexLin(g.col || '#dfe9ea'); tri(GLS, Q[0], Q[1], Q[2], [0, 0, 1], c); tri(GLS, Q[0], Q[2], Q[3], [0, 0, 1], c); } for (let i = 0; i < 4; i++) ln(Q[i], Q[(i + 1) % 4]); } /* verre : transparent en mode Rendu, arêtes en mode Trait */
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
@@ -488,6 +491,7 @@
     if (it.m === 'haier') return hexLin('#f4f4f2');
     if (it.m === 'valberg') return hexLin('#f5f5f3');
     if (it.m === 'romo' || it.m === 'romobot') return hexLin('#3a3d41');
+    if (it.m === 'retract') return hexLin('#f3f3f1');
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
     if (it.m === 'paxk') return hexLin(PL.PAX.col.find((x) => x[0] === PL.paxCfg(s, it).col)[2]);
     if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');
@@ -739,7 +743,7 @@
     }
   };
   const leafApply = (D) => {
-    if (D.kind === 'rack') { const k = 1 - D.t; for (const p of D.parts) if (p.g) { p.g.rotation.y = p.ang * k; p.g.position.set((p.pv.x + (p.off ? p.off.x * k : 0)) / 1000, (p.dz * k) / 1000, -(p.pv.y + (p.off ? p.off.y * k : 0)) / 1000); } if (D.mat) D.mat.color.setRGB(1, 1, 1); return; }
+    if (D.kind === 'rack') { const k = 1 - D.t; for (const p of D.parts) if (p.g && p.stretch) { p.g.rotation.y = p.th; p.g.scale.set(Math.max(0.002, D.t), 1, 1); p.g.position.set(p.pv.x / 1000, 0, -p.pv.y / 1000); } else if (p.g) { p.g.rotation.y = p.ang * k; p.g.position.set((p.pv.x + (p.off ? p.off.x * k : 0)) / 1000, (p.dz * k) / 1000, -(p.pv.y + (p.off ? p.off.y * k : 0)) / 1000); } if (D.mat) D.mat.color.setRGB(1, 1, 1); return; }
     if (D.g) { if (D.kind === 'swing') D.g.rotation.y = D.s * D.t * D.A; else { const sh = G.mul(D.dir, D.t * D.W); D.g.position.set(sh.x / 1000, 0, -sh.y / 1000); } }
     if (D.seg) { const q = leafSeg(D, D.t); D.seg[0] = q[0]; D.seg[1] = q[1]; }
     const red = D.by && D.t > 0.005 && D.t >= D.lim - 0.002; /* arrêté contre un meuble ou un mur */

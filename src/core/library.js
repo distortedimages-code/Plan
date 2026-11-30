@@ -148,6 +148,7 @@
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
     F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
     F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
+    F('retract4', 'Salle de bain', 'Étendoir rétractable mural 4 fils, jusqu\'à 3,2 m (Wakects)', 28, 250, { short: 'Étendoir rétractable', m: 'retract', ceil: true, az0: 180, ref: 'boîtier 28 × 6,2 × 5 cm, barre 27,5 cm · réglez la profondeur sur la distance jusqu\'au mur d\'en face' }),
     F('etendoir100', 'Salle de bain', 'Étendoir mural rabattable 100 cm, 6 m de séchage (KROMS)', 100, 50, { short: 'Étendoir mural 100', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 100 × 10,5 cm, ouvert 50 cm' }),
     F('etendoir80', 'Salle de bain', 'Étendoir mural rabattable 80 cm (KROMS)', 80, 50, { short: 'Étendoir mural 80', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 80 × 10,5 cm, ouvert 50 cm' }),
     F('bosch-s4', 'Salle de bain', 'Lave-linge Bosch Série 4, 9 kg (WGG04409FR)', 59.8, 63.2, { short: 'Lave-linge Bosch', m: 'washer', ref: '84,8 × 59,8 × 58,8 cm (63,2 hublot compris) · hublot 32 cm · kit de superposition' }),
@@ -348,6 +349,17 @@
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
     romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
+    retract: (w, d, M, it, sh) => { /* étendoir rétractable : boîtier au mur (v = d), barre à crochets sur le mur d'en face (v = 0), fils qui se déroulent d'un toucher en visite 3D */
+      const c = PL.retCfg(sh), zc = PL.wallLampZ(sh, it.az0 || 180), col = '#f3f3f1', n = c.fils, HD = 62, hv = d - HD, R = 25, cu = (k) => 40 + (k * (w - 80)) / (n - 1);
+      M.h = zc + R; M.fill = false; M.outline = rect(0, 0, w, d);
+      M.solids.push({ pts: rect(15, hv, w, d), z0: zc - R, z1: zc + R, col }); /* boîtier */
+      for (const [dz, hw] of [[-20, 15], [-10, 22], [0, 25], [10, 22], [20, 15]]) M.solids.push({ pts: rect(0, d - HD / 2 - hw, 15, d - HD / 2 + hw), z0: zc + dz - 5, z1: zc + dz + 5, col: '#e9e9e7' }); /* molette « push to lock » */
+      M.slabs.push({ face: rect(w - 62, zc - 6, w - 26, zc + 8), v0: hv - 2, v1: hv, col: '#e7a6c6' }); /* bouton de blocage */
+      for (let k = 0; k < n; k++) M.slabs.push({ face: rect(cu(k) - 9, zc - 5, cu(k) + 9, zc + 5), v0: hv - 0.5, v1: hv, col: '#9a9c9e' }); /* sorties des fils */
+      M.solids.push({ pts: rect(2, 0, w - 2, 22), z0: zc - 10, z1: zc + 10, col }); for (let k = 0; k < n; k++) M.solids.push({ pts: rect(cu(k) - 7, 22, cu(k) + 7, 34), z0: zc - 6, z1: zc + 6, col }); /* barre et crochets */
+      M.rack = [{ solids: Array.from({ length: n }, (_, k) => ({ pts: rect(cu(k) - 2, 30, cu(k) + 2, hv), z0: zc - 2, z1: zc + 2, col: '#fbfbfb' })), stretch: { from: [w / 2, hv], dir: [0, -1] } }];
+      M.plan.push({ pts: rect(15, hv, w, d) }, { pts: rect(2, 0, w - 2, 22) }); for (let k = 0; k < n; k++) M.plan.push({ pts: [[cu(k), 34], [cu(k), hv]], open: true, dash: true });
+    },
     etendoir: (w, d, M, it, sh) => { /* étendoir mural KROMS : rail et embouts fixes ; bras et barres = pièces animées (dépliage d'un toucher en visite 3D) */
       const col = PL.etdCfg(sh).col === 'noir' ? '#27282b' : '#f2f2f0', zt = PL.wallLampZ(sh, it.az0 || 170), Z0 = zt - 105, RD = 14, HV = d - 40, AL = Math.min(w / 2 - 2, HV), AT = 6, nb = 6;
       M.h = zt; M.fill = false; M.outline = rect(0, 0, w, d);
@@ -1578,6 +1590,7 @@
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.retCfg = (sh) => ({ fils: sh && sh.ret && +sh.ret.fils === 5 ? 5 : 4 });
   PL.etdCfg = (sh) => ({ col: sh && sh.etd && sh.etd.col === 'noir' ? 'noir' : 'blanc' });
   PL.HAIER = { facade: [['appareil', 'Porte d\'appareil blanche', '#f4f4f2'], ['blanc', 'Façade blanche', '#f2f2f0'], ['gris', 'Façade gris', '#8d9093'], ['chene', 'Façade chêne', '#c9a77c'], ['noir', 'Façade noire', '#2c2c2e']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée']] };
   PL.haierCfg = (sh) => { const t = (sh && sh.frz) || {}, ok = (k, v, d0) => (PL.HAIER[k].some((x) => x[0] === v) ? v : d0); return { facade: ok('facade', t.facade, 'appareil'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'g' ? 'g' : 'd' }; };

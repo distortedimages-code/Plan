@@ -2406,6 +2406,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
     F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
     F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
+    F('retract4', 'Salle de bain', 'Étendoir rétractable mural 4 fils, jusqu\'à 3,2 m (Wakects)', 28, 250, { short: 'Étendoir rétractable', m: 'retract', ceil: true, az0: 180, ref: 'boîtier 28 × 6,2 × 5 cm, barre 27,5 cm · réglez la profondeur sur la distance jusqu\'au mur d\'en face' }),
     F('etendoir100', 'Salle de bain', 'Étendoir mural rabattable 100 cm, 6 m de séchage (KROMS)', 100, 50, { short: 'Étendoir mural 100', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 100 × 10,5 cm, ouvert 50 cm' }),
     F('etendoir80', 'Salle de bain', 'Étendoir mural rabattable 80 cm (KROMS)', 80, 50, { short: 'Étendoir mural 80', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 80 × 10,5 cm, ouvert 50 cm' }),
     F('bosch-s4', 'Salle de bain', 'Lave-linge Bosch Série 4, 9 kg (WGG04409FR)', 59.8, 63.2, { short: 'Lave-linge Bosch', m: 'washer', ref: '84,8 × 59,8 × 58,8 cm (63,2 hublot compris) · hublot 32 cm · kit de superposition' }),
@@ -2606,6 +2607,17 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
     romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
+    retract: (w, d, M, it, sh) => { /* étendoir rétractable : boîtier au mur (v = d), barre à crochets sur le mur d'en face (v = 0), fils qui se déroulent d'un toucher en visite 3D */
+      const c = PL.retCfg(sh), zc = PL.wallLampZ(sh, it.az0 || 180), col = '#f3f3f1', n = c.fils, HD = 62, hv = d - HD, R = 25, cu = (k) => 40 + (k * (w - 80)) / (n - 1);
+      M.h = zc + R; M.fill = false; M.outline = rect(0, 0, w, d);
+      M.solids.push({ pts: rect(15, hv, w, d), z0: zc - R, z1: zc + R, col }); /* boîtier */
+      for (const [dz, hw] of [[-20, 15], [-10, 22], [0, 25], [10, 22], [20, 15]]) M.solids.push({ pts: rect(0, d - HD / 2 - hw, 15, d - HD / 2 + hw), z0: zc + dz - 5, z1: zc + dz + 5, col: '#e9e9e7' }); /* molette « push to lock » */
+      M.slabs.push({ face: rect(w - 62, zc - 6, w - 26, zc + 8), v0: hv - 2, v1: hv, col: '#e7a6c6' }); /* bouton de blocage */
+      for (let k = 0; k < n; k++) M.slabs.push({ face: rect(cu(k) - 9, zc - 5, cu(k) + 9, zc + 5), v0: hv - 0.5, v1: hv, col: '#9a9c9e' }); /* sorties des fils */
+      M.solids.push({ pts: rect(2, 0, w - 2, 22), z0: zc - 10, z1: zc + 10, col }); for (let k = 0; k < n; k++) M.solids.push({ pts: rect(cu(k) - 7, 22, cu(k) + 7, 34), z0: zc - 6, z1: zc + 6, col }); /* barre et crochets */
+      M.rack = [{ solids: Array.from({ length: n }, (_, k) => ({ pts: rect(cu(k) - 2, 30, cu(k) + 2, hv), z0: zc - 2, z1: zc + 2, col: '#fbfbfb' })), stretch: { from: [w / 2, hv], dir: [0, -1] } }];
+      M.plan.push({ pts: rect(15, hv, w, d) }, { pts: rect(2, 0, w - 2, 22) }); for (let k = 0; k < n; k++) M.plan.push({ pts: [[cu(k), 34], [cu(k), hv]], open: true, dash: true });
+    },
     etendoir: (w, d, M, it, sh) => { /* étendoir mural KROMS : rail et embouts fixes ; bras et barres = pièces animées (dépliage d'un toucher en visite 3D) */
       const col = PL.etdCfg(sh).col === 'noir' ? '#27282b' : '#f2f2f0', zt = PL.wallLampZ(sh, it.az0 || 170), Z0 = zt - 105, RD = 14, HV = d - 40, AL = Math.min(w / 2 - 2, HV), AT = 6, nb = 6;
       M.h = zt; M.fill = false; M.outline = rect(0, 0, w, d);
@@ -3836,6 +3848,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.retCfg = (sh) => ({ fils: sh && sh.ret && +sh.ret.fils === 5 ? 5 : 4 });
   PL.etdCfg = (sh) => ({ col: sh && sh.etd && sh.etd.col === 'noir' ? 'noir' : 'blanc' });
   PL.HAIER = { facade: [['appareil', 'Porte d\'appareil blanche', '#f4f4f2'], ['blanc', 'Façade blanche', '#f2f2f0'], ['gris', 'Façade gris', '#8d9093'], ['chene', 'Façade chêne', '#c9a77c'], ['noir', 'Façade noire', '#2c2c2e']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée']] };
   PL.haierCfg = (sh) => { const t = (sh && sh.frz) || {}, ok = (k, v, d0) => (PL.HAIER[k].some((x) => x[0] === v) ? v : d0); return { facade: ok('facade', t.facade, 'appareil'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'g' ? 'g' : 'd' }; };
@@ -6064,6 +6077,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'bri': { const [k, val] = String(v).split(':'); App.mutate(() => { s.bri = Object.assign({}, s.bri, { [k]: val }); }); break; }
       case 'vb': { const [k, val] = String(v).split(':'); App.mutate(() => { s.vb = Object.assign({}, s.vb, { [k]: val }); }); break; }
       case 'romo': App.mutate(() => { s.romo = Object.assign({}, s.romo, { robot: v === '1' }); }); break;
+      case 'ret': { const [k, val] = String(v).split(':'); App.mutate(() => { s.ret = Object.assign({}, s.ret, { [k]: +val }); }); break; }
       case 'etd': { const [k, val] = String(v).split(':'); App.mutate(() => { if (k === 'az') s.az = +val; else s.etd = Object.assign({}, s.etd, { [k]: val }); }); break; }
       case 'frz': { const [k, val] = String(v).split(':'); App.mutate(() => { s.frz = Object.assign({}, s.frz, { [k]: val }); }); break; }
       case 'pax': { const [k, val] = String(v).split(':'); App.mutate(() => { s.pax = Object.assign({}, s.pax, { [k]: k === 'h' ? +val : val }); }); break; }
@@ -6188,6 +6202,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (c === 'seat') { const v = num(val); if (!(v >= 42 && v <= 52)) { App.toast('Hauteur d\'assise entre 42 et 52 cm'); ui.refresh(true); return; } App.mutate(() => { s.seat = v; }); return; }
     if (c === 'ear') { const v = num(val); if (!(v >= 80 && v <= 180)) { App.toast('Hauteur d\'oreille entre 80 et 180 cm'); ui.refresh(true); return; } App.mutate(() => { s.ear = v; }); return; }
     if (c === 'desktop') { const v = num(val); if (!(v >= 63 && v <= 127)) { App.toast('Le plateau Idåsen va de 63 à 127 cm'); ui.refresh(true); return; } App.mutate(() => { s.top = v; }); return; }
+    if (c === 'wallz') { const v = num(val); if (!(v >= 30 && v <= 280)) { App.toast('Hauteur entre 30 et 280 cm'); ui.refresh(true); return; } App.mutate(() => { s.az = v; }); return; }
     if (c === 'zw' || c === 'zh') { const v = num(val); if (!(v >= 1)) { App.toast('Cote en cm'); ui.refresh(true); return; } if (!App.resize.setRectDim(s, c === 'zw' ? 'w' : 'h', v * 10)) ui.refresh(true); return; }
     if (c === 'drop') { const v = num(val); if (!(v > 0)) { App.toast('Épaisseur en cm, supérieure à 0'); ui.refresh(true); return; } App.mutate(() => { s.drop = v; }); return; }
     if (c === 'noParquet') { App.mutate(() => { s.noParquet = val; }); return; }
@@ -7778,6 +7793,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
           + (wall ? `<div class="field"><label>Centre de l'écran au-dessus du sol</label><div class="unit"><input data-c="tvz" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${[100, 110, 120, 130].map((v) => `<button data-a="tvzq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>` : '')
           + `<p class="hint2">Écran ${fmt(it.w * 10)} × ${fmt(it.tvd.H * 10)} cm. ${wall ? 'Assis, les yeux sont vers 100 à 110 cm : c\'est la bonne hauteur pour le centre de l\'écran. « Dos au mur » le plaque au mur.' : 'Posez-le sur le meuble TV : il s\'y installe tout seul.'} Recul conseillé en 4K : environ ${(Math.round(D * 2.54 * 1.2 / 10) / 10).toLocaleString('fr-FR')} m.</p>`; }
     return h; };
+  /* hauteur de pose au mur (étendoirs) : boutons et saisie libre, en cm */
+  const wallZ = (z, lab, list) => `<div class="field"><label>${lab}</label><div class="unit"><input data-c="wallz" inputmode="decimal" value="${String(Math.round(z * 10) / 10).replace('.', ',')}"><span>cm</span></div></div><div class="chips sm">${list.map((v) => `<button data-a="etd" data-v="az:${v}" aria-pressed="${Math.abs(z - v) < 0.5}">${v} cm</button>`).join('')}</div>`;
   K.inspHTML = (s) => {
     let h = '';
     { const it = lib(s); if (it && it.m === 'tv') { h += tvHTML(s, it); if (PL.tvWall(s)) return h; } }
@@ -7861,8 +7878,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         h += `<h3>Rallonges</h3><div class="chips">${[[0, 'Fermée · 220'], [1, '1 rallonge · 270'], [2, '2 rallonges · 320']].map(([v, l]) => `<button data-a="trevx" data-v="${v}" aria-pressed="${n === v}">${l}</button>`).join('')}</div><p class="hint2">Les rallonges de 50 cm se glissent au centre (elles se rangent sous le plateau) ; la table s'allonge autour de son milieu. Jusqu'à 12 personnes avec les deux.</p>`; }
       if (it && it.m === 'pendel3') { const room = App.rooms().find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)), C = room ? App.feat.ceiling(room) * 10 : 2500, [lo, hi] = PL.pendantRange(C), zb = PL.pendantBottom(s, C);
         h += `<h3>Hauteur de la suspension</h3><div class="field"><label>Bas des abat-jour au-dessus du sol</label><div class="unit"><input data-c="lz" inputmode="decimal" value="${fmt(zb)}"><span>cm</span></div></div><div class="chips sm">${[135, 140, 145, 150, 160, 180].filter((v) => v * 10 >= lo && v * 10 <= hi).map((v) => `<button data-a="lzq" data-v="${v}" aria-pressed="${Math.abs(zb - v * 10) < 5}">${v}</button>`).join('')}</div><p class="hint2">Plafond à ${fmt(C)} cm ici : le Comfort Lift règle de ${fmt(lo)} à ${fmt(hi)} cm. Au-dessus d'une table de 75 cm, on compte 60 à 70 cm d'écart (135 à 145 cm).</p>`; }
+      if (it && it.m === 'retract') { const c = PL.retCfg(s), f = frame(s), L = f ? f.d / 10 : it.d, max = c.fils === 5 ? 375 : 320, zc = PL.wallLampZ(s, it.az0 || 180) / 10;
+        h += `<h3>Étendoir rétractable</h3>${wallZ(zc, 'Hauteur des fils', [60, 100, 140, 160, 180, 200])}<div class="chips sm"><button data-a="ret" data-v="fils:4" aria-pressed="${c.fils === 4}">4 fils (3,2 m)</button><button data-a="ret" data-v="fils:5" aria-pressed="${c.fils === 5}">5 fils (3,75 m)</button></div><p class="hint2">${L > max + 0.5 ? `<b>Trop long :</b> ${fmt(L * 10)} cm entre les murs, ${max} cm au plus en ${c.fils} fils. ` : `${fmt(L * 10)} cm de fil entre le boîtier et la barre. `}Mettez le boîtier « Dos au mur » et réglez la profondeur sur la distance jusqu'au mur d'en face, où se visse la barre. Dans la visite 3D, touchez l'étendoir pour dérouler ou ranger les fils.</p>`; }
       if (it && it.m === 'etendoir') { const c = PL.etdCfg(s), zt = PL.wallLampZ(s, it.az0 || 170) / 10;
-        h += `<h3>Étendoir mural</h3><div class="chips sm">${[150, 160, 170, 180, 190].map((v) => `<button data-a="etd" data-v="az:${v}" aria-pressed="${Math.abs(zt - v) < 0.5}">Haut à ${v} cm</button>`).join('')}</div><div class="chips sm"><button data-a="etd" data-v="col:blanc" aria-pressed="${c.col === 'blanc'}"><span class="ik-sw" style="background:#f2f2f0"></span>Blanc</button><button data-a="etd" data-v="col:noir" aria-pressed="${c.col === 'noir'}"><span class="ik-sw" style="background:#27282b"></span>Noir</button></div><p class="hint2">Replié, il ne dépasse que de quelques centimètres du mur ; ouvert, il avance de 50 cm (pointillés sur le plan). Dans la visite 3D, touchez-le pour le déplier ou le replier.</p>`; }
+        h += `<h3>Étendoir mural</h3>${wallZ(zt, 'Haut de l\'étendoir', [60, 100, 140, 160, 170, 180])}<div class="chips sm"><button data-a="etd" data-v="col:blanc" aria-pressed="${c.col === 'blanc'}"><span class="ik-sw" style="background:#f2f2f0"></span>Blanc</button><button data-a="etd" data-v="col:noir" aria-pressed="${c.col === 'noir'}"><span class="ik-sw" style="background:#27282b"></span>Noir</button></div><p class="hint2">Replié, il ne dépasse que de quelques centimètres du mur ; ouvert, il avance de 50 cm (pointillés sur le plan). Dans la visite 3D, touchez-le pour le déplier ou le replier.</p>`; }
       if (it && it.m === 'valberg') { const ch = s.vb && s.vb.ch === 'g' ? 'g' : 'd';
         h += `<h3>Congélateur Valberg</h3><div class="chips sm"><button data-a="vb" data-v="ch:g" aria-pressed="${ch === 'g'}">Charnières à gauche</button><button data-a="vb" data-v="ch:d" aria-pressed="${ch === 'd'}">Charnières à droite</button></div><p class="hint2">172,2 × 59,5 × 63,2 cm, 238 L, porte réversible. L'intérieur (tiroirs et abattants) est indicatif : la fiche ne détaille pas les compartiments. Dans la visite 3D, touchez la porte pour l'ouvrir ; laissez quelques centimètres derrière pour l'aération.</p>`; }
       if (it && it.m === 'romo') { const inR = !(s.romo && s.romo.robot === false);
@@ -9147,7 +9166,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (M.doors && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), U = G.norm(G.sub(f.at(1, 0), o0)), od = G.mul(G.norm(G.sub(f.at(0, 1), o0)), -1); /* portes de meuble : pivot sur la charnière, ouverture vers l'avant */
         M.doors.forEach((q, k) => { const cd = q.side === 'd' ? G.mul(U, -1) : U; st.leafDefs.push({ kind: 'swing', furn: true, o: { oid: s.id + ':' + k }, self: s.id, into: FD.home || null, h0: f.at(q.side === 'd' ? q.u1 : q.u0, q.v), cd, od, L: q.u1 - q.u0, th: q.th, s: Math.sign(G.cross(cd, od)) || 1, A: Math.PI / 2, z0: ZO + q.z0, z1: ZO + q.z1, rgb: PH && q.col ? hexLin(q.col) : col, ex: (q.ex || []).map((e) => Object.assign({}, e, { z0: ZO + e.z0, z1: ZO + e.z1 })) }); }); }
       if (M.rack && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), hand = Math.sign(G.cross(G.sub(f.at(1, 0), o0), G.sub(f.at(0, 1), o0))) || 1; /* pièces mobiles (étendoir) : un seul toucher les déplie toutes */
-        const parts = M.rack.map((p) => { const pv = f.at(p.pivot[0], p.pivot[1]); return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.sub(f.at(u, v), pv)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, ang: (p.ang || 0) * hand, off: p.off ? G.sub(f.at(p.off[0], p.off[1]), o0) : null, dz: p.off ? p.off[2] || 0 : 0 }; });
+        const parts = M.rack.map((p) => {
+          if (p.stretch) { const pv = f.at(p.stretch.from[0], p.stretch.from[1]), dw = G.norm(G.sub(f.at(p.stretch.from[0] + p.stretch.dir[0], p.stretch.from[1] + p.stretch.dir[1]), pv)), th = Math.atan2(dw.y, dw.x); /* fils qui se déroulent : géométrie dans l'axe du fil, étirée de 0 à 1 */
+            return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.rot(G.sub(f.at(u, v), pv), -th)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, th, stretch: true }; }
+          const pv = f.at(p.pivot[0], p.pivot[1]); return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.sub(f.at(u, v), pv)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, ang: (p.ang || 0) * hand, off: p.off ? G.sub(f.at(p.off[0], p.off[1]), o0) : null, dz: p.off ? p.off[2] || 0 : 0 }; });
         st.leafDefs.push({ kind: 'rack', furn: true, o: { oid: s.id + ':r' }, self: s.id, parts, rgb: col, t: 0, lim: 1, z0: 0, z1: 0 }); }
       for (const g of M.glass || []) { const Q = g.q.map(([u, v, z]) => P3(f.at(u, v), z)); if (GLS) { const c = hexLin(g.col || '#dfe9ea'); tri(GLS, Q[0], Q[1], Q[2], [0, 0, 1], c); tri(GLS, Q[0], Q[2], Q[3], [0, 0, 1], c); } for (let i = 0; i < 4; i++) ln(Q[i], Q[(i + 1) % 4]); } /* verre : transparent en mode Rendu, arêtes en mode Trait */
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
@@ -9483,6 +9505,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'haier') return hexLin('#f4f4f2');
     if (it.m === 'valberg') return hexLin('#f5f5f3');
     if (it.m === 'romo' || it.m === 'romobot') return hexLin('#3a3d41');
+    if (it.m === 'retract') return hexLin('#f3f3f1');
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
     if (it.m === 'paxk') return hexLin(PL.PAX.col.find((x) => x[0] === PL.paxCfg(s, it).col)[2]);
     if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');
@@ -9734,7 +9757,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     }
   };
   const leafApply = (D) => {
-    if (D.kind === 'rack') { const k = 1 - D.t; for (const p of D.parts) if (p.g) { p.g.rotation.y = p.ang * k; p.g.position.set((p.pv.x + (p.off ? p.off.x * k : 0)) / 1000, (p.dz * k) / 1000, -(p.pv.y + (p.off ? p.off.y * k : 0)) / 1000); } if (D.mat) D.mat.color.setRGB(1, 1, 1); return; }
+    if (D.kind === 'rack') { const k = 1 - D.t; for (const p of D.parts) if (p.g && p.stretch) { p.g.rotation.y = p.th; p.g.scale.set(Math.max(0.002, D.t), 1, 1); p.g.position.set(p.pv.x / 1000, 0, -p.pv.y / 1000); } else if (p.g) { p.g.rotation.y = p.ang * k; p.g.position.set((p.pv.x + (p.off ? p.off.x * k : 0)) / 1000, (p.dz * k) / 1000, -(p.pv.y + (p.off ? p.off.y * k : 0)) / 1000); } if (D.mat) D.mat.color.setRGB(1, 1, 1); return; }
     if (D.g) { if (D.kind === 'swing') D.g.rotation.y = D.s * D.t * D.A; else { const sh = G.mul(D.dir, D.t * D.W); D.g.position.set(sh.x / 1000, 0, -sh.y / 1000); } }
     if (D.seg) { const q = leafSeg(D, D.t); D.seg[0] = q[0]; D.seg[1] = q[1]; }
     const red = D.by && D.t > 0.005 && D.t >= D.lim - 0.002; /* arrêté contre un meuble ou un mur */
