@@ -2403,6 +2403,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     F('vitre-douche', 'Salle de bain', 'Vitre de douche fixe 70 × 200', 70, 3, { short: 'Vitre', m: 'vitre', ref: 'verre 8 mm · longueur réglable' }),
     F('bristol80', 'Salle de bain', 'Paroi de douche fixe Bristol 80 × 195, verre 8 mm (Sklum)', 80, 3, { short: 'Paroi Bristol', m: 'vitre', vg: { H: 1950, prof: 25, bar: 19, sizes: [80, 90, 100, 120], bars: [60, 80, 90, 100, 120], bar0: 90 }, ref: 'verre trempé 8 mm anticalcaire · profilé mural et barre 1,9 × 1,9 cm (120 cm max)' }),
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
+    F('etendoir100', 'Salle de bain', 'Étendoir mural rabattable 100 cm, 6 m de séchage (KROMS)', 100, 50, { short: 'Étendoir mural 100', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 100 × 10,5 cm, ouvert 50 cm' }),
+    F('etendoir80', 'Salle de bain', 'Étendoir mural rabattable 80 cm (KROMS)', 80, 50, { short: 'Étendoir mural 80', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 80 × 10,5 cm, ouvert 50 cm' }),
     F('bosch-s4', 'Salle de bain', 'Lave-linge Bosch Série 4, 9 kg (WGG04409FR)', 59.8, 63.2, { short: 'Lave-linge Bosch', m: 'washer', ref: '84,8 × 59,8 × 58,8 cm (63,2 hublot compris) · hublot 32 cm · kit de superposition' }),
     F('aeg-9000', 'Salle de bain', 'Sèche-linge AEG Série 9000, pompe à chaleur 9 kg', 59.6, 66.3, { short: 'Sèche-linge AEG', m: 'dryer', put: true, ref: '85 × 59,6 × 66,3 cm porte comprise · bandeau et hublot noirs · se pose sur le lave-linge' }),
     F('lavelinge', 'Salle de bain', 'Lave-linge', 60, 60), F('sechelinge', 'Salle de bain', 'Sèche-linge', 60, 60), F('colonnelavage', 'Salle de bain', 'Lave-linge + sèche-linge superposés', 60, 60, { m: 'colonnelavage' }),
@@ -2598,6 +2600,15 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
     haier: (w, d, M, it, sh) => freezerHaier(w, d, M, sh),
+    etendoir: (w, d, M, it, sh) => { /* étendoir mural KROMS : rail et embouts fixes ; bras et barres = pièces animées (dépliage d'un toucher en visite 3D) */
+      const col = PL.etdCfg(sh).col === 'noir' ? '#27282b' : '#f2f2f0', zt = PL.wallLampZ(sh, it.az0 || 170), Z0 = zt - 105, RD = 14, HV = d - 40, AL = Math.min(w / 2 - 2, HV), AT = 6, nb = 6;
+      M.h = zt; M.fill = false; M.outline = rect(0, 0, w, d);
+      M.solids.push({ pts: rect(0, d - RD, w, d), z0: Z0, z1: zt, col }, { pts: rect(0, HV, 18, d - RD), z0: Z0, z1: zt, col }, { pts: rect(w - 18, HV, w, d - RD), z0: Z0, z1: zt, col });
+      M.rack = [{ solids: [{ pts: rect(0, HV - AL, AT, HV), z0: Z0, z1: zt, col }, { pts: rect(AT, HV - AL + 20, AT + 8, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [0, HV], ang: Math.PI / 2 }, { solids: [{ pts: rect(w - AT, HV - AL, w, HV), z0: Z0, z1: zt, col }, { pts: rect(w - AT - 8, HV - AL + 20, w - AT, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [w, HV], ang: -Math.PI / 2 }];
+      for (let k = 0; k < nb; k++) { const vo = 34 + k * ((HV - 80) / (nb - 1)), zo = Z0 + 14 + k * 13, vc = d - 27, zc = Z0 + 12 + k * 15;
+        M.rack.push({ solids: [{ pts: rect(AT + 2, vo - 7, w - AT - 2, vo + 7), z0: zo - 7, z1: zo + 7, col }], pivot: [w / 2, vo], off: [0, vc - vo, zc - zo] }); M.plan.push({ pts: [[AT, vo], [w - AT, vo]], open: true, dash: true }); }
+      M.plan.push({ pts: rect(0, d - RD, w, d) }, { pts: rect(0, 0, w, d - RD), dash: true });
+    },
     etag5: (w, d, M, it, sh) => { /* étagère Arrocco 50 × 31 × 183 : joues et dessus de 18 mm, socle en retrait de 7,7 cm, 5 cases de 32,9 cm, fond 3 mm */
       const col = PL.etagCfg(sh).col === 'noir' ? '#28292c' : '#f3f3f1', H = 1830, t = 18, P = 77, cs = (H - t - P - t - 4 * t) / 5; M.h = H;
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H, col }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H, col }, { pts: rect(t, 0, w - t, d), z0: H - t, z1: H, col }, { pts: rect(t, 22, w - t, 40), z0: 0, z1: P, col }, { pts: rect(t, 0, w - t, d - 6), z0: P, z1: P + t, col }, { pts: rect(t, d - 6, w - t, d - 3), z0: P + t, z1: H - t, col });
@@ -3781,6 +3792,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.etdCfg = (sh) => ({ col: sh && sh.etd && sh.etd.col === 'noir' ? 'noir' : 'blanc' });
   PL.HAIER = { facade: [['appareil', 'Porte d\'appareil blanche', '#f4f4f2'], ['blanc', 'Façade blanche', '#f2f2f0'], ['gris', 'Façade gris', '#8d9093'], ['chene', 'Façade chêne', '#c9a77c'], ['noir', 'Façade noire', '#2c2c2e']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée']] };
   PL.haierCfg = (sh) => { const t = (sh && sh.frz) || {}, ok = (k, v, d0) => (PL.HAIER[k].some((x) => x[0] === v) ? v : d0); return { facade: ok('facade', t.facade, 'appareil'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'g' ? 'g' : 'd' }; };
   PL.ETAG = { col: [['blanc', 'Blanc', '#f3f3f1'], ['noir', 'Noir', '#28292c']] };
@@ -6006,6 +6018,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'vlq': App.mutate(() => { s.vl = +v; }); break;
       case 'vbar': App.mutate(() => { s.vbar = +v; }); break;
       case 'bri': { const [k, val] = String(v).split(':'); App.mutate(() => { s.bri = Object.assign({}, s.bri, { [k]: val }); }); break; }
+      case 'etd': { const [k, val] = String(v).split(':'); App.mutate(() => { if (k === 'az') s.az = +val; else s.etd = Object.assign({}, s.etd, { [k]: val }); }); break; }
       case 'frz': { const [k, val] = String(v).split(':'); App.mutate(() => { s.frz = Object.assign({}, s.frz, { [k]: val }); }); break; }
       case 'pax': { const [k, val] = String(v).split(':'); App.mutate(() => { s.pax = Object.assign({}, s.pax, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'etag': App.mutate(() => { s.etag = Object.assign({}, s.etag, { col: v }); }); break;
@@ -7802,6 +7815,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         h += `<h3>Rallonges</h3><div class="chips">${[[0, 'Fermée · 220'], [1, '1 rallonge · 270'], [2, '2 rallonges · 320']].map(([v, l]) => `<button data-a="trevx" data-v="${v}" aria-pressed="${n === v}">${l}</button>`).join('')}</div><p class="hint2">Les rallonges de 50 cm se glissent au centre (elles se rangent sous le plateau) ; la table s'allonge autour de son milieu. Jusqu'à 12 personnes avec les deux.</p>`; }
       if (it && it.m === 'pendel3') { const room = App.rooms().find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)), C = room ? App.feat.ceiling(room) * 10 : 2500, [lo, hi] = PL.pendantRange(C), zb = PL.pendantBottom(s, C);
         h += `<h3>Hauteur de la suspension</h3><div class="field"><label>Bas des abat-jour au-dessus du sol</label><div class="unit"><input data-c="lz" inputmode="decimal" value="${fmt(zb)}"><span>cm</span></div></div><div class="chips sm">${[135, 140, 145, 150, 160, 180].filter((v) => v * 10 >= lo && v * 10 <= hi).map((v) => `<button data-a="lzq" data-v="${v}" aria-pressed="${Math.abs(zb - v * 10) < 5}">${v}</button>`).join('')}</div><p class="hint2">Plafond à ${fmt(C)} cm ici : le Comfort Lift règle de ${fmt(lo)} à ${fmt(hi)} cm. Au-dessus d'une table de 75 cm, on compte 60 à 70 cm d'écart (135 à 145 cm).</p>`; }
+      if (it && it.m === 'etendoir') { const c = PL.etdCfg(s), zt = PL.wallLampZ(s, it.az0 || 170) / 10;
+        h += `<h3>Étendoir mural</h3><div class="chips sm">${[150, 160, 170, 180, 190].map((v) => `<button data-a="etd" data-v="az:${v}" aria-pressed="${Math.abs(zt - v) < 0.5}">Haut à ${v} cm</button>`).join('')}</div><div class="chips sm"><button data-a="etd" data-v="col:blanc" aria-pressed="${c.col === 'blanc'}"><span class="ik-sw" style="background:#f2f2f0"></span>Blanc</button><button data-a="etd" data-v="col:noir" aria-pressed="${c.col === 'noir'}"><span class="ik-sw" style="background:#27282b"></span>Noir</button></div><p class="hint2">Replié, il ne dépasse que de quelques centimètres du mur ; ouvert, il avance de 50 cm (pointillés sur le plan). Dans la visite 3D, touchez-le pour le déplier ou le replier.</p>`; }
       if (it && it.m === 'haier') { const c = PL.haierCfg(s), ch = (k, cur, lab) => `<div class="chips sm">${PL.HAIER[k].map((x) => `<button data-a="frz" data-v="${k}:${x[0]}" aria-pressed="${cur === x[0]}">${lab ? lab(x) : x[1]}</button>`).join('')}</div>`;
         h += `<h3>Congélateur Haier UP 55</h3>${ch('facade', c.facade, (x) => `<span class="ik-sw" style="background:${x[2]}"></span>${x[1]}`)}${c.facade !== 'appareil' ? ch('poignee', c.poignee) : ''}<div class="chips sm"><button data-a="frz" data-v="ch:g" aria-pressed="${c.ch === 'g'}">Charnières à gauche</button><button data-a="frz" data-v="ch:d" aria-pressed="${c.ch === 'd'}">Charnières à droite</button></div><p class="hint2">Appareil encastrable de 54 × 54,5 × 176,9 cm, 200 L, Total No Frost, 9 tiroirs transparents. Il se loge dans une niche de colonne ; choisissez « Façade » pour voir la porte de meuble qui l'habille. Dans la visite 3D, touchez la porte pour l'ouvrir.</p>`; }
       if (it && it.m === 'paxk') { const f = frame(s), W = f ? f.w : it.w * 10, c = PL.paxCfg(s, it, W), dok = PL.paxDoorsOK(W), ch = (k, cur, lab) => `<div class="chips sm">${PL.PAX[k].map((x) => `<button data-a="pax" data-v="${k}:${x[0]}" aria-pressed="${String(cur) === String(x[0])}">${lab ? lab(x) : x[1]}</button>`).join('')}</div>`;
@@ -9081,6 +9096,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       for (const q of M.lofts || []) loft(B, f, q, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col); /* parois en pente (cuve de baignoire) */
       if (M.doors && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), U = G.norm(G.sub(f.at(1, 0), o0)), od = G.mul(G.norm(G.sub(f.at(0, 1), o0)), -1); /* portes de meuble : pivot sur la charnière, ouverture vers l'avant */
         M.doors.forEach((q, k) => { const cd = q.side === 'd' ? G.mul(U, -1) : U; st.leafDefs.push({ kind: 'swing', furn: true, o: { oid: s.id + ':' + k }, self: s.id, into: FD.home || null, h0: f.at(q.side === 'd' ? q.u1 : q.u0, q.v), cd, od, L: q.u1 - q.u0, th: q.th, s: Math.sign(G.cross(cd, od)) || 1, A: Math.PI / 2, z0: ZO + q.z0, z1: ZO + q.z1, rgb: PH && q.col ? hexLin(q.col) : col, ex: (q.ex || []).map((e) => Object.assign({}, e, { z0: ZO + e.z0, z1: ZO + e.z1 })) }); }); }
+      if (M.rack && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), hand = Math.sign(G.cross(G.sub(f.at(1, 0), o0), G.sub(f.at(0, 1), o0))) || 1; /* pièces mobiles (étendoir) : un seul toucher les déplie toutes */
+        const parts = M.rack.map((p) => { const pv = f.at(p.pivot[0], p.pivot[1]); return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.sub(f.at(u, v), pv)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, ang: (p.ang || 0) * hand, off: p.off ? G.sub(f.at(p.off[0], p.off[1]), o0) : null, dz: p.off ? p.off[2] || 0 : 0 }; });
+        st.leafDefs.push({ kind: 'rack', furn: true, o: { oid: s.id + ':r' }, self: s.id, parts, rgb: col, t: 0, lim: 1, z0: 0, z1: 0 }); }
       for (const g of M.glass || []) { const Q = g.q.map(([u, v, z]) => P3(f.at(u, v), z)); if (GLS) { const c = hexLin(g.col || '#dfe9ea'); tri(GLS, Q[0], Q[1], Q[2], [0, 0, 1], c); tri(GLS, Q[0], Q[2], Q[3], [0, 0, 1], c); } for (let i = 0; i < 4; i++) ln(Q[i], Q[(i + 1) % 4]); } /* verre : transparent en mode Rendu, arêtes en mode Trait */
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
@@ -9413,6 +9431,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'neo') return hexLin('#f4f4f2'); /* acrylique blanc */
     if (it.m === 'washer' || it.m === 'dryer') return hexLin('#f5f5f3'); /* tôle laquée blanche */
     if (it.m === 'haier') return hexLin('#f4f4f2');
+    if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
     if (it.m === 'paxk') return hexLin(PL.PAX.col.find((x) => x[0] === PL.paxCfg(s, it).col)[2]);
     if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
@@ -9654,6 +9673,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       const it = x.lib && PL.lib.furniture.find((y) => y.id === x.lib); all.push({ pts: shrink(x.round && x.pts.length === 4 ? ell(x.pts) : x.pts), name: '« ' + ((it && it.short && x.name === it.name ? it.short : x.name) || 'un meuble').replace(/ \(type .*\)/, '') + ' »', z0: K ? K.zOf(x) : 0, id: x.id }); }
     for (const m of stairs) if (!m.down) all.push({ pts: shrink(m.s.pts, 40), name: "l'escalier", z0: 0 }); /* l'escalier déborde souvent un peu sur les murs au dessin */
     for (const D of st.leafDefs) {
+      if (D.kind === 'rack') { D.lim = 1; D.by = null; D.t = 0; D.goal = 0; D.anim = null; continue; } /* étendoir : rien ne l'arrête */
       const c = D.kind === 'swing' ? D.h0 : G.centroid(D.poly0), R = (D.kind === 'swing' ? D.L : D.W * 2) + 400;
       const obs = all.filter((ob) => ob.id !== D.self && ob.z0 < D.z1 && ob.pts.some((p, i) => G.distPointSeg(c, p, ob.pts[(i + 1) % ob.pts.length]) < R) || G.pointInPoly(c, ob.pts));
       const N = D.kind === 'swing' ? 180 : 100; let lim = 1, by = null;
@@ -9662,6 +9682,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     }
   };
   const leafApply = (D) => {
+    if (D.kind === 'rack') { const k = 1 - D.t; for (const p of D.parts) if (p.g) { p.g.rotation.y = p.ang * k; p.g.position.set((p.pv.x + (p.off ? p.off.x * k : 0)) / 1000, (p.dz * k) / 1000, -(p.pv.y + (p.off ? p.off.y * k : 0)) / 1000); } if (D.mat) D.mat.color.setRGB(1, 1, 1); return; }
     if (D.g) { if (D.kind === 'swing') D.g.rotation.y = D.s * D.t * D.A; else { const sh = G.mul(D.dir, D.t * D.W); D.g.position.set(sh.x / 1000, 0, -sh.y / 1000); } }
     if (D.seg) { const q = leafSeg(D, D.t); D.seg[0] = q[0]; D.seg[1] = q[1]; }
     const red = D.by && D.t > 0.005 && D.t >= D.lim - 0.002; /* arrêté contre un meuble ou un mur */
@@ -9753,7 +9774,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (!(s.kind === 'exclusion' && s.lib === 'tremie') && !/^douche/.test(s.lib || '') && !(App.stack && App.stack.ceil(s))) for (let i = 0; i < s.pts.length; i++) st.segs.push([s.pts[i], s.pts[(i + 1) % s.pts.length]]);
     }
     for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) if (i !== m.open) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]); // on entre dans l'escalier par le bas (ou par l'arrivée, à l'étage)
-    leafLimits(shapes, stairs); for (const D of st.leafDefs) { D.seg = leafSeg(D, D.t); st.leaves.push(D.seg); }
+    leafLimits(shapes, stairs); for (const D of st.leafDefs) { if (D.kind === 'rack') continue; D.seg = leafSeg(D, D.t); st.leaves.push(D.seg); }
     st.segs.push(...st.leaves);
     // dehors : façades, toit et terrain (sinon un sol à perte de vue)
     st.ext = null; const BG = mk(); let hasExt = false; try { hasExt = buildExterior(B, BG, OC, VX); } catch (e) { console.warn('extérieur', e); st.ext = null; }
@@ -9780,6 +9801,11 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const occ = new T.Mesh(geo(OC), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); occ.castShadow = true; // invisible : il ne fait que de l'ombre
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
     for (const D of st.leafDefs) { /* un vantail = un pivot (sur ses paumelles) ou un rail, qui tourne ou glisse */
+      if (D.kind === 'rack') { D.mat = PH ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, envMapIntensity: 0.9, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts));
+        for (const p of D.parts) { const Bp = mk(), L0 = st.L; st.L = []; for (const q of p.solids) prism(Bp, q.pts, q.z0, q.z1, PH && q.col ? hexLin(q.col) : D.rgb); const LL = st.L; st.L = L0;
+          const me = new T.Mesh(geo(Bp), D.mat); me.castShadow = me.receiveShadow = true; me.userData.leaf = D; const lgl = new T.BufferGeometry(); lgl.setAttribute('position', new T.Float32BufferAttribute(LL, 3)); const ll = new T.LineSegments(lgl, lines.material.clone()); ll.visible = lines.visible; st.leafLines.push(ll);
+          p.g = new T.Group(); p.g.add(me, ll); grp.add(p.g); }
+        leafApply(D); continue; }
       const Bl = mk(), Mi = PH && (D.ex || []).some((e) => e.mirror) ? mk() : null, L0 = st.L; st.L = []; const th = D.th || 40, rel = D.kind === 'swing' ? [{ x: 0, y: 0 }, G.mul(D.cd, D.L), G.sub(G.mul(D.cd, D.L), G.mul(D.od, th)), G.mul(D.od, -th)] : D.poly0;
       prism(Bl, rel, D.z0, D.z1, D.rgb || st.C.acc);
       for (const e of D.ex || []) { const pts = e.pts.map(([a, b]) => G.add(G.mul(D.cd, a), G.mul(D.od, b))); if (e.mirror && Mi) prism(Mi, pts, e.z0, e.z1, [0.9, 0.9, 0.9]); else prism(Bl, pts, e.z0, e.z1, PH && e.col ? hexLin(e.col) : D.rgb || st.C.acc); } /* poignée, cadre, miroir de la porte */

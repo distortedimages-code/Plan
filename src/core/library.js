@@ -145,6 +145,8 @@
     F('vitre-douche', 'Salle de bain', 'Vitre de douche fixe 70 × 200', 70, 3, { short: 'Vitre', m: 'vitre', ref: 'verre 8 mm · longueur réglable' }),
     F('bristol80', 'Salle de bain', 'Paroi de douche fixe Bristol 80 × 195, verre 8 mm (Sklum)', 80, 3, { short: 'Paroi Bristol', m: 'vitre', vg: { H: 1950, prof: 25, bar: 19, sizes: [80, 90, 100, 120], bars: [60, 80, 90, 100, 120], bar0: 90 }, ref: 'verre trempé 8 mm anticalcaire · profilé mural et barre 1,9 × 1,9 cm (120 cm max)' }),
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
+    F('etendoir100', 'Salle de bain', 'Étendoir mural rabattable 100 cm, 6 m de séchage (KROMS)', 100, 50, { short: 'Étendoir mural 100', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 100 × 10,5 cm, ouvert 50 cm' }),
+    F('etendoir80', 'Salle de bain', 'Étendoir mural rabattable 80 cm (KROMS)', 80, 50, { short: 'Étendoir mural 80', m: 'etendoir', ceil: true, az0: 170, ref: 'aluminium thermolaqué · 6 barres · replié 80 × 10,5 cm, ouvert 50 cm' }),
     F('bosch-s4', 'Salle de bain', 'Lave-linge Bosch Série 4, 9 kg (WGG04409FR)', 59.8, 63.2, { short: 'Lave-linge Bosch', m: 'washer', ref: '84,8 × 59,8 × 58,8 cm (63,2 hublot compris) · hublot 32 cm · kit de superposition' }),
     F('aeg-9000', 'Salle de bain', 'Sèche-linge AEG Série 9000, pompe à chaleur 9 kg', 59.6, 66.3, { short: 'Sèche-linge AEG', m: 'dryer', put: true, ref: '85 × 59,6 × 66,3 cm porte comprise · bandeau et hublot noirs · se pose sur le lave-linge' }),
     F('lavelinge', 'Salle de bain', 'Lave-linge', 60, 60), F('sechelinge', 'Salle de bain', 'Sèche-linge', 60, 60), F('colonnelavage', 'Salle de bain', 'Lave-linge + sèche-linge superposés', 60, 60, { m: 'colonnelavage' }),
@@ -340,6 +342,15 @@
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
     haier: (w, d, M, it, sh) => freezerHaier(w, d, M, sh),
+    etendoir: (w, d, M, it, sh) => { /* étendoir mural KROMS : rail et embouts fixes ; bras et barres = pièces animées (dépliage d'un toucher en visite 3D) */
+      const col = PL.etdCfg(sh).col === 'noir' ? '#27282b' : '#f2f2f0', zt = PL.wallLampZ(sh, it.az0 || 170), Z0 = zt - 105, RD = 14, HV = d - 40, AL = Math.min(w / 2 - 2, HV), AT = 6, nb = 6;
+      M.h = zt; M.fill = false; M.outline = rect(0, 0, w, d);
+      M.solids.push({ pts: rect(0, d - RD, w, d), z0: Z0, z1: zt, col }, { pts: rect(0, HV, 18, d - RD), z0: Z0, z1: zt, col }, { pts: rect(w - 18, HV, w, d - RD), z0: Z0, z1: zt, col });
+      M.rack = [{ solids: [{ pts: rect(0, HV - AL, AT, HV), z0: Z0, z1: zt, col }, { pts: rect(AT, HV - AL + 20, AT + 8, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [0, HV], ang: Math.PI / 2 }, { solids: [{ pts: rect(w - AT, HV - AL, w, HV), z0: Z0, z1: zt, col }, { pts: rect(w - AT - 8, HV - AL + 20, w - AT, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [w, HV], ang: -Math.PI / 2 }];
+      for (let k = 0; k < nb; k++) { const vo = 34 + k * ((HV - 80) / (nb - 1)), zo = Z0 + 14 + k * 13, vc = d - 27, zc = Z0 + 12 + k * 15;
+        M.rack.push({ solids: [{ pts: rect(AT + 2, vo - 7, w - AT - 2, vo + 7), z0: zo - 7, z1: zo + 7, col }], pivot: [w / 2, vo], off: [0, vc - vo, zc - zo] }); M.plan.push({ pts: [[AT, vo], [w - AT, vo]], open: true, dash: true }); }
+      M.plan.push({ pts: rect(0, d - RD, w, d) }, { pts: rect(0, 0, w, d - RD), dash: true });
+    },
     etag5: (w, d, M, it, sh) => { /* étagère Arrocco 50 × 31 × 183 : joues et dessus de 18 mm, socle en retrait de 7,7 cm, 5 cases de 32,9 cm, fond 3 mm */
       const col = PL.etagCfg(sh).col === 'noir' ? '#28292c' : '#f3f3f1', H = 1830, t = 18, P = 77, cs = (H - t - P - t - 4 * t) / 5; M.h = H;
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H, col }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H, col }, { pts: rect(t, 0, w - t, d), z0: H - t, z1: H, col }, { pts: rect(t, 22, w - t, 40), z0: 0, z1: P, col }, { pts: rect(t, 0, w - t, d - 6), z0: P, z1: P + t, col }, { pts: rect(t, d - 6, w - t, d - 3), z0: P + t, z1: H - t, col });
@@ -1523,6 +1534,7 @@
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.etdCfg = (sh) => ({ col: sh && sh.etd && sh.etd.col === 'noir' ? 'noir' : 'blanc' });
   PL.HAIER = { facade: [['appareil', 'Porte d\'appareil blanche', '#f4f4f2'], ['blanc', 'Façade blanche', '#f2f2f0'], ['gris', 'Façade gris', '#8d9093'], ['chene', 'Façade chêne', '#c9a77c'], ['noir', 'Façade noire', '#2c2c2e']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée']] };
   PL.haierCfg = (sh) => { const t = (sh && sh.frz) || {}, ok = (k, v, d0) => (PL.HAIER[k].some((x) => x[0] === v) ? v : d0); return { facade: ok('facade', t.facade, 'appareil'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'g' ? 'g' : 'd' }; };
   PL.ETAG = { col: [['blanc', 'Blanc', '#f3f3f1'], ['noir', 'Noir', '#28292c']] };
