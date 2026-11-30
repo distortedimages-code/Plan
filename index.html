@@ -2404,6 +2404,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     F('vitre-douche', 'Salle de bain', 'Vitre de douche fixe 70 × 200', 70, 3, { short: 'Vitre', m: 'vitre', ref: 'verre 8 mm · longueur réglable' }),
     F('bristol80', 'Salle de bain', 'Paroi de douche fixe Bristol 80 × 195, verre 8 mm (Sklum)', 80, 3, { short: 'Paroi Bristol', m: 'vitre', vg: { H: 1950, prof: 25, bar: 19, sizes: [80, 90, 100, 120], bars: [60, 80, 90, 100, 120], bar0: 90 }, ref: 'verre trempé 8 mm anticalcaire · profilé mural et barre 1,9 × 1,9 cm (120 cm max)' }),
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
+    F('v15-mur', 'Salon', 'Aspirateur sans fil Dyson V15 Detect Absolute sur sa station murale', 25, 26.6, { short: 'Dyson V15 (mur)', m: 'v15', dock: 'mur', ref: '126 × 25 × 26,6 cm · station murale de charge livrée avec · brosse au sol' }),
+    F('v15-sol', 'Salon', 'Aspirateur sans fil Dyson V15 Detect Absolute sur Floor Dok Multi', 27, 33.5, { short: 'Dyson V15 (Floor Dok)', m: 'v15', dock: 'sol', ref: 'Floor Dok Multi 105 × 13,5 × 33,5 cm (vendu à part) · socle lesté, mât alu, 5 accessoires' }),
+    F('dz30', 'Salon', 'Aspirateur balai sans fil Dreame Z30 sur son socle', 28, 32, { short: 'Dreame Z30', m: 'dz30', ref: '110,6 × 25,6 × 25,6 cm · noir · socle au sol qui range les accessoires (cotes du socle estimées)' }),
     F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
     F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
     F('vileda-set', 'Salle de bain', 'Seau essoreur Vileda UltraMax Power avec son balai plat (≈ 40 × 29 × 30)', 40, 29, { short: 'Seau + balai Vileda', m: 'vseau', ref: 'seau 10 L à essoreur PowerPress · balai plat 34 cm, manche 3 parties ≈ 130 cm · cotes du seau relevées sur les fiches revendeurs' }),
@@ -2614,6 +2617,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
     romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
+    v15: (w, d, M, it, sh) => { const T = PL.V15.find((x) => x[0] === PL.v15Cfg(sh).col); stickVac(w, d, M, { WA: T[2], BO: T[3], AC: T[4], H: 1260, dock: it.dock }); },
+    dz30: (w, d, M) => stickVac(w, d, M, { WA: '#2a2b2f', BO: '#33353a', AC: '#6f7279', H: 1106, dock: 'socle' }),
     vseau: (w, d, M, it, sh) => { /* seau Vileda UltraMax : cuve noire évasée, rebord, essoreur rouge à fente sur la moitié avant ; balai debout dans la fente (option) */
       const mop = !(sh && sh.vs && sh.vs.mop === false), BK = '#232427', IN = '#1a1b1d', RD = '#c8102e', DG = '#3a3b3e', MF = '#f3f1ec', H = 300, sv = Math.min(175, d * 0.6), s0 = sv * 0.53, s1 = sv * 0.73;
       M.lofts.push({ a: rrect(30, 25, w - 30, d - 25, 45), b: rrect(0, 0, w, d, 55), za: 14, zb: H - 22, col: BK }, { a: rrect(38, 33, w - 38, d - 33, 40), b: rrect(8, 8, w - 8, d - 8, 48), za: 22, zb: H - 22, in: true, nl: true, col: IN });
@@ -3616,6 +3621,24 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1, ns: true }];
   }
   // symétrie gauche-droite d'un modèle (u → w − u), contours remis dans le même sens
+  /* aspirateur balai debout (Dyson V15, Dreame Z30) : brosse au sol, tube droit, collecteur transparent, cyclones, moteur couché, poignée et batterie côté mur ;
+     support : station murale (mur), Floor Dok Dyson (sol) ou socle Dreame (socle) */
+  function stickVac(w, d, M, o) {
+    const { WA, BO, AC } = o, DK = '#38393c', GR = '#55575b', dock = o.dock, z0 = dock === 'sol' ? 18 : dock === 'socle' ? 24 : 0, k = o.H - 1260, uc = w / 2, vb = 105, vw = 120;
+    const S = (pts, a, b, col, round) => M.solids.push({ pts, z0: z0 + a, z1: z0 + b, col, round: !!round }), C = (cu, cv, r, a, b, col) => S(ell(cu, cv, r, r, 16), a, b, col, true);
+    S(rrect(uc - 125, 10, uc + 125, 140, 30), 6, 66, DK, true); S(rrect(uc - 105, 28, uc + 105, 122, 22), 66, 72, BO, true); S(rect(uc - 118, 4, uc + 118, 16), 10, 52, '#cfd6da'); /* brosse, capot, vitre avant */
+    C(uc, vw, 24, 66, 112, AC); C(uc, vw, 18, 112, 770 + k, WA); /* rotule et tube */
+    C(uc, vb, 56, 770 + k, 800 + k, AC); for (let i = 0; i < 14; i++) { const a0 = (i / 14) * Math.PI * 2, a1 = ((i + 1) / 14) * Math.PI * 2, P = (a) => [uc + 54 * Math.cos(a), vb + 54 * Math.sin(a)]; M.glass.push({ q: [[...P(a0), z0 + 800 + k], [...P(a1), z0 + 800 + k], [...P(a1), z0 + 960 + k], [...P(a0), z0 + 960 + k]], col: '#dfe8ec' }); } /* collecteur transparent */
+    C(uc, vb, 30, 800 + k, 960 + k, '#8e9094'); C(uc, vb, 58, 960 + k, 1150 + k, BO); C(uc, vb, 48, 1150 + k, 1172 + k, AC); /* cyclones */
+    M.slabs.push({ face: ell(uc, z0 + 1205 + k, 48, 48, 18), v0: 140, v1: 228, round: true, col: BO }, { face: rrect(uc - 30, z0 + 1180 + k, uc + 30, z0 + 1230 + k, 8), v0: 228, v1: 233, col: '#14161a' }); /* moteur et écran */
+    C(uc, 205, 18, 960 + k, 1170 + k, GR); S(rect(uc - 10, 180, uc + 10, 190), 1080 + k, 1125 + k, '#c4262e'); S(rrect(uc - 32, 165, uc + 32, 236, 10), 860 + k, 962 + k, DK, true); S(rect(uc - 26, 140, uc + 26, 170), 880 + k, 940 + k, GR); /* poignée, gâchette, batterie */
+    if (dock === 'mur') { M.slabs.push({ face: rrect(uc - 35, 760 + k, uc + 35, 985 + k, 12), v0: d - 14, v1: d, round: true, col: '#2c2d30' }, { face: [[uc - 2, 0], [uc + 2, 0], [uc + 2, 760 + k], [uc - 2, 760 + k]], v0: d - 5, v1: d - 1, col: '#1b1b1b' }); S(rect(uc - 27, 170, uc + 27, d - 14), 830 + k, 860 + k, '#2c2d30'); } /* station murale, cordon */
+    else if (dock === 'sol') { const AL = '#c9cbcd', WH = '#e8e8e6'; M.solids.push({ pts: rrect(uc - 67, 0, uc + 67, d, 30), z0: 0, z1: 18, round: true, col: WH }, { pts: rrect(uc - 20, d - 42, uc + 20, d - 12, 6), z0: 18, z1: 1050 + k, round: true, col: AL }, { pts: rect(uc - 27, 170, uc + 27, d - 42), z0: z0 + 830 + k, z1: z0 + 860 + k, col: WH });
+      for (const [du, z] of [[-34, 420], [34, 420], [-34, 620], [34, 620], [0, 1060 + k]]) M.solids.push({ pts: ell(uc + du, d - 27, 14, 14, 12), z0: z, z1: z + 70, round: true, col: WH }); } /* Floor Dok : socle lesté, mât alu, porte-accessoires */
+    else if (dock === 'socle') { const SB = '#26272b'; M.solids.push({ pts: rrect(0, 0, w, d, 40), z0: 0, z1: 24, round: true, col: SB }, { pts: rrect(uc - 34, d - 62, uc + 34, d - 12, 14), z0: 24, z1: 720, round: true, col: SB }, { pts: rect(uc - 14, 140, uc + 14, d - 62), z0: 640, z1: 676, col: SB });
+      for (const [du, z, L] of [[-62, 330, 90], [62, 330, 90], [-62, 520, 70], [62, 520, 70]]) M.solids.push({ pts: rrect(uc + du - 22, d - 70, uc + du + 22, d - 22, 10), z0: z, z1: z + L, round: true, col: '#3d3f44' }); } /* socle Dreame : base, colonne, support du tube, accessoires rangés */
+    M.h = z0 + o.H; M.plan.push({ pts: rrect(uc - 125, 10, uc + 125, 140, 30) }, { pts: ell(uc, vb, 56, 56, 16) });
+  }
   const mirrorU = (M, w) => {
     const f = (p) => [w - p[0], ...p.slice(1)], fl = (P) => P.map(f).reverse();
     if (M.outline) M.outline = fl(M.outline); M.plan.forEach((o) => { o.pts = o.open ? o.pts.map(f) : fl(o.pts); });
@@ -3923,6 +3946,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
+  PL.V15 = [['jaune', 'Jaune / nickel', '#e2b51d', '#a3a5a9', '#e2b51d'], ['or', 'Or', '#c9a35e', '#b9a98c', '#c9a35e'], ['bleu', 'Bleu de Prusse / cuivre', '#b8743f', '#2f3d5a', '#b8743f']];
+  PL.v15Cfg = (sh) => ({ col: PL.V15.some((x) => x[0] === (sh && sh.v15 && sh.v15.col)) ? sh.v15.col : 'jaune' });
   PL.TREP = [['beige', 'Beige', '#dbd1bf'], ['gris', 'Gris clair', '#bfc1c3'], ['anthra', 'Anthracite', '#4b4d51']];
   PL.trepCfg = (sh) => { const t = (sh && sh.trep) || {}; return { h: [80, 85, 90, 95, 100].includes(+t.h) ? +t.h : 95, side: t.side === 'g' ? 'g' : 'd', col: PL.TREP.some((x) => x[0] === t.col) ? t.col : 'beige' }; };
   PL.PANA = [['naturel', 'Naturel', '#d6b47b', '#5d3b25'], ['gris', 'Gris', '#8e8d89', '#4f4f4d'], ['noir', 'Noir', '#302e2c', '#1c1c1c'], ['blanc', 'Blanc', '#ebe7dd', '#a39d93'], ['grisclair', 'Gris clair', '#c5c3bd', '#85847f'], ['marron', 'Marron foncé', '#5c4332', '#36261b']];
@@ -6156,6 +6181,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'bri': { const [k, val] = String(v).split(':'); App.mutate(() => { s.bri = Object.assign({}, s.bri, { [k]: val }); }); break; }
       case 'vb': { const [k, val] = String(v).split(':'); App.mutate(() => { s.vb = Object.assign({}, s.vb, { [k]: val }); }); break; }
       case 'romo': App.mutate(() => { s.romo = Object.assign({}, s.romo, { robot: v === '1' }); }); break;
+      case 'v15': App.mutate(() => { s.v15 = { col: v }; }); break;
       case 'vs': App.mutate(() => { s.vs = { mop: String(v) === '1' }; }); break;
       case 'trep': { const [k, val] = String(v).split(':'); App.mutate(() => { s.trep = Object.assign({}, s.trep, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'pana': App.mutate(() => { s.pana = Object.assign({}, s.pana, { col: v }); }); break;
@@ -7960,6 +7986,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         h += `<h3>Rallonges</h3><div class="chips">${[[0, 'Fermée · 220'], [1, '1 rallonge · 270'], [2, '2 rallonges · 320']].map(([v, l]) => `<button data-a="trevx" data-v="${v}" aria-pressed="${n === v}">${l}</button>`).join('')}</div><p class="hint2">Les rallonges de 50 cm se glissent au centre (elles se rangent sous le plateau) ; la table s'allonge autour de son milieu. Jusqu'à 12 personnes avec les deux.</p>`; }
       if (it && it.m === 'pendel3') { const room = App.rooms().find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)), C = room ? App.feat.ceiling(room) * 10 : 2500, [lo, hi] = PL.pendantRange(C), zb = PL.pendantBottom(s, C);
         h += `<h3>Hauteur de la suspension</h3><div class="field"><label>Bas des abat-jour au-dessus du sol</label><div class="unit"><input data-c="lz" inputmode="decimal" value="${fmt(zb)}"><span>cm</span></div></div><div class="chips sm">${[135, 140, 145, 150, 160, 180].filter((v) => v * 10 >= lo && v * 10 <= hi).map((v) => `<button data-a="lzq" data-v="${v}" aria-pressed="${Math.abs(zb - v * 10) < 5}">${v}</button>`).join('')}</div><p class="hint2">Plafond à ${fmt(C)} cm ici : le Comfort Lift règle de ${fmt(lo)} à ${fmt(hi)} cm. Au-dessus d'une table de 75 cm, on compte 60 à 70 cm d'écart (135 à 145 cm).</p>`; }
+      if (it && it.m === 'dz30') h += `<h3>Dreame Z30</h3><p class="hint2">110,6 × 25,6 × 25,6 cm. Livré avec un socle au sol qui range les accessoires, sans perçage. Dreame n'en publie pas les cotes : il est estimé ici à 28 × 32 cm, ajustable ci-dessus. Prévoyez une prise à proximité pour le chargeur.</p>`;
+      if (it && it.m === 'v15') { const c = PL.v15Cfg(s);
+        h += `<h3>Dyson V15 Detect Absolute</h3><div class="chips sm">${PL.V15.map((x) => `<button data-a="v15" data-v="${x[0]}" aria-pressed="${c.col === x[0]}"><span class="ik-sw" style="background:${x[2]}"></span>${x[1]}</button>`).join('')}</div><p class="hint2">${it.dock === 'sol' ? 'Floor Dok Multi (105 × 13,5 × 33,5 cm), vendu à part : rien à percer, il range aussi 5 accessoires. La version sur station murale est aussi dans le catalogue.' : 'Station murale livrée avec l\'aspirateur, fixée pour que la brosse touche juste le sol ; prévoyez une prise à proximité. La version sur Floor Dok (socle au sol) est aussi dans le catalogue.'}</p>`; }
       if (it && it.m === 'vseau') { const mop = !(s.vs && s.vs.mop === false);
         h += `<h3>Seau Vileda UltraMax</h3><div class="chips sm"><button data-a="vs" data-v="1" aria-pressed="${mop}">Balai rangé dans le seau</button><button data-a="vs" data-v="0" aria-pressed="${!mop}">Seau seul</button></div><p class="hint2">Vileda ne publie pas les cotes du seau seul : environ 40 × 29 × 30 cm (10 L) d'après les fiches revendeurs, ajustables ci-dessus. Le balai seul, debout contre un mur, est aussi dans le catalogue.</p>`; }
       if (it && it.m === 'trep') { const c = PL.trepCfg(s);
@@ -9598,6 +9627,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'romo' || it.m === 'romobot') return hexLin('#3a3d41');
     if (it.m === 'retract') return hexLin('#f3f3f1');
     if (it.m === 'panierl') return hexLin('#eeebe3');
+    if (it.m === 'dz30') return hexLin('#33353a');
+    if (it.m === 'v15') return hexLin(PL.V15.find((x) => x[0] === PL.v15Cfg(s).col)[3]);
     if (it.m === 'vseau') return hexLin('#232427');
     if (it.m === 'vbalai') return hexLin('#c8102e');
     if (it.m === 'trep') return hexLin(PL.TREP.find((x) => x[0] === PL.trepCfg(s).col)[2]);
