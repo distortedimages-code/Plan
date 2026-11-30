@@ -478,6 +478,8 @@
     if (it.m === 'billy') { const c = PL.billyCfg(it, s, 0); return hexLin((PL.BILLY_COL.find((x) => x[0] === c.col) || PL.BILLY_COL[0])[2]); }
     if (it.m === 'vitre') return hexLin(it.vg ? PL.BRISTOL.fin.find((x) => x[0] === PL.bristolCfg(s).fin)[2] : '#b9bcbf'); /* profilés */
     if (it.m === 'neo') return hexLin('#f4f4f2'); /* acrylique blanc */
+    if (it.m === 'washer' || it.m === 'dryer') return hexLin('#f5f5f3'); /* tôle laquée blanche */
+    if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
     if (/hemnes|noah|olderdalen|idanas|basseverre|piano|banquette/.test(id)) return hexLin('#c09a6e');
     if (/^lit|canape|lindakra|fauteuil|angle/.test(id)) return hexLin('#d8d2c8');

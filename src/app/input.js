@@ -91,17 +91,47 @@
     return null;
   };
 
+  /* ---------- poignées et déplacement ---------- */
+  const HOLD = 420, NEAR = 36, MOVK = ['meuble', 'poteau', 'forme', 'escalier', 'plafond', 'exclusion']; let holdTold = false;
+  function startHandle(a, h, p) {
+    const s0 = App.byId(h.id); a.h = h; a.kind = h.t; App.begin(); a.began = true;
+    if (h.t === 'resize') { a.orig = G.clone(s0.pts); a.ops = s0.openings ? JSON.parse(JSON.stringify(s0.openings)) : null; }
+    else if (h.t === 'vertex') S.dragV = h.i;
+    else if (h.t === 'edge') { S.dragE = h.i; a.orig = G.clone(s0.pts); a.partners = App.feat.partners(s0, h.i).map((q) => ({ s: q.s, j: q.j, orig: G.clone(q.s.pts) })); a.w0 = App.s2w(p); const a0 = s0.pts[h.i], b0 = s0.pts[(h.i + 1) % s0.pts.length]; a.nin = G.perp(G.norm(G.sub(b0, a0))); a.mid = G.lerp(a0, b0, 0.5); }
+    if (a.touch && h.t !== 'edge') S.loupe = p;
+  }
+  function startMove(a, id, p) { a.kind = 'move'; a.h = { t: 'move', id }; App.begin(); a.began = true; a.orig = G.clone(App.byId(id).pts); a.w0 = App.s2w(p); a.openOrig = null; }
+  /* au doigt, objet sélectionné : glisser sur une poignée de taille le déplace (appui long pour redimensionner) ; glisser à côté de l'objet le déplace aussi */
+  function fingerFirst(h, p) {
+    const sel = App.selected(); if (!sel || sel.locked || !sel.pts || !MOVK.includes(sel.kind) || !S.sel || S.sel.oid || S.sel.wall != null || S.mode === 'deco') return false;
+    const own = h && h.id === sel.id;
+    if (own && (h.t === 'resize' || h.t === 'edge')) { const a = act; a.kind = 'hold'; a.h = h; a.timer = setTimeout(() => holdFire(a), HOLD); return true; }
+    if (own && h.t === 'vertex') return false; /* mode Points choisi exprès : les points se tirent tout de suite */
+    if (own && h.t === 'move') return false;
+    const w = App.s2w(p), other = h && h.t === 'shape' && App.byId(h.id), onOther = other && other.id !== sel.id && ['meuble', 'poteau', 'forme', 'escalier'].includes(other.kind);
+    const ownLabel = h && (h.t === 'dim' || h.t === 'angle') && h.id === sel.id; /* les cotes autour d'un petit objet : glisser déplace, toucher édite la cote */
+    if (h && !ownLabel && !(h.t === 'shape' && !onOther)) return false;
+    if (!(G.pointInPoly(w, sel.pts) || G.distPointPoly(p, sel.pts.map(App.w2s)) < NEAR)) return false;
+    act.kind = 'near'; act.h0 = h; act.h = { t: 'move', id: sel.id }; return true; /* devient un déplacement au premier glissé, un toucher simple garde son effet */
+  }
+  function holdFire(a) {
+    if (act !== a || a.kind !== 'hold') return;
+    startHandle(a, a.h, a.last); S.loupe = a.last; try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* pas de vibreur */ }
+    if (!holdTold) { holdTold = true; App.toast('Redimensionnement : glissez pour changer la taille'); }
+    App.render();
+  }
+
   /* ---------- événements ---------- */
   function down(e) {
     cvEl.setPointerCapture(e.pointerId);
     const p = local(e); ptrs.set(e.pointerId, p);
     if (ptrs.size === 2) { // geste à deux doigts
-      if (act && act.began) App.end(true);
+      if (act) clearTimeout(act.timer); if (act && act.began) App.end(true);
       act = null; S.loupe = null; S.snapMark = null; S.sketch = null;
       const [a, b] = [...ptrs.values()]; gest = { d: G.dist(a, b), m: G.lerp(a, b, 0.5), view: Object.assign({}, S.view) }; App.render(); return;
     }
     if (ptrs.size > 2) return;
-    const touch = e.pointerType !== 'mouse';
+    const touch = e.pointerType !== 'mouse', finger = e.pointerType === 'touch';
     act = { start: p, last: p, moved: false, touch, button: e.button };
     if (e.button === 1 || e.button === 2) { act.kind = 'pan'; act.view = Object.assign({}, S.view); return; }
     const tool = S.tool;
@@ -116,10 +146,9 @@
       if (S.pending && !(h && h.t === 'wmove')) { App.walls.cancel(); App.toast('Déplacement annulé'); act = null; return; }
       if (h && (h.t === 'opmove' || h.t === 'opend')) { const f = App.ops.find(h.oid); act.kind = h.t; App.begin(); act.began = true; act.f = f; act.g0 = App.ops.geo(f.room, f.o); act.u0 = G.dot(G.sub(App.s2w(p), act.g0.a), act.g0.d); if (touch) S.loupe = p; }
       else if (h && h.t === 'wmove') { act.kind = 'wmove'; const r = App.byId(h.id); act.W = App.ops.wall(r, h.i); act.w0 = App.s2w(p); act.base = S.pending ? S.pending.delta : 0; if (S.pending && !(S.pending.id === h.id && S.pending.i === h.i)) { App.walls.cancel(true); act.base = 0; act.W = App.ops.wall(App.byId(h.id), h.i); } }
-      else if (h && h.t === 'resize') { act.kind = 'resize'; App.begin(); act.began = true; const s0 = App.byId(h.id); act.orig = G.clone(s0.pts); act.ops = s0.openings ? JSON.parse(JSON.stringify(s0.openings)) : null; if (touch) S.loupe = p; }
-      else if (h && h.t === 'vertex') { act.kind = 'vertex'; App.begin(); act.began = true; S.dragV = h.i; if (touch) S.loupe = p; }
-      else if (h && h.t === 'edge') { const s0 = App.byId(h.id); act.kind = 'edge'; App.begin(); act.began = true; S.dragE = h.i; act.orig = G.clone(s0.pts); act.partners = App.feat.partners(s0, h.i).map((q) => ({ s: q.s, j: q.j, orig: G.clone(q.s.pts) })); act.w0 = App.s2w(p); const a0 = s0.pts[h.i], b0 = s0.pts[(h.i + 1) % s0.pts.length]; act.nin = G.perp(G.norm(G.sub(b0, a0))); act.mid = G.lerp(a0, b0, 0.5); }
-      else if (h && h.t === 'move') { act.kind = 'move'; App.begin(); act.began = true; act.orig = G.clone(App.byId(h.id).pts); act.w0 = App.s2w(p); act.openOrig = null; }
+      else if (finger && fingerFirst(h, p)) { /* au doigt : déplacer l'objet passe avant le redimensionner */ }
+      else if (h && (h.t === 'resize' || h.t === 'vertex' || h.t === 'edge')) startHandle(act, h, p);
+      else if (h && h.t === 'move') startMove(act, h.id, p);
       else if (h && h.t === 'point' && S.sel && S.sel.id === h.id && !App.byId(h.id).locked) { act.kind = 'pmove'; App.begin(); act.began = true; }
       else if (h && h.t === 'mend') { act.kind = 'mend'; App.begin(); act.began = true; if (touch) S.loupe = p; }
       else { act.kind = 'pan'; act.view = Object.assign({}, S.view); }
@@ -147,6 +176,7 @@
     if (!act) return;
     if (G.dist(p, act.start) > TAP) act.moved = true;
     const dx = p.x - act.last.x, dy = p.y - act.last.y; act.last = p;
+    if (act.kind === 'hold' || act.kind === 'near') { if (!act.moved) return; clearTimeout(act.timer); startMove(act, act.h.id, act.start); }
     if (act.kind === 'pan' || act.kind === 'drawpan' || act.kind === 'tap') {
       if (!act.moved) { if (act.kind === 'drawpan' && S.draft) { S.draft.cursor = draftSnap(p).p; S.loupe = act.touch ? p : null; App.render(); } return; }
       S.loupe = null; S.view.cx -= dx / S.view.z; S.view.cy += dy / S.view.z; App.render(); return;
@@ -208,7 +238,9 @@
     const p = local(e); ptrs.delete(e.pointerId);
     if (gest) { if (ptrs.size < 2) { gest = null; } return; }
     if (!act) return;
-    const a = act; act = null; S.loupe = null; S.dragV = null;
+    const a = act; act = null; S.loupe = null; S.dragV = null; clearTimeout(a.timer);
+    if (a.kind === 'hold') { App.render(); return; } /* toucher bref sur une poignée : rien */
+    if (a.kind === 'near') { a.h = a.h0; const now = performance.now(), dbl = now - lastTap < 300 && G.dist(p, a.start) < 20; lastTap = now; tap(p, a, dbl); return; }
     if (a.kind === 'opmove' || a.kind === 'opend') { S.opInfo = null; S.loupe = null; App.end(!!a.moved); App.render(); return; }
     if (a.kind === 'resize') { S.opInfo = null; S.resizeSnap = null; const s = App.byId(a.h.id); if (a.moved) App.resize.finish(s, a.orig); App.end(!!a.moved); App.ui.refresh(); App.render(); return; }
     if (a.kind === 'wmove') { if (S.pending && Math.abs(S.pending.delta) < 0.5) App.walls.cancel(true); App.ui.refresh(); App.render(); return; }
@@ -241,7 +273,7 @@
     const now = performance.now(); const dbl = now - lastTap < 300 && G.dist(p, a.start) < 20; lastTap = now;
     tap(p, a, dbl);
   }
-  function cancel(e) { ptrs.delete(e.pointerId); if (act && act.began) App.end(true); act = null; gest = null; S.loupe = null; App.render(); }
+  function cancel(e) { ptrs.delete(e.pointerId); if (act) clearTimeout(act.timer); if (act && act.began) App.end(true); act = null; gest = null; S.loupe = null; App.render(); }
 
   function hover(p, e) {
     if (e.pointerType !== 'mouse') return;

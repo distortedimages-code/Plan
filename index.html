@@ -2399,12 +2399,15 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     F('vitre-douche', 'Salle de bain', 'Vitre de douche fixe 70 × 200', 70, 3, { short: 'Vitre', m: 'vitre', ref: 'verre 8 mm · longueur réglable' }),
     F('bristol80', 'Salle de bain', 'Paroi de douche fixe Bristol 80 × 195, verre 8 mm (Sklum)', 80, 3, { short: 'Paroi Bristol', m: 'vitre', vg: { H: 1950, prof: 25, bar: 19, sizes: [80, 90, 100, 120], bars: [60, 80, 90, 100, 120], bar0: 90 }, ref: 'verre trempé 8 mm anticalcaire · profilé mural et barre 1,9 × 1,9 cm (120 cm max)' }),
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
+    F('bosch-s4', 'Salle de bain', 'Lave-linge Bosch Série 4, 9 kg (WGG04409FR)', 59.8, 63.2, { short: 'Lave-linge Bosch', m: 'washer', ref: '84,8 × 59,8 × 58,8 cm (63,2 hublot compris) · hublot 32 cm · kit de superposition' }),
+    F('aeg-9000', 'Salle de bain', 'Sèche-linge AEG Série 9000, pompe à chaleur 9 kg', 59.6, 66.3, { short: 'Sèche-linge AEG', m: 'dryer', put: true, ref: '85 × 59,6 × 66,3 cm porte comprise · bandeau et hublot noirs · se pose sur le lave-linge' }),
     F('lavelinge', 'Salle de bain', 'Lave-linge', 60, 60), F('sechelinge', 'Salle de bain', 'Sèche-linge', 60, 60), F('colonnelavage', 'Salle de bain', 'Lave-linge + sèche-linge superposés', 60, 60, { m: 'colonnelavage' }),
     F('secheserv', 'Salle de bain', 'Sèche-serviettes 50', 50, 10, { m: 'secheserv' }),
     // WC (cotes courantes du commerce)
     F('wc', 'WC', 'WC suspendu (cuvette 36 × 54)', 36, 54, { m: 'wcsusp' }), F('wccoffre', 'WC', 'WC suspendu + coffrage du bâti', 60, 74, { m: 'wccoffre' }),
     F('wcposer', 'WC', 'WC à poser (pack avec réservoir)', 37, 66, { m: 'wcposer' }), F('lavemains', 'WC', 'Lave-mains 40', 40, 25, { m: 'lavemains' }),
     // étagères (cotes IKEA)
+    F('arrocco', 'Étagères', 'Étagère 5 niveaux 50 × 31 × 183 (Arrocco)', 50, 31, { short: 'Étagère Arrocco', m: 'etag5', ref: 'panneaux 18 mm · 5 cases de 32,9 cm · socle en retrait · blanc ou noir' }),
     F('kallax14', 'Étagères', 'Étagère 1 × 4 (type Kallax)', 41.5, 39, { m: 'kallax', H: 147, grid: [1, 4] }), F('kallax2', 'Étagères', 'Étagère 2 × 2 (type Kallax)', 76.5, 39, { m: 'kallax', H: 77, grid: [2, 2] }),
     F('kallax24', 'Étagères', 'Étagère 2 × 4 (type Kallax)', 76.5, 39, { m: 'kallax', H: 147, grid: [2, 4] }), F('kallax4', 'Étagères', 'Étagère 4 × 4 (type Kallax)', 146.5, 39, { m: 'kallax', H: 147, grid: [4, 4] }),
     // IKEA BILLY (cotes ikea.com) : éléments de 40 ou 80 cm, 28 cm de profondeur (30 avec portes), 106 ou 202 cm de haut, surmeuble de 35 cm ;
@@ -2589,6 +2592,14 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     walkin: (w, d, M, it, sh) => walkin(w, d, M, it, sh),
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh, it),
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
+    etag5: (w, d, M, it, sh) => { /* étagère Arrocco 50 × 31 × 183 : joues et dessus de 18 mm, socle en retrait de 7,7 cm, 5 cases de 32,9 cm, fond 3 mm */
+      const col = PL.etagCfg(sh).col === 'noir' ? '#28292c' : '#f3f3f1', H = 1830, t = 18, P = 77, cs = (H - t - P - t - 4 * t) / 5; M.h = H;
+      M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H, col }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H, col }, { pts: rect(t, 0, w - t, d), z0: H - t, z1: H, col }, { pts: rect(t, 22, w - t, 40), z0: 0, z1: P, col }, { pts: rect(t, 0, w - t, d - 6), z0: P, z1: P + t, col }, { pts: rect(t, d - 6, w - t, d - 3), z0: P + t, z1: H - t, col });
+      for (let k = 1; k <= 4; k++) { const z0 = P + t + k * cs + (k - 1) * t; M.solids.push({ pts: rect(t, 2, w - t, d - 6), z0, z1: z0 + t, col }); }
+      M.plan.push({ pts: rect(t, 0, w - t, d - 6) });
+    },
+    washer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'bosch'),
+    dryer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'aeg'),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
     /* applique Lightess : platine ronde contre le mur (v = d), bras horizontal vers une douille dorée posée sur l'abat-jour cylindrique (ouvert en bas) ;
@@ -3109,6 +3120,28 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   }
   /* baignoire bain-douche Jacob Delafon Néo 170 × 90 : zone de douche 90 cm (pan coupé vers le bain de 70 cm), cuve en pente, dossier incliné ;
      pare-bain Néo 2 volets 111,5 × 140 (verre 6 mm), marchepied en bois glissé dans le retrait côté bain. Cotes relevées sur la vue de dessus du fabricant. */
+  /* lave-linge Bosch Série 4 WGG04409FR (84,8 × 59,8 × 58,8 cm hors hublot, hublot 32 cm blanc et gris foncé) et sèche-linge AEG Série 9000
+     (85 × 59,6 cm, 66,3 cm porte comprise, bandeau et hublot noirs) ; le dessus du lave-linge reçoit le sèche-linge, avec ou sans kit de superposition */
+  function laundry(w, d, M, sh, kind) {
+    const bosch = kind === 'bosch', H = bosch ? 848 : 850, F = Math.max(0, d - (bosch ? 588 : 613)), WH = '#f5f5f3', cu = w / 2;
+    M.solids.push({ pts: rect(0, F, w, d), z0: 12, z1: H, col: WH });
+    for (const [u, v] of [[40, F + 40], [w - 40, F + 40], [40, d - 40], [w - 40, d - 40]]) M.solids.push({ pts: ell(u, v, 18, 18, 10), z0: 0, z1: 12, col: '#5c5e61', round: true }); /* pieds réglables */
+    M.lines.push([[6, F - 0.5, 75], [w - 6, F - 0.5, 75]], [[6, F - 0.5, 728], [w - 6, F - 0.5, 728]]); /* socle, bandeau */
+    if (bosch) {
+      M.slabs.push({ face: rect(22, 742, 192, 822), v0: F - 3, v1: F, col: '#f1f1ef' }, { face: ell(300, 782, 33, 33, 28), v0: F - 26, v1: F, round: true, col: '#c4c7ca' }, { face: ell(300, 782, 24, 24, 24), v0: F - 28, v1: F - 26, round: true, col: '#eeeeec' }, { face: rect(392, 756, 566, 808), v0: F - 2, v1: F, col: '#2a2f33' }); /* bac à produits, sélecteur, afficheur */
+      M.slabs.push({ face: ell(cu, 452, 232, 232, 44), v0: F - 26, v1: F, round: true, col: '#f4f4f2' }, { face: ell(cu, 452, 196, 196, 40), v0: F - 34, v1: F - 26, round: true, col: '#4b5055' }, { face: ell(cu, 452, 158, 158, 36), v0: F - 42, v1: F - 34, round: true, col: '#384046' }); /* hublot blanc, anneau gris foncé, verre */
+      M.lines.push([[w - 140, F - 0.5, 22], [w - 40, F - 0.5, 22]], [[w - 140, F - 0.5, 62], [w - 40, F - 0.5, 62]]); /* trappe du filtre */
+      const c = PL.washCfg(sh), K = c.kit === 'tablette' ? 32 : c.kit === 'kit' ? 14 : 0; M.h = H + K;
+      if (K) { M.solids.push({ pts: rect(0, F, w, d), z0: H, z1: H + K, col: c.kit === 'tablette' ? '#efefed' : '#d9d9d7' }); if (c.kit === 'tablette') M.slabs.push({ face: rect(cu - 110, H + 9, cu + 110, H + 22), v0: F - 2, v1: F, col: '#c9c9c7' }); } /* kit (tablette coulissante en façade) */
+      M.decks = [{ pts: rect(0, F - 70, w, d), z: H + K, name: K ? (c.kit === 'tablette' ? 'kit avec tablette' : 'kit de superposition') : 'dessus', top: true }]; /* un sèche-linge plus profond dépasse un peu à l'avant, comme en vrai */
+      M.plan.push({ pts: rect(cu - 232, Math.max(0, F - 42), cu + 232, F) }, { pts: ell(cu, (F + d) / 2, 205, 205, 32) });
+    } else {
+      M.h = H;
+      M.slabs.push({ face: rect(0, 730, w, 846), v0: F - 3, v1: F, col: '#1c1d1f' }, { face: rect(20, 752, 172, 828), v0: F - 6, v1: F - 3, col: '#2b2c2f' }, { face: ell(290, 789, 34, 34, 28), v0: F - 24, v1: F - 3, round: true, col: '#b7babd' }, { face: ell(290, 789, 25, 25, 24), v0: F - 26, v1: F - 24, round: true, col: '#2b2c2f' }, { face: rect(372, 764, 566, 814), v0: F - 4, v1: F - 3, col: '#0f1b22' }); /* bandeau noir : réservoir d'eau, sélecteur chromé, afficheur */
+      M.slabs.push({ face: ell(cu, 432, 238, 238, 44), v0: F - 30, v1: F, round: true, col: '#1b1c1e' }, { face: ell(cu, 432, 200, 200, 40), v0: F - 40, v1: F - 30, round: true, col: '#303236' }, { face: ell(cu, 432, 165, 165, 36), v0: F - 48, v1: F - 40, round: true, col: '#3c4146' }); /* hublot noir, anneau effet turbine, verre */
+      M.plan.push({ pts: rect(cu - 238, Math.max(0, F - 48), cu + 238, F) }, { pts: ell(cu, (F + d) / 2, 205, 205, 32), dash: true });
+    }
+  }
   /* habillage de la baignoire Néo : panneaux le long des côtés libres (façade, pan coupé, retrait côté bain, bouts au choix), sous le rebord ;
      carrelage : carreaux un à un (joints de 3 mm, légères nuances de teinte), sinon tablier aluminium laqué blanc */
   function apron(M, P, c, H) {
@@ -3687,6 +3720,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   PL.glassBar = (sh, it) => { const b = sh && sh.vbar != null ? +sh.vbar : (it && it.vg && it.vg.bar0) || 0; return Math.max(0, Math.min(2000, (b || 0) * 10)); }; // barre de maintien (mm, 0 : sans)
   PL.BRISTOL = { fin: [['or', 'Or brossé', '#c6a467'], ['noir', 'Noir mat', '#262628'], ['gris', 'Gris brossé', '#a3a6a9']], verre: [['clair', 'Transparent', '#e2ecec'], ['fume', 'Gris fumé', '#6b7072']] };
   PL.bristolCfg = (sh) => { const t = (sh && sh.bri) || {}; return { fin: PL.BRISTOL.fin.some((x) => x[0] === t.fin) ? t.fin : 'or', verre: PL.BRISTOL.verre.some((x) => x[0] === t.verre) ? t.verre : 'clair' }; };
+  PL.ETAG = { col: [['blanc', 'Blanc', '#f3f3f1'], ['noir', 'Noir', '#28292c']] };
+  PL.etagCfg = (sh) => ({ col: sh && sh.etag && sh.etag.col === 'noir' ? 'noir' : 'blanc' });
+  PL.WASH = { kit: [['kit', 'Kit de superposition'], ['tablette', 'Kit avec tablette'], ['sans', 'Sans kit']] };
+  PL.washCfg = (sh) => { const t = (sh && sh.wash) || {}; return { kit: PL.WASH.kit.some((x) => x[0] === t.kit) ? t.kit : 'kit' }; };
   PL.NEO = { side: [['g', 'Douche à gauche'], ['d', 'Douche à droite']], pb: [['chrome', 'Chromé'], ['noir', 'Noir mat'], ['sans', 'Sans']], fin: [['brillant', 'Blanc brillant'], ['mat', 'Blanc mat']],
     hab: [['nu', 'Coque nue'], ['carrelage', 'Carrelage'], ['alu', 'Tablier alu blanc']], ends: [['aucun', 'Aucun (en niche)'], ['douche', 'Côté douche'], ['bain', 'Côté bain'], ['deux', 'Les deux']],
     tf: [['metro', '7,5 × 30 vertical', 75, 300], ['6030', '60 × 30 horizontal', 600, 300], ['3060', '30 × 60 vertical', 300, 600], ['carre', '10 × 10', 100, 100]],
@@ -4908,17 +4945,47 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     return null;
   };
 
+  /* ---------- poignées et déplacement ---------- */
+  const HOLD = 420, NEAR = 36, MOVK = ['meuble', 'poteau', 'forme', 'escalier', 'plafond', 'exclusion']; let holdTold = false;
+  function startHandle(a, h, p) {
+    const s0 = App.byId(h.id); a.h = h; a.kind = h.t; App.begin(); a.began = true;
+    if (h.t === 'resize') { a.orig = G.clone(s0.pts); a.ops = s0.openings ? JSON.parse(JSON.stringify(s0.openings)) : null; }
+    else if (h.t === 'vertex') S.dragV = h.i;
+    else if (h.t === 'edge') { S.dragE = h.i; a.orig = G.clone(s0.pts); a.partners = App.feat.partners(s0, h.i).map((q) => ({ s: q.s, j: q.j, orig: G.clone(q.s.pts) })); a.w0 = App.s2w(p); const a0 = s0.pts[h.i], b0 = s0.pts[(h.i + 1) % s0.pts.length]; a.nin = G.perp(G.norm(G.sub(b0, a0))); a.mid = G.lerp(a0, b0, 0.5); }
+    if (a.touch && h.t !== 'edge') S.loupe = p;
+  }
+  function startMove(a, id, p) { a.kind = 'move'; a.h = { t: 'move', id }; App.begin(); a.began = true; a.orig = G.clone(App.byId(id).pts); a.w0 = App.s2w(p); a.openOrig = null; }
+  /* au doigt, objet sélectionné : glisser sur une poignée de taille le déplace (appui long pour redimensionner) ; glisser à côté de l'objet le déplace aussi */
+  function fingerFirst(h, p) {
+    const sel = App.selected(); if (!sel || sel.locked || !sel.pts || !MOVK.includes(sel.kind) || !S.sel || S.sel.oid || S.sel.wall != null || S.mode === 'deco') return false;
+    const own = h && h.id === sel.id;
+    if (own && (h.t === 'resize' || h.t === 'edge')) { const a = act; a.kind = 'hold'; a.h = h; a.timer = setTimeout(() => holdFire(a), HOLD); return true; }
+    if (own && h.t === 'vertex') return false; /* mode Points choisi exprès : les points se tirent tout de suite */
+    if (own && h.t === 'move') return false;
+    const w = App.s2w(p), other = h && h.t === 'shape' && App.byId(h.id), onOther = other && other.id !== sel.id && ['meuble', 'poteau', 'forme', 'escalier'].includes(other.kind);
+    const ownLabel = h && (h.t === 'dim' || h.t === 'angle') && h.id === sel.id; /* les cotes autour d'un petit objet : glisser déplace, toucher édite la cote */
+    if (h && !ownLabel && !(h.t === 'shape' && !onOther)) return false;
+    if (!(G.pointInPoly(w, sel.pts) || G.distPointPoly(p, sel.pts.map(App.w2s)) < NEAR)) return false;
+    act.kind = 'near'; act.h0 = h; act.h = { t: 'move', id: sel.id }; return true; /* devient un déplacement au premier glissé, un toucher simple garde son effet */
+  }
+  function holdFire(a) {
+    if (act !== a || a.kind !== 'hold') return;
+    startHandle(a, a.h, a.last); S.loupe = a.last; try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* pas de vibreur */ }
+    if (!holdTold) { holdTold = true; App.toast('Redimensionnement : glissez pour changer la taille'); }
+    App.render();
+  }
+
   /* ---------- événements ---------- */
   function down(e) {
     cvEl.setPointerCapture(e.pointerId);
     const p = local(e); ptrs.set(e.pointerId, p);
     if (ptrs.size === 2) { // geste à deux doigts
-      if (act && act.began) App.end(true);
+      if (act) clearTimeout(act.timer); if (act && act.began) App.end(true);
       act = null; S.loupe = null; S.snapMark = null; S.sketch = null;
       const [a, b] = [...ptrs.values()]; gest = { d: G.dist(a, b), m: G.lerp(a, b, 0.5), view: Object.assign({}, S.view) }; App.render(); return;
     }
     if (ptrs.size > 2) return;
-    const touch = e.pointerType !== 'mouse';
+    const touch = e.pointerType !== 'mouse', finger = e.pointerType === 'touch';
     act = { start: p, last: p, moved: false, touch, button: e.button };
     if (e.button === 1 || e.button === 2) { act.kind = 'pan'; act.view = Object.assign({}, S.view); return; }
     const tool = S.tool;
@@ -4933,10 +5000,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (S.pending && !(h && h.t === 'wmove')) { App.walls.cancel(); App.toast('Déplacement annulé'); act = null; return; }
       if (h && (h.t === 'opmove' || h.t === 'opend')) { const f = App.ops.find(h.oid); act.kind = h.t; App.begin(); act.began = true; act.f = f; act.g0 = App.ops.geo(f.room, f.o); act.u0 = G.dot(G.sub(App.s2w(p), act.g0.a), act.g0.d); if (touch) S.loupe = p; }
       else if (h && h.t === 'wmove') { act.kind = 'wmove'; const r = App.byId(h.id); act.W = App.ops.wall(r, h.i); act.w0 = App.s2w(p); act.base = S.pending ? S.pending.delta : 0; if (S.pending && !(S.pending.id === h.id && S.pending.i === h.i)) { App.walls.cancel(true); act.base = 0; act.W = App.ops.wall(App.byId(h.id), h.i); } }
-      else if (h && h.t === 'resize') { act.kind = 'resize'; App.begin(); act.began = true; const s0 = App.byId(h.id); act.orig = G.clone(s0.pts); act.ops = s0.openings ? JSON.parse(JSON.stringify(s0.openings)) : null; if (touch) S.loupe = p; }
-      else if (h && h.t === 'vertex') { act.kind = 'vertex'; App.begin(); act.began = true; S.dragV = h.i; if (touch) S.loupe = p; }
-      else if (h && h.t === 'edge') { const s0 = App.byId(h.id); act.kind = 'edge'; App.begin(); act.began = true; S.dragE = h.i; act.orig = G.clone(s0.pts); act.partners = App.feat.partners(s0, h.i).map((q) => ({ s: q.s, j: q.j, orig: G.clone(q.s.pts) })); act.w0 = App.s2w(p); const a0 = s0.pts[h.i], b0 = s0.pts[(h.i + 1) % s0.pts.length]; act.nin = G.perp(G.norm(G.sub(b0, a0))); act.mid = G.lerp(a0, b0, 0.5); }
-      else if (h && h.t === 'move') { act.kind = 'move'; App.begin(); act.began = true; act.orig = G.clone(App.byId(h.id).pts); act.w0 = App.s2w(p); act.openOrig = null; }
+      else if (finger && fingerFirst(h, p)) { /* au doigt : déplacer l'objet passe avant le redimensionner */ }
+      else if (h && (h.t === 'resize' || h.t === 'vertex' || h.t === 'edge')) startHandle(act, h, p);
+      else if (h && h.t === 'move') startMove(act, h.id, p);
       else if (h && h.t === 'point' && S.sel && S.sel.id === h.id && !App.byId(h.id).locked) { act.kind = 'pmove'; App.begin(); act.began = true; }
       else if (h && h.t === 'mend') { act.kind = 'mend'; App.begin(); act.began = true; if (touch) S.loupe = p; }
       else { act.kind = 'pan'; act.view = Object.assign({}, S.view); }
@@ -4964,6 +5030,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (!act) return;
     if (G.dist(p, act.start) > TAP) act.moved = true;
     const dx = p.x - act.last.x, dy = p.y - act.last.y; act.last = p;
+    if (act.kind === 'hold' || act.kind === 'near') { if (!act.moved) return; clearTimeout(act.timer); startMove(act, act.h.id, act.start); }
     if (act.kind === 'pan' || act.kind === 'drawpan' || act.kind === 'tap') {
       if (!act.moved) { if (act.kind === 'drawpan' && S.draft) { S.draft.cursor = draftSnap(p).p; S.loupe = act.touch ? p : null; App.render(); } return; }
       S.loupe = null; S.view.cx -= dx / S.view.z; S.view.cy += dy / S.view.z; App.render(); return;
@@ -5025,7 +5092,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const p = local(e); ptrs.delete(e.pointerId);
     if (gest) { if (ptrs.size < 2) { gest = null; } return; }
     if (!act) return;
-    const a = act; act = null; S.loupe = null; S.dragV = null;
+    const a = act; act = null; S.loupe = null; S.dragV = null; clearTimeout(a.timer);
+    if (a.kind === 'hold') { App.render(); return; } /* toucher bref sur une poignée : rien */
+    if (a.kind === 'near') { a.h = a.h0; const now = performance.now(), dbl = now - lastTap < 300 && G.dist(p, a.start) < 20; lastTap = now; tap(p, a, dbl); return; }
     if (a.kind === 'opmove' || a.kind === 'opend') { S.opInfo = null; S.loupe = null; App.end(!!a.moved); App.render(); return; }
     if (a.kind === 'resize') { S.opInfo = null; S.resizeSnap = null; const s = App.byId(a.h.id); if (a.moved) App.resize.finish(s, a.orig); App.end(!!a.moved); App.ui.refresh(); App.render(); return; }
     if (a.kind === 'wmove') { if (S.pending && Math.abs(S.pending.delta) < 0.5) App.walls.cancel(true); App.ui.refresh(); App.render(); return; }
@@ -5058,7 +5127,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const now = performance.now(); const dbl = now - lastTap < 300 && G.dist(p, a.start) < 20; lastTap = now;
     tap(p, a, dbl);
   }
-  function cancel(e) { ptrs.delete(e.pointerId); if (act && act.began) App.end(true); act = null; gest = null; S.loupe = null; App.render(); }
+  function cancel(e) { ptrs.delete(e.pointerId); if (act) clearTimeout(act.timer); if (act && act.began) App.end(true); act = null; gest = null; S.loupe = null; App.render(); }
 
   function hover(p, e) {
     if (e.pointerType !== 'mouse') return;
@@ -5874,6 +5943,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'vlq': App.mutate(() => { s.vl = +v; }); break;
       case 'vbar': App.mutate(() => { s.vbar = +v; }); break;
       case 'bri': { const [k, val] = String(v).split(':'); App.mutate(() => { s.bri = Object.assign({}, s.bri, { [k]: val }); }); break; }
+      case 'etag': App.mutate(() => { s.etag = Object.assign({}, s.etag, { col: v }); }); break;
+      case 'wash': { const [k, val] = String(v).split(':'); App.mutate(() => { s.wash = Object.assign({}, s.wash, { [k]: val }); }); break; }
       case 'neo': { const [k, val] = String(v).split(':'); App.mutate(() => { s.neo = Object.assign({}, s.neo, { [k]: k === 'mp' ? val === '1' : val }); }); break; }
       case 'lzq': App.mutate(() => { s.lz = +v; }); break;
       case 'mer': App.mutate(() => { s.mer = v; }); break;
@@ -7666,6 +7737,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         h += `<h3>Rallonges</h3><div class="chips">${[[0, 'Fermée · 220'], [1, '1 rallonge · 270'], [2, '2 rallonges · 320']].map(([v, l]) => `<button data-a="trevx" data-v="${v}" aria-pressed="${n === v}">${l}</button>`).join('')}</div><p class="hint2">Les rallonges de 50 cm se glissent au centre (elles se rangent sous le plateau) ; la table s'allonge autour de son milieu. Jusqu'à 12 personnes avec les deux.</p>`; }
       if (it && it.m === 'pendel3') { const room = App.rooms().find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)), C = room ? App.feat.ceiling(room) * 10 : 2500, [lo, hi] = PL.pendantRange(C), zb = PL.pendantBottom(s, C);
         h += `<h3>Hauteur de la suspension</h3><div class="field"><label>Bas des abat-jour au-dessus du sol</label><div class="unit"><input data-c="lz" inputmode="decimal" value="${fmt(zb)}"><span>cm</span></div></div><div class="chips sm">${[135, 140, 145, 150, 160, 180].filter((v) => v * 10 >= lo && v * 10 <= hi).map((v) => `<button data-a="lzq" data-v="${v}" aria-pressed="${Math.abs(zb - v * 10) < 5}">${v}</button>`).join('')}</div><p class="hint2">Plafond à ${fmt(C)} cm ici : le Comfort Lift règle de ${fmt(lo)} à ${fmt(hi)} cm. Au-dessus d'une table de 75 cm, on compte 60 à 70 cm d'écart (135 à 145 cm).</p>`; }
+      if (it && it.m === 'etag5') { const c = PL.etagCfg(s);
+        h += `<h3>Étagère Arrocco</h3><div class="chips sm">${PL.ETAG.col.map((x) => `<button data-a="etag" data-v="${x[0]}" aria-pressed="${c.col === x[0]}"><span class="ik-sw" style="background:${x[2]}"></span>${x[1]}</button>`).join('')}</div><p class="hint2">5 cases de 32,9 cm de haut sur un socle en retrait. À fixer au mur (sécurité anti-basculement) : « Dos au mur » la plaque contre la cloison.</p>`; }
+      if (it && it.m === 'washer') { const c = PL.washCfg(s), sup = K.children(s).filter((x) => (lib(x) || {}).m === 'dryer');
+        h += `<h3>Lave-linge Bosch Série 4</h3><div class="chips sm">${PL.WASH.kit.map((x) => `<button data-a="wash" data-v="kit:${x[0]}" aria-pressed="${c.kit === x[0]}">${x[1]}</button>`).join('')}</div><p class="hint2">${sup.length ? `Sèche-linge posé dessus, à ${fmt(848 + (c.kit === 'tablette' ? 32 : c.kit === 'kit' ? 14 : 0))} cm : la colonne monte à ${fmt(848 + (c.kit === 'tablette' ? 32 : c.kit === 'kit' ? 14 : 0) + 850)} cm.` : 'Pour empiler, glissez le sèche-linge AEG sur ce lave-linge : il se pose dessus.'} ${c.kit === 'sans' ? 'Sans kit, le sèche-linge n\'est pas tenu : les fabricants l\'imposent.' : c.kit === 'tablette' ? 'La tablette coulissante sert à poser le panier de linge.' : ''}</p>`; }
+      if (it && it.m === 'dryer') { const p = K.support(s);
+        h += `<h3>Sèche-linge AEG Série 9000</h3><p class="hint2">${p ? `Posé sur ${(p.name || 'le lave-linge').replace(/ \(.*\)$/, '')} : le centre de son hublot est à ${fmt(K.zOf(s) + 432)} cm du sol.` : 'Au sol. Glissez-le sur le lave-linge Bosch pour faire une colonne (il dépasse de 3 cm à l\'avant, plus profond).'}</p>`; }
       if (it && it.m === 'neo') { const c = PL.neoCfg(s), ch = (k, cur) => `<div class="chips sm">${PL.NEO[k].map((x) => `<button data-a="neo" data-v="${k}:${x[0]}" aria-pressed="${cur === x[0]}">${x[1]}</button>`).join('')}</div>`;
         h += `<h3>Baignoire Néo</h3>${ch('side', c.side)}<h3>Pare-bain</h3>${ch('pb', c.pb)}<h3>Marchepied en bois</h3><div class="chips sm"><button data-a="neo" data-v="mp:1" aria-pressed="${c.mp}">Avec</button><button data-a="neo" data-v="mp:0" aria-pressed="${!c.mp}">Sans</button></div><h3>Finition</h3>${ch('fin', c.fin)}<h3>Habillage</h3>${ch('hab', c.hab)}${c.hab !== 'nu' ? `<div class="chips sm"><span class="chipnote">Bouts habillés</span>${PL.NEO.ends.map((x) => `<button data-a="neo" data-v="ends:${x[0]}" aria-pressed="${c.ends === x[0]}">${x[1]}</button>`).join('')}</div>` : ''}${c.hab === 'carrelage' ? `<div class="chips sm">${PL.NEO.tf.map((x) => `<button data-a="neo" data-v="tf:${x[0]}" aria-pressed="${c.tf === x[0]}">${x[1]}</button>`).join('')}</div><div class="chips sm">${PL.NEO.tc.map((x) => `<button data-a="neo" data-v="tc:${x[0]}" aria-pressed="${c.tc === x[0]}"><span class="ik-sw" style="background:${x[2]}"></span>${x[1]}</button>`).join('')}</div>` : ''}<p class="hint2">${c.hab === 'carrelage' ? 'Le carrelage habille la façade, le pan coupé et le retrait côté bain, du sol jusque sous le rebord (panneau de 3 cm, le rebord dépasse de 7 mm). Les bouts contre un mur restent nus : choisissez ceux qui sont libres. ' : c.hab === 'alu' ? 'Tablier aluminium laqué blanc Néo (frontal et latéral), sous le rebord. ' : ''}Zone de douche de 90 cm de large ${c.side === 'g' ? 'à gauche' : 'à droite'}, bain de 70 cm avec dossier incliné, 48,5 cm de haut sur pieds réglables. Le pare-bain Néo (111,5 × 140 cm, verre 6 mm) a un volet fixe le long de la douche et un volet qui pivote sur le pan coupé, montré fermé. Le marchepied se glisse dans le retrait côté bain. « Dos au mur » plaque le grand côté contre la cloison.</p>`; }
       if (it && it.m === 'vitre' && it.vg) { const f = frame(s), W = f ? f.w : it.w * 10, side = PL.walkinSide(s), bar = PL.glassBar(s, it), c = PL.bristolCfg(s), g = it.vg;
@@ -9262,6 +9339,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'billy') { const c = PL.billyCfg(it, s, 0); return hexLin((PL.BILLY_COL.find((x) => x[0] === c.col) || PL.BILLY_COL[0])[2]); }
     if (it.m === 'vitre') return hexLin(it.vg ? PL.BRISTOL.fin.find((x) => x[0] === PL.bristolCfg(s).fin)[2] : '#b9bcbf'); /* profilés */
     if (it.m === 'neo') return hexLin('#f4f4f2'); /* acrylique blanc */
+    if (it.m === 'washer' || it.m === 'dryer') return hexLin('#f5f5f3'); /* tôle laquée blanche */
+    if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
     if (/hemnes|noah|olderdalen|idanas|basseverre|piano|banquette/.test(id)) return hexLin('#c09a6e');
     if (/^lit|canape|lindakra|fauteuil|angle/.test(id)) return hexLin('#d8d2c8');

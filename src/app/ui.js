@@ -729,6 +729,8 @@
       case 'vlq': App.mutate(() => { s.vl = +v; }); break;
       case 'vbar': App.mutate(() => { s.vbar = +v; }); break;
       case 'bri': { const [k, val] = String(v).split(':'); App.mutate(() => { s.bri = Object.assign({}, s.bri, { [k]: val }); }); break; }
+      case 'etag': App.mutate(() => { s.etag = Object.assign({}, s.etag, { col: v }); }); break;
+      case 'wash': { const [k, val] = String(v).split(':'); App.mutate(() => { s.wash = Object.assign({}, s.wash, { [k]: val }); }); break; }
       case 'neo': { const [k, val] = String(v).split(':'); App.mutate(() => { s.neo = Object.assign({}, s.neo, { [k]: k === 'mp' ? val === '1' : val }); }); break; }
       case 'lzq': App.mutate(() => { s.lz = +v; }); break;
       case 'mer': App.mutate(() => { s.mer = v; }); break;

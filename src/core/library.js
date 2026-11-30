@@ -141,12 +141,15 @@
     F('vitre-douche', 'Salle de bain', 'Vitre de douche fixe 70 × 200', 70, 3, { short: 'Vitre', m: 'vitre', ref: 'verre 8 mm · longueur réglable' }),
     F('bristol80', 'Salle de bain', 'Paroi de douche fixe Bristol 80 × 195, verre 8 mm (Sklum)', 80, 3, { short: 'Paroi Bristol', m: 'vitre', vg: { H: 1950, prof: 25, bar: 19, sizes: [80, 90, 100, 120], bars: [60, 80, 90, 100, 120], bar0: 90 }, ref: 'verre trempé 8 mm anticalcaire · profilé mural et barre 1,9 × 1,9 cm (120 cm max)' }),
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
+    F('bosch-s4', 'Salle de bain', 'Lave-linge Bosch Série 4, 9 kg (WGG04409FR)', 59.8, 63.2, { short: 'Lave-linge Bosch', m: 'washer', ref: '84,8 × 59,8 × 58,8 cm (63,2 hublot compris) · hublot 32 cm · kit de superposition' }),
+    F('aeg-9000', 'Salle de bain', 'Sèche-linge AEG Série 9000, pompe à chaleur 9 kg', 59.6, 66.3, { short: 'Sèche-linge AEG', m: 'dryer', put: true, ref: '85 × 59,6 × 66,3 cm porte comprise · bandeau et hublot noirs · se pose sur le lave-linge' }),
     F('lavelinge', 'Salle de bain', 'Lave-linge', 60, 60), F('sechelinge', 'Salle de bain', 'Sèche-linge', 60, 60), F('colonnelavage', 'Salle de bain', 'Lave-linge + sèche-linge superposés', 60, 60, { m: 'colonnelavage' }),
     F('secheserv', 'Salle de bain', 'Sèche-serviettes 50', 50, 10, { m: 'secheserv' }),
     // WC (cotes courantes du commerce)
     F('wc', 'WC', 'WC suspendu (cuvette 36 × 54)', 36, 54, { m: 'wcsusp' }), F('wccoffre', 'WC', 'WC suspendu + coffrage du bâti', 60, 74, { m: 'wccoffre' }),
     F('wcposer', 'WC', 'WC à poser (pack avec réservoir)', 37, 66, { m: 'wcposer' }), F('lavemains', 'WC', 'Lave-mains 40', 40, 25, { m: 'lavemains' }),
     // étagères (cotes IKEA)
+    F('arrocco', 'Étagères', 'Étagère 5 niveaux 50 × 31 × 183 (Arrocco)', 50, 31, { short: 'Étagère Arrocco', m: 'etag5', ref: 'panneaux 18 mm · 5 cases de 32,9 cm · socle en retrait · blanc ou noir' }),
     F('kallax14', 'Étagères', 'Étagère 1 × 4 (type Kallax)', 41.5, 39, { m: 'kallax', H: 147, grid: [1, 4] }), F('kallax2', 'Étagères', 'Étagère 2 × 2 (type Kallax)', 76.5, 39, { m: 'kallax', H: 77, grid: [2, 2] }),
     F('kallax24', 'Étagères', 'Étagère 2 × 4 (type Kallax)', 76.5, 39, { m: 'kallax', H: 147, grid: [2, 4] }), F('kallax4', 'Étagères', 'Étagère 4 × 4 (type Kallax)', 146.5, 39, { m: 'kallax', H: 147, grid: [4, 4] }),
     // IKEA BILLY (cotes ikea.com) : éléments de 40 ou 80 cm, 28 cm de profondeur (30 avec portes), 106 ou 202 cm de haut, surmeuble de 35 cm ;
@@ -331,6 +334,14 @@
     walkin: (w, d, M, it, sh) => walkin(w, d, M, it, sh),
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh, it),
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
+    etag5: (w, d, M, it, sh) => { /* étagère Arrocco 50 × 31 × 183 : joues et dessus de 18 mm, socle en retrait de 7,7 cm, 5 cases de 32,9 cm, fond 3 mm */
+      const col = PL.etagCfg(sh).col === 'noir' ? '#28292c' : '#f3f3f1', H = 1830, t = 18, P = 77, cs = (H - t - P - t - 4 * t) / 5; M.h = H;
+      M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H, col }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H, col }, { pts: rect(t, 0, w - t, d), z0: H - t, z1: H, col }, { pts: rect(t, 22, w - t, 40), z0: 0, z1: P, col }, { pts: rect(t, 0, w - t, d - 6), z0: P, z1: P + t, col }, { pts: rect(t, d - 6, w - t, d - 3), z0: P + t, z1: H - t, col });
+      for (let k = 1; k <= 4; k++) { const z0 = P + t + k * cs + (k - 1) * t; M.solids.push({ pts: rect(t, 2, w - t, d - 6), z0, z1: z0 + t, col }); }
+      M.plan.push({ pts: rect(t, 0, w - t, d - 6) });
+    },
+    washer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'bosch'),
+    dryer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'aeg'),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
     /* applique Lightess : platine ronde contre le mur (v = d), bras horizontal vers une douille dorée posée sur l'abat-jour cylindrique (ouvert en bas) ;
@@ -851,6 +862,28 @@
   }
   /* baignoire bain-douche Jacob Delafon Néo 170 × 90 : zone de douche 90 cm (pan coupé vers le bain de 70 cm), cuve en pente, dossier incliné ;
      pare-bain Néo 2 volets 111,5 × 140 (verre 6 mm), marchepied en bois glissé dans le retrait côté bain. Cotes relevées sur la vue de dessus du fabricant. */
+  /* lave-linge Bosch Série 4 WGG04409FR (84,8 × 59,8 × 58,8 cm hors hublot, hublot 32 cm blanc et gris foncé) et sèche-linge AEG Série 9000
+     (85 × 59,6 cm, 66,3 cm porte comprise, bandeau et hublot noirs) ; le dessus du lave-linge reçoit le sèche-linge, avec ou sans kit de superposition */
+  function laundry(w, d, M, sh, kind) {
+    const bosch = kind === 'bosch', H = bosch ? 848 : 850, F = Math.max(0, d - (bosch ? 588 : 613)), WH = '#f5f5f3', cu = w / 2;
+    M.solids.push({ pts: rect(0, F, w, d), z0: 12, z1: H, col: WH });
+    for (const [u, v] of [[40, F + 40], [w - 40, F + 40], [40, d - 40], [w - 40, d - 40]]) M.solids.push({ pts: ell(u, v, 18, 18, 10), z0: 0, z1: 12, col: '#5c5e61', round: true }); /* pieds réglables */
+    M.lines.push([[6, F - 0.5, 75], [w - 6, F - 0.5, 75]], [[6, F - 0.5, 728], [w - 6, F - 0.5, 728]]); /* socle, bandeau */
+    if (bosch) {
+      M.slabs.push({ face: rect(22, 742, 192, 822), v0: F - 3, v1: F, col: '#f1f1ef' }, { face: ell(300, 782, 33, 33, 28), v0: F - 26, v1: F, round: true, col: '#c4c7ca' }, { face: ell(300, 782, 24, 24, 24), v0: F - 28, v1: F - 26, round: true, col: '#eeeeec' }, { face: rect(392, 756, 566, 808), v0: F - 2, v1: F, col: '#2a2f33' }); /* bac à produits, sélecteur, afficheur */
+      M.slabs.push({ face: ell(cu, 452, 232, 232, 44), v0: F - 26, v1: F, round: true, col: '#f4f4f2' }, { face: ell(cu, 452, 196, 196, 40), v0: F - 34, v1: F - 26, round: true, col: '#4b5055' }, { face: ell(cu, 452, 158, 158, 36), v0: F - 42, v1: F - 34, round: true, col: '#384046' }); /* hublot blanc, anneau gris foncé, verre */
+      M.lines.push([[w - 140, F - 0.5, 22], [w - 40, F - 0.5, 22]], [[w - 140, F - 0.5, 62], [w - 40, F - 0.5, 62]]); /* trappe du filtre */
+      const c = PL.washCfg(sh), K = c.kit === 'tablette' ? 32 : c.kit === 'kit' ? 14 : 0; M.h = H + K;
+      if (K) { M.solids.push({ pts: rect(0, F, w, d), z0: H, z1: H + K, col: c.kit === 'tablette' ? '#efefed' : '#d9d9d7' }); if (c.kit === 'tablette') M.slabs.push({ face: rect(cu - 110, H + 9, cu + 110, H + 22), v0: F - 2, v1: F, col: '#c9c9c7' }); } /* kit (tablette coulissante en façade) */
+      M.decks = [{ pts: rect(0, F - 70, w, d), z: H + K, name: K ? (c.kit === 'tablette' ? 'kit avec tablette' : 'kit de superposition') : 'dessus', top: true }]; /* un sèche-linge plus profond dépasse un peu à l'avant, comme en vrai */
+      M.plan.push({ pts: rect(cu - 232, Math.max(0, F - 42), cu + 232, F) }, { pts: ell(cu, (F + d) / 2, 205, 205, 32) });
+    } else {
+      M.h = H;
+      M.slabs.push({ face: rect(0, 730, w, 846), v0: F - 3, v1: F, col: '#1c1d1f' }, { face: rect(20, 752, 172, 828), v0: F - 6, v1: F - 3, col: '#2b2c2f' }, { face: ell(290, 789, 34, 34, 28), v0: F - 24, v1: F - 3, round: true, col: '#b7babd' }, { face: ell(290, 789, 25, 25, 24), v0: F - 26, v1: F - 24, round: true, col: '#2b2c2f' }, { face: rect(372, 764, 566, 814), v0: F - 4, v1: F - 3, col: '#0f1b22' }); /* bandeau noir : réservoir d'eau, sélecteur chromé, afficheur */
+      M.slabs.push({ face: ell(cu, 432, 238, 238, 44), v0: F - 30, v1: F, round: true, col: '#1b1c1e' }, { face: ell(cu, 432, 200, 200, 40), v0: F - 40, v1: F - 30, round: true, col: '#303236' }, { face: ell(cu, 432, 165, 165, 36), v0: F - 48, v1: F - 40, round: true, col: '#3c4146' }); /* hublot noir, anneau effet turbine, verre */
+      M.plan.push({ pts: rect(cu - 238, Math.max(0, F - 48), cu + 238, F) }, { pts: ell(cu, (F + d) / 2, 205, 205, 32), dash: true });
+    }
+  }
   /* habillage de la baignoire Néo : panneaux le long des côtés libres (façade, pan coupé, retrait côté bain, bouts au choix), sous le rebord ;
      carrelage : carreaux un à un (joints de 3 mm, légères nuances de teinte), sinon tablier aluminium laqué blanc */
   function apron(M, P, c, H) {
@@ -1429,6 +1462,10 @@
   PL.glassBar = (sh, it) => { const b = sh && sh.vbar != null ? +sh.vbar : (it && it.vg && it.vg.bar0) || 0; return Math.max(0, Math.min(2000, (b || 0) * 10)); }; // barre de maintien (mm, 0 : sans)
   PL.BRISTOL = { fin: [['or', 'Or brossé', '#c6a467'], ['noir', 'Noir mat', '#262628'], ['gris', 'Gris brossé', '#a3a6a9']], verre: [['clair', 'Transparent', '#e2ecec'], ['fume', 'Gris fumé', '#6b7072']] };
   PL.bristolCfg = (sh) => { const t = (sh && sh.bri) || {}; return { fin: PL.BRISTOL.fin.some((x) => x[0] === t.fin) ? t.fin : 'or', verre: PL.BRISTOL.verre.some((x) => x[0] === t.verre) ? t.verre : 'clair' }; };
+  PL.ETAG = { col: [['blanc', 'Blanc', '#f3f3f1'], ['noir', 'Noir', '#28292c']] };
+  PL.etagCfg = (sh) => ({ col: sh && sh.etag && sh.etag.col === 'noir' ? 'noir' : 'blanc' });
+  PL.WASH = { kit: [['kit', 'Kit de superposition'], ['tablette', 'Kit avec tablette'], ['sans', 'Sans kit']] };
+  PL.washCfg = (sh) => { const t = (sh && sh.wash) || {}; return { kit: PL.WASH.kit.some((x) => x[0] === t.kit) ? t.kit : 'kit' }; };
   PL.NEO = { side: [['g', 'Douche à gauche'], ['d', 'Douche à droite']], pb: [['chrome', 'Chromé'], ['noir', 'Noir mat'], ['sans', 'Sans']], fin: [['brillant', 'Blanc brillant'], ['mat', 'Blanc mat']],
     hab: [['nu', 'Coque nue'], ['carrelage', 'Carrelage'], ['alu', 'Tablier alu blanc']], ends: [['aucun', 'Aucun (en niche)'], ['douche', 'Côté douche'], ['bain', 'Côté bain'], ['deux', 'Les deux']],
     tf: [['metro', '7,5 × 30 vertical', 75, 300], ['6030', '60 × 30 horizontal', 600, 300], ['3060', '30 × 60 vertical', 300, 600], ['carre', '10 × 10', 100, 100]],
