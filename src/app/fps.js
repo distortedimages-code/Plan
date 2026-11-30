@@ -145,7 +145,7 @@
     const M = PL.furnModel && PL.furnModel(id, w, d, s, { ceil: Hc }); // meubles modélisés (bibliothèque), luminaires accrochés au plafond de la pièce
     if (M) {
       const hz = (q) => q.holes && q.holes.map((h) => h.map(([u, v]) => f.at(u, v)));
-      for (const q of M.solids) { prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q), PH && q.nl);
+      for (const q of M.solids) { if (q.rk && M.rack && FD && FD.s === s && st.leafDefs) continue; prism(B, q.pts.map(([u, v]) => f.at(u, v)), q.z0, q.z1, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col, q.round, hz(q), PH && q.nl);
         if (PH && q.tex) { const o = f.at(0, 0), du = G.norm(G.sub(f.at(1000, 0), o)), dv = G.norm(G.sub(f.at(0, 1000), o)); fill(texBuf(q.tex), q.pts.map(([u, v]) => f.at(u, v)), [], () => q.z1 + 0.6, [0, 1, 0], null, (p) => [G.dot(G.sub(p, o), du) / 2000, G.dot(G.sub(p, o), dv) / 500]); } } /* pieds métal, plâtre… en mode Rendu */
       for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : PH && q.col ? hexLin(q.col) : col, q.round);
       for (const q of M.lofts || []) loft(B, f, q, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col); /* parois en pente (cuve de baignoire) */
@@ -156,7 +156,7 @@
           if (p.stretch) { const pv = f.at(p.stretch.from[0], p.stretch.from[1]), dw = G.norm(G.sub(f.at(p.stretch.from[0] + p.stretch.dir[0], p.stretch.from[1] + p.stretch.dir[1]), pv)), th = Math.atan2(dw.y, dw.x); /* fils qui se déroulent : géométrie dans l'axe du fil, étirée de 0 à 1 */
             return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.rot(G.sub(f.at(u, v), pv), -th)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, th, stretch: true }; }
           const pv = f.at(p.pivot[0], p.pivot[1]); return { solids: p.solids.map((q) => ({ pts: q.pts.map(([u, v]) => G.sub(f.at(u, v), pv)), z0: ZO + q.z0, z1: ZO + q.z1, col: q.col })), pv, ang: (p.ang || 0) * hand, off: p.off ? G.sub(f.at(p.off[0], p.off[1]), o0) : null, dz: p.off ? p.off[2] || 0 : 0 }; });
-        st.leafDefs.push({ kind: 'rack', furn: true, o: { oid: s.id + ':r' }, self: s.id, parts, rgb: col, t: 0, lim: 1, z0: 0, z1: 0 }); }
+        st.leafDefs.push({ kind: 'rack', furn: true, o: { oid: s.id + ':r' }, self: s.id, parts, rgb: col, t: s.deplie ? 1 : 0, t0: s.deplie ? 1 : 0, lim: 1, z0: 0, z1: 0 }); }
       for (const g of M.glass || []) { const Q = g.q.map(([u, v, z]) => P3(f.at(u, v), z)); if (GLS) { const c = hexLin(g.col || '#dfe9ea'); tri(GLS, Q[0], Q[1], Q[2], [0, 0, 1], c); tri(GLS, Q[0], Q[2], Q[3], [0, 0, 1], c); } for (let i = 0; i < 4; i++) ln(Q[i], Q[(i + 1) % 4]); } /* verre : transparent en mode Rendu, arêtes en mode Trait */
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
@@ -735,7 +735,7 @@
       const it = x.lib && PL.lib.furniture.find((y) => y.id === x.lib); all.push({ pts: shrink(x.round && x.pts.length === 4 ? ell(x.pts) : x.pts), name: '« ' + ((it && it.short && x.name === it.name ? it.short : x.name) || 'un meuble').replace(/ \(type .*\)/, '') + ' »', z0: K ? K.zOf(x) : 0, id: x.id }); }
     for (const m of stairs) if (!m.down) all.push({ pts: shrink(m.s.pts, 40), name: "l'escalier", z0: 0 }); /* l'escalier déborde souvent un peu sur les murs au dessin */
     for (const D of st.leafDefs) {
-      if (D.kind === 'rack') { D.lim = 1; D.by = null; D.t = 0; D.goal = 0; D.anim = null; continue; } /* étendoir : rien ne l'arrête */
+      if (D.kind === 'rack') { D.lim = 1; D.by = null; D.t = D.t0 || 0; D.goal = D.t; D.anim = null; continue; } /* étendoir : rien ne l'arrête */
       const c = D.kind === 'swing' ? D.h0 : G.centroid(D.poly0), R = (D.kind === 'swing' ? D.L : D.W * 2) + 400;
       const obs = all.filter((ob) => ob.id !== D.self && ob.z0 < D.z1 && ob.pts.some((p, i) => G.distPointSeg(c, p, ob.pts[(i + 1) % ob.pts.length]) < R) || G.pointInPoly(c, ob.pts));
       const N = D.kind === 'swing' ? 180 : 100; let lim = 1, by = null;

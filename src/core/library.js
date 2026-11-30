@@ -365,19 +365,20 @@
     retract: (w, d, M, it, sh) => { /* étendoir rétractable : boîtier au mur (v = d), barre à crochets sur le mur d'en face (v = 0), fils qui se déroulent d'un toucher en visite 3D */
       const c = PL.retCfg(sh), zc = PL.wallLampZ(sh, it.az0 || 180), col = '#f3f3f1', n = c.fils, HD = 62, hv = d - HD, R = 25, cu = (k) => 40 + (k * (w - 80)) / (n - 1);
       M.h = zc + R; M.fill = false; M.outline = rect(0, 0, w, d);
-      M.solids.push({ pts: rect(15, hv, w, d), z0: zc - R, z1: zc + R, col }); /* boîtier */
-      for (const [dz, hw] of [[-20, 15], [-10, 22], [0, 25], [10, 22], [20, 15]]) M.solids.push({ pts: rect(0, d - HD / 2 - hw, 15, d - HD / 2 + hw), z0: zc + dz - 5, z1: zc + dz + 5, col: '#e9e9e7' }); /* molette « push to lock » */
-      M.slabs.push({ face: rect(w - 62, zc - 6, w - 26, zc + 8), v0: hv - 2, v1: hv, col: '#e7a6c6' }); /* bouton de blocage */
-      for (let k = 0; k < n; k++) M.slabs.push({ face: rect(cu(k) - 9, zc - 5, cu(k) + 9, zc + 5), v0: hv - 0.5, v1: hv, col: '#9a9c9e' }); /* sorties des fils */
-      M.solids.push({ pts: rect(2, 0, w - 2, 22), z0: zc - 10, z1: zc + 10, col }); for (let k = 0; k < n; k++) M.solids.push({ pts: rect(cu(k) - 7, 22, cu(k) + 7, 34), z0: zc - 6, z1: zc + 6, col }); /* barre et crochets */
-      M.rack = [{ solids: Array.from({ length: n }, (_, k) => ({ pts: rect(cu(k) - 2, 30, cu(k) + 2, hv), z0: zc - 2, z1: zc + 2, col: '#fbfbfb' })), stretch: { from: [w / 2, hv], dir: [0, -1] } }];
+      const box = [{ pts: rect(15, hv, w, d), z0: zc - R, z1: zc + R, col }, { pts: rect(w - 62, hv - 3, w - 26, hv), z0: zc - 6, z1: zc + 8, col: '#e7a6c6' }]; /* boîtier et bouton de blocage */
+      for (const [dz, hw] of [[-20, 15], [-10, 22], [0, 25], [10, 22], [20, 15]]) box.push({ pts: rect(0, d - HD / 2 - hw, 15, d - HD / 2 + hw), z0: zc + dz - 5, z1: zc + dz + 5, col: '#e9e9e7' }); /* molette « push to lock » */
+      for (let k = 0; k < n; k++) box.push({ pts: rect(cu(k) - 9, hv - 3, cu(k) + 9, hv), z0: zc - 5, z1: zc + 5, col: '#9a9c9e' }); /* sorties des fils */
+      const bar = [{ pts: rect(2, 0, w - 2, 22), z0: zc - 10, z1: zc + 10, col }]; for (let k = 0; k < n; k++) bar.push({ pts: rect(cu(k) - 7, 22, cu(k) + 7, 34), z0: zc - 6, z1: zc + 6, col }); /* barre et crochets */
+      M.rack = [{ solids: box, pivot: [w / 2, hv] }, { solids: bar, pivot: [w / 2, 0] }, { solids: Array.from({ length: n }, (_, k) => ({ pts: rect(cu(k) - 2, 30, cu(k) + 2, hv), z0: zc - 2, z1: zc + 2, col: '#fbfbfb' })), stretch: { from: [w / 2, hv], dir: [0, -1] } }]; /* boîtier et barre fixes mais touchables : un toucher déroule ou range les fils */
+      for (const q of box.concat(bar)) q.rk = true; M.solids.push(...box, ...bar); /* rk : déjà dans les pièces touchables de la visite */
       M.plan.push({ pts: rect(15, hv, w, d) }, { pts: rect(2, 0, w - 2, 22) }); for (let k = 0; k < n; k++) M.plan.push({ pts: [[cu(k), 34], [cu(k), hv]], open: true, dash: true });
     },
     etendoir: (w, d, M, it, sh) => { /* étendoir mural KROMS : rail et embouts fixes ; bras et barres = pièces animées (dépliage d'un toucher en visite 3D) */
       const col = PL.etdCfg(sh).col === 'noir' ? '#27282b' : '#f2f2f0', zt = PL.wallLampZ(sh, it.az0 || 170), Z0 = zt - 105, RD = 14, HV = d - 40, AL = Math.min(w / 2 - 2, HV), AT = 6, nb = 6;
       M.h = zt; M.fill = false; M.outline = rect(0, 0, w, d);
-      M.solids.push({ pts: rect(0, d - RD, w, d), z0: Z0, z1: zt, col }, { pts: rect(0, HV, 18, d - RD), z0: Z0, z1: zt, col }, { pts: rect(w - 18, HV, w, d - RD), z0: Z0, z1: zt, col });
-      M.rack = [{ solids: [{ pts: rect(0, HV - AL, AT, HV), z0: Z0, z1: zt, col }, { pts: rect(AT, HV - AL + 20, AT + 8, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [0, HV], ang: Math.PI / 2 }, { solids: [{ pts: rect(w - AT, HV - AL, w, HV), z0: Z0, z1: zt, col }, { pts: rect(w - AT - 8, HV - AL + 20, w - AT, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [w, HV], ang: -Math.PI / 2 }];
+      const rail = [{ pts: rect(0, d - RD, w, d), z0: Z0, z1: zt, col }, { pts: rect(0, HV, 18, d - RD), z0: Z0, z1: zt, col }, { pts: rect(w - 18, HV, w, d - RD), z0: Z0, z1: zt, col }];
+      for (const q of rail) q.rk = true; M.solids.push(...rail);
+      M.rack = [{ solids: rail, pivot: [w / 2, d] }, { solids: [{ pts: rect(0, HV - AL, AT, HV), z0: Z0, z1: zt, col }, { pts: rect(AT, HV - AL + 20, AT + 8, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [0, HV], ang: Math.PI / 2 }, { solids: [{ pts: rect(w - AT, HV - AL, w, HV), z0: Z0, z1: zt, col }, { pts: rect(w - AT - 8, HV - AL + 20, w - AT, HV - 10), z0: Z0 + 6, z1: Z0 + 18, col }], pivot: [w, HV], ang: -Math.PI / 2 }];
       for (let k = 0; k < nb; k++) { const vo = 34 + k * ((HV - 80) / (nb - 1)), zo = Z0 + 14 + k * 13, vc = d - 27, zc = Z0 + 12 + k * 15;
         M.rack.push({ solids: [{ pts: rect(AT + 2, vo - 7, w - AT - 2, vo + 7), z0: zo - 7, z1: zo + 7, col }], pivot: [w / 2, vo], off: [0, vc - vo, zc - zo] }); M.plan.push({ pts: [[AT, vo], [w - AT, vo]], open: true, dash: true }); }
       M.plan.push({ pts: rect(0, d - RD, w, d) }, { pts: rect(0, 0, w, d - RD), dash: true });
