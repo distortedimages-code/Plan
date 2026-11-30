@@ -731,6 +731,7 @@
       case 'bri': { const [k, val] = String(v).split(':'); App.mutate(() => { s.bri = Object.assign({}, s.bri, { [k]: val }); }); break; }
       case 'vb': { const [k, val] = String(v).split(':'); App.mutate(() => { s.vb = Object.assign({}, s.vb, { [k]: val }); }); break; }
       case 'romo': App.mutate(() => { s.romo = Object.assign({}, s.romo, { robot: v === '1' }); }); break;
+      case 'vs': App.mutate(() => { s.vs = { mop: String(v) === '1' }; }); break;
       case 'trep': { const [k, val] = String(v).split(':'); App.mutate(() => { s.trep = Object.assign({}, s.trep, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'pana': App.mutate(() => { s.pana = Object.assign({}, s.pana, { col: v }); }); break;
       case 'ret': { const [k, val] = String(v).split(':'); App.mutate(() => { s.ret = Object.assign({}, s.ret, { [k]: +val }); }); break; }

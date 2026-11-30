@@ -2406,6 +2406,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     F('neo170', 'Salle de bain', 'Baignoire bain-douche Néo 170 × 90, pare-bain et marchepied (Jacob Delafon)', 169, 90, { short: 'Baignoire Néo', m: 'neo', noParquet: true, ref: 'asymétrique 90 / 70 cm · H 48,5 cm · pare-bain 2 volets 111,5 × 140 · marchepied bois' }),
     F('romop', 'Salon', 'Robot aspirateur laveur DJI Romo P et sa station', 42.5, 45.3, { short: 'DJI Romo P', m: 'romo', ref: 'station 42,5 × 45,3 × 44 cm, transparente · robot Ø 35,1 cm, 9,8 cm de haut' }),
     F('romop-robot', 'Salon', 'Robot DJI Romo P seul (hors station)', 35.1, 35.1, { short: 'Robot Romo P', m: 'romobot', round: true, ref: 'Ø 35,1 cm · 9,8 cm de haut : vérifiez le passage sous les meubles' }),
+    F('vileda-set', 'Salle de bain', 'Seau essoreur Vileda UltraMax Power avec son balai plat (≈ 40 × 29 × 30)', 40, 29, { short: 'Seau + balai Vileda', m: 'vseau', ref: 'seau 10 L à essoreur PowerPress · balai plat 34 cm, manche 3 parties ≈ 130 cm · cotes du seau relevées sur les fiches revendeurs' }),
+    F('vileda-balai', 'Salle de bain', 'Balai plat Vileda UltraMax 34 cm, rangé debout contre le mur', 34, 15, { short: 'Balai Vileda', m: 'vbalai', ref: 'tête 34 cm, housse microfibre 2 en 1 · manche 3 parties ≈ 130 cm' }),
     F('trep', 'Salle de bain', 'Table à repasser 158 × 45 cm avec repose-fer', 158, 45, { short: 'Table à repasser', m: 'trep', ref: 'plateau ≈ 120 × 42 cm · repose-fer à grille · pieds en X à patins · hauteur réglable (95 cm sur la photo)' }),
     F('pana150', 'Salle de bain', 'Panier à linge bambou PANA ECO 150 L, 2 compartiments (60 × 40 × 63)', 60, 40, { short: 'Panier bambou 150 L', m: 'pana', H: 630, ref: 'bambou, sac en tissu amovible à 2 compartiments · couvercle · poignées en corde' }),
     F('pana104', 'Salle de bain', 'Panier à linge bambou PANA ECO 104 L (52 × 32 × 63)', 52, 32, { short: 'Panier bambou 104 L', m: 'pana', H: 630, ref: 'bambou, sac en tissu amovible · couvercle · poignées en corde' }),
@@ -2612,6 +2614,26 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
     romobot: (w, d, M) => { M.h = 98; romoRobot(M, w / 2, d / 2, 0, Math.min(w, d) / 2); M.outline = ell(w / 2, d / 2, w / 2, d / 2, 32); },
+    vseau: (w, d, M, it, sh) => { /* seau Vileda UltraMax : cuve noire évasée, rebord, essoreur rouge à fente sur la moitié avant ; balai debout dans la fente (option) */
+      const mop = !(sh && sh.vs && sh.vs.mop === false), BK = '#232427', IN = '#1a1b1d', RD = '#c8102e', DG = '#3a3b3e', MF = '#f3f1ec', H = 300, sv = Math.min(175, d * 0.6), s0 = sv * 0.53, s1 = sv * 0.73;
+      M.lofts.push({ a: rrect(30, 25, w - 30, d - 25, 45), b: rrect(0, 0, w, d, 55), za: 14, zb: H - 22, col: BK }, { a: rrect(38, 33, w - 38, d - 33, 40), b: rrect(8, 8, w - 8, d - 8, 48), za: 22, zb: H - 22, in: true, nl: true, col: IN });
+      M.solids.push({ pts: rrect(30, 25, w - 30, d - 25, 45), z0: 0, z1: 22, round: true, col: BK }, { pts: rrect(-4, -4, w + 4, d + 4, 58), holes: [rrect(8, 8, w - 8, d - 8, 48)], z0: H - 24, z1: H - 8, round: true, col: BK }); /* fond et rebord */
+      M.solids.push({ pts: rrect(14, 14, w - 14, sv, 40), holes: [rect(30, s0, w - 30, s1)], z0: H - 40, z1: H, round: true, col: RD }, { pts: rect(40, s0 - 16, w - 40, s0), z0: H, z1: H + 8, col: DG }, { pts: rect(40, s1, w - 40, s1 + 16), z0: H, z1: H + 8, col: DG }); /* essoreur PowerPress */
+      for (const u of [-10, w + 2]) M.solids.push({ pts: rect(u, d / 2 - 20, u + 8, d / 2 + 20), z0: H - 60, z1: H - 20, col: RD }); /* attaches de l'anse */
+      M.h = H + 8; M.plan.push({ pts: rect(30, s0, w - 30, s1) }, { pts: rrect(14, 14, w - 14, sv, 40), dash: true });
+      if (mop) { const cv = (s0 + s1) / 2, hu = w / 2, ZH = 1450; /* tête glissée à la verticale dans l'essoreur, manche droit */
+        M.solids.push({ pts: rect(26, cv - 15, w - 26, cv - 7), z0: 138, z1: 266, col: MF }, { pts: rect(34, cv - 7, w - 34, cv + 7), z0: 145, z1: 262, col: BK }, { pts: rect(60, cv + 7, w - 60, cv + 12), z0: 170, z1: 250, col: RD });
+        M.solids.push({ pts: ell(hu, cv, 16, 16, 12), z0: 262, z1: 300, round: true, col: RD }, { pts: ell(hu, cv, 13, 13, 12), z0: 300, z1: 330, round: true, col: DG }, { pts: ell(hu, cv, 11, 11, 12), z0: 330, z1: ZH - 120, round: true, col: DG });
+        for (const z of [700, 1075]) M.solids.push({ pts: ell(hu, cv, 12.5, 12.5, 12), z0: z, z1: z + 25, round: true, col: RD }); /* raccords du manche en 3 parties */
+        M.solids.push({ pts: ell(hu, cv, 14, 14, 12), z0: ZH - 120, z1: ZH, round: true, col: BK }, { pts: ell(hu, cv, 12, 12, 12), z0: ZH, z1: ZH + 15, round: true, col: RD });
+        M.h = ZH + 15; M.plan.push({ pts: ell(hu, cv, 14, 14, 12) }); }
+    },
+    vbalai: (w, d, M) => { /* balai plat UltraMax posé à plat, manche appuyé contre le mur */
+      const RD = '#c8102e', BK = '#232427', DG = '#3a3b3e', MF = '#f3f1ec', hd = Math.min(120, d - 20), hu = w / 2, ZT = 1400, P = (t, r, col, t0, t1) => { const v = (q) => hd / 2 + (d - 12 - hd / 2) * q, z = (q) => 60 + (ZT - 60) * q; M.lofts.push({ a: ell(hu, v(t0), r, r, 10), b: ell(hu, v(t1), r, r, 10), za: z(t0), zb: z(t1), cap: 'up', nl: t !== 0, col }); };
+      M.solids.push({ pts: rrect(0, 0, w, hd, 14), z0: 0, z1: 9, round: true, col: MF }, { pts: rrect(10, 8, w - 10, hd - 8, 12), z0: 9, z1: 20, round: true, col: BK }, { pts: rrect(60, 20, w - 60, hd - 20, 20), z0: 20, z1: 28, round: true, col: RD }, { pts: rrect(110, 32, w - 110, hd - 32, 22), z0: 28, z1: 34, round: true, col: BK }, { pts: ell(hu, hd / 2, 16, 16, 12), z0: 34, z1: 60, round: true, col: RD });
+      P(0, 11, DG, 0, 0.92); P(1, 12.5, RD, 0.47, 0.49); P(1, 12.5, RD, 0.75, 0.77); P(1, 14, BK, 0.9, 1); /* manche, raccords, poignée */
+      M.h = ZT; M.plan.push({ pts: rrect(0, 0, w, hd, 14) }, { pts: [[hu, hd / 2], [hu, d - 12]], open: true, dash: true });
+    },
     trep: (w, d, M, it, sh) => { /* table à repasser : plateau en pointe sur housse, repose-fer à grille au bout, pieds en X (tube double + barre) sur patins ; hauteur réglable, repose-fer à droite ou à gauche */
       const c = PL.trepCfg(sh), CV = PL.TREP.find((x) => x[0] === c.col)[2], BK = '#232325', RB = '#141414', TR = '#38393b', WR = '#58595c', H = c.h * 10, cv = d / 2, BL = Math.min(1220, w - 340), BW = Math.min(210, d / 2 - 12), RC = 40; M.h = H;
       const hw = (u, b) => (u < 650 ? b * Math.sqrt(Math.max(0, 1 - Math.pow(1 - u / 650, 2.2))) : u > BL - RC ? b - RC + Math.sqrt(Math.max(0, RC * RC - (u - BL + RC) ** 2)) : b);
@@ -6134,6 +6156,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'bri': { const [k, val] = String(v).split(':'); App.mutate(() => { s.bri = Object.assign({}, s.bri, { [k]: val }); }); break; }
       case 'vb': { const [k, val] = String(v).split(':'); App.mutate(() => { s.vb = Object.assign({}, s.vb, { [k]: val }); }); break; }
       case 'romo': App.mutate(() => { s.romo = Object.assign({}, s.romo, { robot: v === '1' }); }); break;
+      case 'vs': App.mutate(() => { s.vs = { mop: String(v) === '1' }; }); break;
       case 'trep': { const [k, val] = String(v).split(':'); App.mutate(() => { s.trep = Object.assign({}, s.trep, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'pana': App.mutate(() => { s.pana = Object.assign({}, s.pana, { col: v }); }); break;
       case 'ret': { const [k, val] = String(v).split(':'); App.mutate(() => { s.ret = Object.assign({}, s.ret, { [k]: +val }); }); break; }
@@ -7937,6 +7960,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         h += `<h3>Rallonges</h3><div class="chips">${[[0, 'Fermée · 220'], [1, '1 rallonge · 270'], [2, '2 rallonges · 320']].map(([v, l]) => `<button data-a="trevx" data-v="${v}" aria-pressed="${n === v}">${l}</button>`).join('')}</div><p class="hint2">Les rallonges de 50 cm se glissent au centre (elles se rangent sous le plateau) ; la table s'allonge autour de son milieu. Jusqu'à 12 personnes avec les deux.</p>`; }
       if (it && it.m === 'pendel3') { const room = App.rooms().find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)), C = room ? App.feat.ceiling(room) * 10 : 2500, [lo, hi] = PL.pendantRange(C), zb = PL.pendantBottom(s, C);
         h += `<h3>Hauteur de la suspension</h3><div class="field"><label>Bas des abat-jour au-dessus du sol</label><div class="unit"><input data-c="lz" inputmode="decimal" value="${fmt(zb)}"><span>cm</span></div></div><div class="chips sm">${[135, 140, 145, 150, 160, 180].filter((v) => v * 10 >= lo && v * 10 <= hi).map((v) => `<button data-a="lzq" data-v="${v}" aria-pressed="${Math.abs(zb - v * 10) < 5}">${v}</button>`).join('')}</div><p class="hint2">Plafond à ${fmt(C)} cm ici : le Comfort Lift règle de ${fmt(lo)} à ${fmt(hi)} cm. Au-dessus d'une table de 75 cm, on compte 60 à 70 cm d'écart (135 à 145 cm).</p>`; }
+      if (it && it.m === 'vseau') { const mop = !(s.vs && s.vs.mop === false);
+        h += `<h3>Seau Vileda UltraMax</h3><div class="chips sm"><button data-a="vs" data-v="1" aria-pressed="${mop}">Balai rangé dans le seau</button><button data-a="vs" data-v="0" aria-pressed="${!mop}">Seau seul</button></div><p class="hint2">Vileda ne publie pas les cotes du seau seul : environ 40 × 29 × 30 cm (10 L) d'après les fiches revendeurs, ajustables ci-dessus. Le balai seul, debout contre un mur, est aussi dans le catalogue.</p>`; }
       if (it && it.m === 'trep') { const c = PL.trepCfg(s);
         h += `<h3>Table à repasser</h3><div class="chips sm">${[80, 85, 90, 95, 100].map((x) => `<button data-a="trep" data-v="h:${x}" aria-pressed="${c.h === x}">${x} cm</button>`).join('')}</div><div class="chips sm"><button data-a="trep" data-v="side:g" aria-pressed="${c.side === 'g'}">Repose-fer à gauche</button><button data-a="trep" data-v="side:d" aria-pressed="${c.side === 'd'}">Repose-fer à droite</button></div><div class="chips sm">${PL.TREP.map((x) => `<button data-a="trep" data-v="col:${x[0]}" aria-pressed="${c.col === x[0]}"><span class="ik-sw" style="background:${x[2]}"></span>${x[1]}</button>`).join('')}</div><p class="hint2">Hauteur du plateau. Plus elle est basse, plus les pieds s'écartent (patins en pointillés sur le plan).</p>`; }
       if (it && it.m === 'pana') { const c = PL.panaCfg(s);
@@ -9573,6 +9598,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'romo' || it.m === 'romobot') return hexLin('#3a3d41');
     if (it.m === 'retract') return hexLin('#f3f3f1');
     if (it.m === 'panierl') return hexLin('#eeebe3');
+    if (it.m === 'vseau') return hexLin('#232427');
+    if (it.m === 'vbalai') return hexLin('#c8102e');
     if (it.m === 'trep') return hexLin(PL.TREP.find((x) => x[0] === PL.trepCfg(s).col)[2]);
     if (it.m === 'pana') return hexLin(PL.PANA.find((x) => x[0] === PL.panaCfg(s).col)[2]);
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
