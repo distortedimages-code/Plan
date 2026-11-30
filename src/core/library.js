@@ -18,6 +18,9 @@
     F('knarrevik-ch', 'Chevets', 'Chevet Knarrevik (IKEA)', 37, 28, { short: 'Knarrevik', m: 'cab', cab: { H: 45, leg: 0, metal: true, rows: [['o', 1], ['o', 1.3]] } }),
     // Sklum Walia (réf. 226072, vendu aussi par 2) : caisson aux angles arrondis en placage chêne, porte vitrée 37 × 39 à ouverture par pression, étagère, socle 47 × 32 en retrait de 6 cm
     F('walia-ch', 'Chevets', 'Table de chevet Walia 55 × 40, chêne et verre (Sklum)', 55, 40, { short: 'Walia', m: 'walia', ref: 'H 48 · porte vitrée 37 × 39 · étagère intérieure · socle en retrait 47 × 32 × 6' }),
+    F('paxk50', 'Rangement', 'PAX caisson 50 × 58 avec porte (IKEA)', 50, 60, { short: 'PAX 50', m: 'paxk', ref: 'caisson 201 ou 236 cm · aménagement KOMPLEMENT au choix · porte qui s\'ouvre en 3D' }),
+    F('paxk75', 'Rangement', 'PAX caisson 75 × 58, ouvert (IKEA)', 75, 60, { short: 'PAX 75', m: 'paxk', ref: 'caisson 201 ou 236 cm · sans porte battante (portes coulissantes ou ouvert)' }),
+    F('paxk100', 'Rangement', 'PAX caisson 100 × 58 avec 2 portes (IKEA)', 100, 60, { short: 'PAX 100', m: 'paxk', ref: 'caisson 201 ou 236 cm · aménagement KOMPLEMENT au choix · portes qui s\'ouvrent en 3D' }),
     F('pax50', 'Rangement', 'Armoire 50 (type Pax)', 50, 58), F('pax100', 'Rangement', 'Armoire 100 (type Pax)', 100, 58), F('pax150', 'Rangement', 'Armoire 150 (type Pax)', 150, 58),
     F('pax200', 'Rangement', 'Dressing 200 (type Pax)', 200, 58), F('dressingL', 'Rangement', 'Dressing d\'angle', 150, 150, { shape: 'L', t: 58 }),
     // IKEA BRIMNES coiffeuse 70 × 42 × 77 cm (réf. 702.904.59) : tiroir à gauche, couvercle rabattable à droite qui cache un miroir et des casiers (77 → 109 cm ouvert)
@@ -334,6 +337,7 @@
     walkin: (w, d, M, it, sh) => walkin(w, d, M, it, sh),
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh, it),
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
+    paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
     etag5: (w, d, M, it, sh) => { /* étagère Arrocco 50 × 31 × 183 : joues et dessus de 18 mm, socle en retrait de 7,7 cm, 5 cases de 32,9 cm, fond 3 mm */
       const col = PL.etagCfg(sh).col === 'noir' ? '#28292c' : '#f3f3f1', H = 1830, t = 18, P = 77, cs = (H - t - P - t - 4 * t) / 5; M.h = H;
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H, col }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H, col }, { pts: rect(t, 0, w - t, d), z0: H - t, z1: H, col }, { pts: rect(t, 22, w - t, 40), z0: 0, z1: P, col }, { pts: rect(t, 0, w - t, d - 6), z0: P, z1: P + t, col }, { pts: rect(t, d - 6, w - t, d - 3), z0: P + t, z1: H - t, col });
@@ -862,6 +866,36 @@
   }
   /* baignoire bain-douche Jacob Delafon Néo 170 × 90 : zone de douche 90 cm (pan coupé vers le bain de 70 cm), cuve en pente, dossier incliné ;
      pare-bain Néo 2 volets 111,5 × 140 (verre 6 mm), marchepied en bois glissé dans le retrait côté bain. Cotes relevées sur la vue de dessus du fabricant. */
+  /* IKEA PAX : caisson 50 / 75 / 100 × 58 × 201,2 ou 236,4 cm (panneaux 18 mm, socle en retrait), aménagements KOMPLEMENT
+     (tablettes, tringles, tiroirs à façade de 16 cm) et portes battantes 49,5 × 195 ou 229 cm (caissons de 50 et 100 seulement),
+     posées comme vantaux : elles s'ouvrent et se ferment d'un toucher dans la visite 3D */
+  function paxFrame(w, d, M, sh, it) {
+    const c = PL.paxCfg(sh, it, w), H = c.h === 201 ? 2012 : 2364, t = 18, DT = 20, F = DT, CC = PL.PAX.col.find((x) => x[0] === c.col)[2], DH = c.h === 201 ? 1950 : 2290, PB = H - DH - 4, iw = w - 2 * t;
+    const doors = c.porte !== 'sans' && PL.paxDoorsOK(w), back = d - 8, z0 = PB + t, zT = H - t, deep = d - F > 450;
+    M.h = H; M.outline = rect(0, 0, w, d);
+    M.solids.push({ pts: rect(0, F, t, d), z0: 0, z1: H, col: CC }, { pts: rect(w - t, F, w, d), z0: 0, z1: H, col: CC }, { pts: rect(t, F, w - t, d), z0: zT, z1: H, col: CC }, { pts: rect(t, F, w - t, d), z0: PB, z1: z0, col: CC }, { pts: rect(t, F + 30, w - t, F + 48), z0: 0, z1: PB, col: CC }, { pts: rect(t, back, w - t, back + 4), z0, z1: zT, col: CC });
+    const sv0 = F + 12, sv1 = back - 4, shelf = (z) => M.solids.push({ pts: rect(t + 2, sv0, w - t - 2, sv1), z0: z, z1: z + 16, col: CC });
+    const rail = (z) => { if (deep) M.solids.push({ pts: rect(t, (sv0 + sv1) / 2 - 10, w - t, (sv0 + sv1) / 2 + 10), z0: z - 15, z1: z + 15, mat: 'acier' }); else M.solids.push({ pts: rect(w / 2 - 10, sv0 + 20, w / 2 + 10, sv1 - 20), z0: z - 15, z1: z + 15, mat: 'acier' }); };
+    const drawers = (n) => { let z = z0 + 30; for (let k = 0; k < n; k++) { M.solids.push({ pts: rect(t + 6, sv0 + 14, w - t - 6, sv1 - 10), z0: z + 20, z1: z + 150, col: CC }, { pts: rect(t + 4, sv0, w - t - 4, sv0 + 14), z0: z, z1: z + 160, col: CC }); M.lines.push([[w / 2 - Math.min(160, iw / 4), sv0 - 0.5, z + 140], [w / 2 + Math.min(160, iw / 4), sv0 - 0.5, z + 140]]); z += 175; } return z; };
+    const top = zT - 330 - 16; /* tablette haute : 33 cm de rangement au-dessus */
+    if (c.am === 'penderie') { shelf(top); rail(top - 60); shelf(z0 + 300); }
+    else if (c.am === 'tiroirs') { const zt = drawers(c.h === 201 ? 3 : 4); shelf(zt + 10); shelf(top); rail(top - 60); }
+    else { const n = c.h === 201 ? 5 : 6, step = (zT - z0) / (n + 1); for (let k = 1; k <= n; k++) shelf(z0 + step * k - 8); }
+    M.plan.push({ pts: rect(t, F, w - t, d - 8) });
+    if (doors) {
+      const DC = c.porte === 'auli' ? '#d9dcde' : CC, gap = 2, n = w >= 900 ? 2 : 1, L = (w - (n + 1) * gap) / n, zd0 = PB + 2, zd1 = PB + 2 + DH;
+      M.doors = [];
+      for (let k = 0; k < n; k++) {
+        const side = n === 2 ? (k === 0 ? 'g' : 'd') : c.ch, u0 = gap + k * (L + gap), u1 = u0 + L, ex = [], hz = Math.min(zd1 - 400, 1200);
+        if (c.poignee !== 'sans') ex.push({ pts: [[L - 52, 0], [L - 34, 0], [L - 34, 30], [L - 52, 30]], z0: hz - 150, z1: hz + 150, col: '#b9bcbf' }, { pts: [[L - 50, 0], [L - 36, 0], [L - 36, 14], [L - 50, 14]], z0: hz - 130, z1: hz - 110, col: '#b9bcbf' }, { pts: [[L - 50, 0], [L - 36, 0], [L - 36, 14], [L - 50, 14]], z0: hz + 110, z1: hz + 130, col: '#b9bcbf' }); /* poignée barre et ses pattes */
+        if (c.porte === 'bergsbo') for (const [a0, a1, b0, b1] of [[0, 70, zd0, zd1], [L - 70, L, zd0, zd1], [70, L - 70, zd1 - 70, zd1], [70, L - 70, zd0, zd0 + 70], [70, L - 70, zd0 + DH * 0.62 - 35, zd0 + DH * 0.62 + 35]]) ex.push({ pts: [[a0, 0], [a1, 0], [a1, 5], [a0, 5]], z0: b0, z1: b1, col: CC }); /* cadre et traverse en relief */
+        if (c.porte === 'auli') ex.push({ pts: [[12, 0], [L - 12, 0], [L - 12, 4], [12, 4]], z0: zd0 + 12, z1: zd1 - 12, mirror: true }); /* miroir */
+        M.doors.push({ side, u0, u1, v: 0, th: DT, z0: zd0, z1: zd1, col: DC, ex });
+        const hu = side === 'g' ? u0 : u1, sg = side === 'g' ? 1 : -1, arc = []; for (let j = 0; j <= 12; j++) { const a = (j / 12) * Math.PI / 2; arc.push([hu + sg * Math.cos(a) * L, -Math.sin(a) * L]); }
+        M.plan.push({ pts: rect(u0, 0, u1, DT) }, { pts: arc, open: true, dash: true }, { pts: [[hu, 0], [hu, -L]], open: true, dash: true }); /* débattement de la porte */
+      }
+    }
+  }
   /* lave-linge Bosch Série 4 WGG04409FR (84,8 × 59,8 × 58,8 cm hors hublot, hublot 32 cm blanc et gris foncé) et sèche-linge AEG Série 9000
      (85 × 59,6 cm, 66,3 cm porte comprise, bandeau et hublot noirs) ; le dessus du lave-linge reçoit le sèche-linge, avec ou sans kit de superposition */
   function laundry(w, d, M, sh, kind) {
@@ -1462,6 +1496,11 @@
   PL.glassBar = (sh, it) => { const b = sh && sh.vbar != null ? +sh.vbar : (it && it.vg && it.vg.bar0) || 0; return Math.max(0, Math.min(2000, (b || 0) * 10)); }; // barre de maintien (mm, 0 : sans)
   PL.BRISTOL = { fin: [['or', 'Or brossé', '#c6a467'], ['noir', 'Noir mat', '#262628'], ['gris', 'Gris brossé', '#a3a6a9']], verre: [['clair', 'Transparent', '#e2ecec'], ['fume', 'Gris fumé', '#6b7072']] };
   PL.bristolCfg = (sh) => { const t = (sh && sh.bri) || {}; return { fin: PL.BRISTOL.fin.some((x) => x[0] === t.fin) ? t.fin : 'or', verre: PL.BRISTOL.verre.some((x) => x[0] === t.verre) ? t.verre : 'clair' }; };
+  PL.PAX = { col: [['blanc', 'Blanc', '#f1f0ec'], ['chene', 'Effet chêne blanchi', '#dccdb3'], ['gris', 'Gris foncé', '#55585b'], ['beige', 'Gris-beige', '#b7ad9e']], h: [[236, '236,4 cm'], [201, '201,2 cm']],
+    am: [['penderie', 'Penderie'], ['tiroirs', 'Tiroirs + penderie'], ['etageres', 'Étagères']], porte: [['forsand', 'FORSAND lisse'], ['bergsbo', 'BERGSBO à cadre'], ['auli', 'AULI miroir'], ['sans', 'Sans porte']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée (pousse-lâche)']] };
+  PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
+  PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
+    return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };
   PL.ETAG = { col: [['blanc', 'Blanc', '#f3f3f1'], ['noir', 'Noir', '#28292c']] };
   PL.etagCfg = (sh) => ({ col: sh && sh.etag && sh.etag.col === 'noir' ? 'noir' : 'blanc' });
   PL.WASH = { kit: [['kit', 'Kit de superposition'], ['tablette', 'Kit avec tablette'], ['sans', 'Sans kit']] };

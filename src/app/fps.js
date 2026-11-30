@@ -15,6 +15,7 @@
   /* ---------- petite fabrique de géométrie (mm du plan → m, y vers le haut) ---------- */
   /* le plan a son axe y vers le haut de l'écran : dans la scène (y en haut, z vers soi), z = −y */
   let ZO = 0; // machine posée sur un support : tout son modèle est remonté de la hauteur de l'étage
+  let FD = null; // meuble en cours de construction dans la pièce visitée : ses portes deviennent des vantaux animés
   const P3 = (p, h) => [p.x / 1000, (h + ZO) / 1000, -p.y / 1000];
   const H3 = (v, k = 1) => [k * v.x, 0, -k * v.y];
   const mk = () => ({ p: [], n: [], c: [], uv: [] });
@@ -148,6 +149,8 @@
         if (PH && q.tex) { const o = f.at(0, 0), du = G.norm(G.sub(f.at(1000, 0), o)), dv = G.norm(G.sub(f.at(0, 1000), o)); fill(texBuf(q.tex), q.pts.map(([u, v]) => f.at(u, v)), [], () => q.z1 + 0.6, [0, 1, 0], null, (p) => [G.dot(G.sub(p, o), du) / 2000, G.dot(G.sub(p, o), dv) / 500]); } } /* pieds métal, plâtre… en mode Rendu */
       for (const q of M.slabs || []) slab(q.mat === 'mirror' && BM ? BM : B, f, q.face, q.v0, q.v1, q.mat === 'mirror' && BM ? [0.9, 0.9, 0.9] : PH && q.col ? hexLin(q.col) : col, q.round);
       for (const q of M.lofts || []) loft(B, f, q, PH && (q.col || q.mat) ? hexLin(q.col || MATS[q.mat] || '#a4a6a9') : col); /* parois en pente (cuve de baignoire) */
+      if (M.doors && FD && FD.s === s && st.leafDefs) { const o0 = f.at(0, 0), U = G.norm(G.sub(f.at(1, 0), o0)), od = G.mul(G.norm(G.sub(f.at(0, 1), o0)), -1); /* portes de meuble : pivot sur la charnière, ouverture vers l'avant */
+        M.doors.forEach((q, k) => { const cd = q.side === 'd' ? G.mul(U, -1) : U; st.leafDefs.push({ kind: 'swing', furn: true, o: { oid: s.id + ':' + k }, self: s.id, into: FD.home || null, h0: f.at(q.side === 'd' ? q.u1 : q.u0, q.v), cd, od, L: q.u1 - q.u0, th: q.th, s: Math.sign(G.cross(cd, od)) || 1, A: Math.PI / 2, z0: ZO + q.z0, z1: ZO + q.z1, rgb: PH && q.col ? hexLin(q.col) : col, ex: (q.ex || []).map((e) => Object.assign({}, e, { z0: ZO + e.z0, z1: ZO + e.z1 })) }); }); }
       for (const g of M.glass || []) { const Q = g.q.map(([u, v, z]) => P3(f.at(u, v), z)); if (GLS) { const c = hexLin(g.col || '#dfe9ea'); tri(GLS, Q[0], Q[1], Q[2], [0, 0, 1], c); tri(GLS, Q[0], Q[2], Q[3], [0, 0, 1], c); } for (let i = 0; i < 4; i++) ln(Q[i], Q[(i + 1) % 4]); } /* verre : transparent en mode Rendu, arêtes en mode Trait */
       for (const [a, b] of M.lines) ln(P3(f.at(a[0], a[1]), a[2]), P3(f.at(b[0], b[1]), b[2]));
       // luminaires : tissu et diffuseurs à part (ils s'illuminent en mode Rendu), sources de lumière posées dans la scène
@@ -479,6 +482,7 @@
     if (it.m === 'vitre') return hexLin(it.vg ? PL.BRISTOL.fin.find((x) => x[0] === PL.bristolCfg(s).fin)[2] : '#b9bcbf'); /* profilés */
     if (it.m === 'neo') return hexLin('#f4f4f2'); /* acrylique blanc */
     if (it.m === 'washer' || it.m === 'dryer') return hexLin('#f5f5f3'); /* tôle laquée blanche */
+    if (it.m === 'paxk') return hexLin(PL.PAX.col.find((x) => x[0] === PL.paxCfg(s, it).col)[2]);
     if (it.m === 'etag5') return hexLin(PL.etagCfg(s).col === 'noir' ? '#28292c' : '#f3f3f1');
     if (/^(please|pied|jaspers)$/.test(id) || it.m === 'gear' || /^knarrevik/.test(id)) return hexLin('#2d2d30');
     if (/hemnes|noah|olderdalen|idanas|basseverre|piano|banquette/.test(id)) return hexLin('#c09a6e');
@@ -716,14 +720,14 @@
       try { const A = Math.abs(G.area(P)); for (const k of [e, -e]) { const o = G.offset(P, k); if (o && o.length >= 3 && Math.abs(G.area(o)) < A && Math.abs(G.area(o)) > A * 0.3) return o; } } catch (e) { /* contour illisible : tel quel */ } return P; };
     for (const x of shapes) { if (!['meuble', 'poteau', 'forme'].includes(x.kind) || !x.pts || x.pts.length < 3 || /^douche/.test(x.lib || '')) continue;
       if (K && (K.under(x) || K.ceil(x) || x.on)) continue; /* tapis, suspensions, objets posés sur un meuble */
-      const it = x.lib && PL.lib.furniture.find((y) => y.id === x.lib); all.push({ pts: shrink(x.round && x.pts.length === 4 ? ell(x.pts) : x.pts), name: '« ' + ((it && it.short && x.name === it.name ? it.short : x.name) || 'un meuble').replace(/ \(type .*\)/, '') + ' »', z0: K ? K.zOf(x) : 0 }); }
+      const it = x.lib && PL.lib.furniture.find((y) => y.id === x.lib); all.push({ pts: shrink(x.round && x.pts.length === 4 ? ell(x.pts) : x.pts), name: '« ' + ((it && it.short && x.name === it.name ? it.short : x.name) || 'un meuble').replace(/ \(type .*\)/, '') + ' »', z0: K ? K.zOf(x) : 0, id: x.id }); }
     for (const m of stairs) if (!m.down) all.push({ pts: shrink(m.s.pts, 40), name: "l'escalier", z0: 0 }); /* l'escalier déborde souvent un peu sur les murs au dessin */
     for (const D of st.leafDefs) {
       const c = D.kind === 'swing' ? D.h0 : G.centroid(D.poly0), R = (D.kind === 'swing' ? D.L : D.W * 2) + 400;
-      const obs = all.filter((ob) => ob.z0 < D.z1 && ob.pts.some((p, i) => G.distPointSeg(c, p, ob.pts[(i + 1) % ob.pts.length]) < R) || G.pointInPoly(c, ob.pts));
+      const obs = all.filter((ob) => ob.id !== D.self && ob.z0 < D.z1 && ob.pts.some((p, i) => G.distPointSeg(c, p, ob.pts[(i + 1) % ob.pts.length]) < R) || G.pointInPoly(c, ob.pts));
       const N = D.kind === 'swing' ? 180 : 100; let lim = 1, by = null;
       for (let k = 0; k <= N; k++) { const t = k / N, b = leafBlock(D, t, obs); if (b) { by = b; if (k === 0) { lim = 0; break; } let lo = (k - 1) / N, hi = t; for (let j = 0; j < 7; j++) { const m = (lo + hi) / 2; if (leafBlock(D, m, obs)) hi = m; else lo = m; } lim = lo; break; } }
-      D.lim = lim; D.by = by; D.t = lim; D.goal = lim; D.anim = null;
+      D.lim = lim; D.by = by; D.t = D.furn ? 0 : lim; D.goal = D.t; D.anim = null; /* portes de meuble : fermées au départ */
     }
   };
   const leafApply = (D) => {
@@ -814,7 +818,7 @@
         const c = Object.assign({}, s, { pts: s.pts.map((q) => G.sub(q, k.off)) }); ZO = u.z + (m.down ? -k.m2.Hf : m.Hf); furniture(BF, c, Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0; }
     }
     for (const s of shapes) if (['meuble', 'poteau', 'forme', 'exclusion'].includes(s.kind)) {
-      const home = rooms.find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)); ZO = App.stack ? App.stack.zOf(s) : 0; if (s.azRef === 'marche') { const u = stepAt(s, stairs); if (u) ZO += u.z; } furniture(BF, s, home ? App.feat.ceiling(home) * 10 : Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0;
+      const home = rooms.find((r) => G.pointInPoly(G.centroid(s.pts), r.pts)); ZO = App.stack ? App.stack.zOf(s) : 0; if (s.azRef === 'marche') { const u = stepAt(s, stairs); if (u) ZO += u.z; } FD = { s, home }; furniture(BF, s, home ? App.feat.ceiling(home) * 10 : Hc0, PH ? furnCol(s) : st.C.furn); ZO = 0; FD = null;
       if (!(s.kind === 'exclusion' && s.lib === 'tremie') && !/^douche/.test(s.lib || '') && !(App.stack && App.stack.ceil(s))) for (let i = 0; i < s.pts.length; i++) st.segs.push([s.pts[i], s.pts[(i + 1) % s.pts.length]]);
     }
     for (const m of stairs) for (let i = 0; i < m.s.pts.length; i++) if (i !== m.open) st.segs.push([m.s.pts[i], m.s.pts[(i + 1) % m.s.pts.length]]); // on entre dans l'escalier par le bas (ou par l'arrivée, à l'étage)
@@ -845,12 +849,14 @@
     const occ = new T.Mesh(geo(OC), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); occ.castShadow = true; // invisible : il ne fait que de l'ombre
     const grp = new T.Group(); grp.add(...meshes, lines, occ); st.scene.add(grp); st.grp = grp;
     for (const D of st.leafDefs) { /* un vantail = un pivot (sur ses paumelles) ou un rail, qui tourne ou glisse */
-      const Bl = mk(), L0 = st.L; st.L = []; const rel = D.kind === 'swing' ? [{ x: 0, y: 0 }, G.mul(D.cd, D.L), G.sub(G.mul(D.cd, D.L), G.mul(D.od, 40)), G.mul(D.od, -40)] : D.poly0;
-      prism(Bl, rel, D.z0, D.z1, st.C.acc); const LL = st.L; st.L = L0;
+      const Bl = mk(), Mi = PH && (D.ex || []).some((e) => e.mirror) ? mk() : null, L0 = st.L; st.L = []; const th = D.th || 40, rel = D.kind === 'swing' ? [{ x: 0, y: 0 }, G.mul(D.cd, D.L), G.sub(G.mul(D.cd, D.L), G.mul(D.od, th)), G.mul(D.od, -th)] : D.poly0;
+      prism(Bl, rel, D.z0, D.z1, D.rgb || st.C.acc);
+      for (const e of D.ex || []) { const pts = e.pts.map(([a, b]) => G.add(G.mul(D.cd, a), G.mul(D.od, b))); if (e.mirror && Mi) prism(Mi, pts, e.z0, e.z1, [0.9, 0.9, 0.9]); else prism(Bl, pts, e.z0, e.z1, PH && e.col ? hexLin(e.col) : D.rgb || st.C.acc); } /* poignée, cadre, miroir de la porte */
+      const LL = st.L; st.L = L0;
       D.mat = PH ? new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, envMapIntensity: 0.85, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.FrontSide, shadowSide: T.DoubleSide }) : new T.MeshPhongMaterial(Object.assign({ vertexColors: true }, matOpts));
       const me = new T.Mesh(geo(Bl), D.mat); me.castShadow = me.receiveShadow = true; me.userData.leaf = D;
       const lgl = new T.BufferGeometry(); lgl.setAttribute('position', new T.Float32BufferAttribute(LL, 3)); const ll = new T.LineSegments(lgl, lines.material.clone()); ll.visible = lines.visible; st.leafLines.push(ll);
-      D.g = new T.Group(); D.g.add(me, ll); if (D.kind === 'swing') D.g.position.set(D.h0.x / 1000, 0, -D.h0.y / 1000); grp.add(D.g); leafApply(D);
+      D.g = new T.Group(); D.g.add(me, ll); if (Mi && Mi.p.length) { const mm = new T.Mesh(geo(Mi), new T.MeshStandardMaterial({ color: 0xe9eef1, metalness: 1, roughness: 0.04, envMapIntensity: 1.3 })); mm.userData.leaf = D; D.g.add(mm); } if (D.kind === 'swing') D.g.position.set(D.h0.x / 1000, 0, -D.h0.y / 1000); grp.add(D.g); leafApply(D);
     }
     if (PH) { makeHalos(grp); makeLights(grp); } placeSun(); return true;
   };
