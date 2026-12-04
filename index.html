@@ -4109,19 +4109,36 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 
   /* ---------- fichiers d'arrière-plan (IndexedDB) ---------- */
   let dbp = null;
+  /* IndexedDB : sur iPhone, la connexion peut être coupée quand Safari passe en arrière-plan (sélecteur de fichiers, autre app) ;
+     une transaction peut alors ne jamais aboutir. Chaque accès a donc un délai, et on rouvre la base une fois avant d'abandonner. */
   const idb = () => {
     if (dbp) return dbp;
-    dbp = new Promise((res) => {
+    const pr = new Promise((res) => {
+      let done = false; const fin = (v) => { if (done) return; done = true; if (!v && dbp === pr) dbp = null; res(v); };
+      setTimeout(() => fin(null), 4000);
       try {
         const r = indexedDB.open('calepin', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('files');
-        r.onsuccess = () => res(r.result); r.onerror = () => res(null);
-      } catch (e) { res(null); }
+        r.onsuccess = () => { const db = r.result; const drop = () => { if (dbp === pr) dbp = null; }; db.onclose = drop; db.onversionchange = () => { drop(); try { db.close(); } catch (e) { /* */ } }; if (done) { try { db.close(); } catch (e) { /* */ } } fin(db); };
+        r.onerror = () => fin(null);
+      } catch (e) { fin(null); }
     });
-    return dbp;
+    dbp = pr; return pr;
   };
-  App.filePut = async (key, val) => { const db = await idb(); if (!db) return false; return new Promise((res) => { try { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(val, key); tx.oncomplete = () => res(true); tx.onerror = () => res(false); } catch (e) { res(false); } }); };
-  App.fileGet = async (key) => { const db = await idb(); if (!db) return null; return new Promise((res) => { try { const r = db.transaction('files').objectStore('files').get(key); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } }); };
+  const idbOp = async (fn, ms) => {
+    for (let k = 0; k < 2; k++) {
+      const pr = idb(), db = await pr; if (!db) return { ok: false };
+      const r = await new Promise((res) => {
+        let done = false; const fin = (v) => { if (!done) { done = true; clearTimeout(t); res(v); } }; const t = setTimeout(() => fin({ ok: false }), ms);
+        try { fn(db, (v) => fin({ ok: true, v }), () => fin({ ok: false })); } catch (e) { fin({ ok: false }); }
+      });
+      if (r.ok) return r;
+      if (dbp === pr) dbp = null; try { db.close(); } catch (e) { /* */ } /* connexion perdue : on rouvre et on réessaie une fois */
+    }
+    return { ok: false };
+  };
+  App.filePut = async (key, val) => (await idbOp((db, ok, ko) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(val, key); tx.oncomplete = () => ok(true); tx.onerror = ko; tx.onabort = ko; }, 12000)).ok;
+  App.fileGet = async (key) => { const r = await idbOp((db, ok, ko) => { const tx = db.transaction('files'); const q = tx.objectStore('files').get(key); q.onsuccess = () => ok(q.result == null ? null : q.result); q.onerror = ko; tx.onabort = ko; }, 4000); return r.ok ? r.v : null; };
   /* ---------- projet complet : le JSON + les fichiers des fonds de plan (PDF, images, DXF…) ---------- */
   const toDataURL = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   App.exportProject = async () => {
@@ -4135,21 +4152,28 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (Object.keys(files).length) p._files = files;
     return { text: JSON.stringify(p), files: Object.keys(files).length };
   };
-  /* charge un projet (texte JSON) : les fonds de plan embarqués sont remis sur l'appareil */
+  /* charge un projet (texte JSON) : le projet s'affiche tout de suite, le projet ouvert est d'abord gardé comme version,
+     puis les fonds de plan embarqués sont remis sur l'appareil */
   App.importProject = async (text) => {
-    const raw = JSON.parse(text), files = raw._files || {}; delete raw._files; let n = 0;
+    const raw = JSON.parse(text); if (!raw || typeof raw !== 'object' || !(Array.isArray(raw.floors) || Array.isArray(raw.shapes))) throw new Error('pas un projet Calepin');
+    const files = raw._files || {}; delete raw._files; const keys = Object.keys(files);
+    const p = App.migrate(raw); delete p.seeded; const nm = p.name ? ` « ${p.name} »` : '';
+    const kept = !S.p.seeded && (S.p.shapes || []).length && App.versions; if (kept) App.versions.save('Avant import' + (p.name ? ` de « ${p.name} »` : ''), true, App.snapshot()).catch(() => {});
+    App.mutate(() => {}); S.p = p; S.sel = null; S.draft = null; S.step = null; S.bgs = {}; S.bgMissing = {}; App.stack && App.stack.settle && App.stack.settle(); App.changed(); App.fitAll && App.fitAll(); App.save();
+    App.toast('Projet' + nm + ' chargé' + (keys.length ? ', mise en place des fonds de plan…' : ''));
+    let n = 0;
     for (const [key, f] of Object.entries(files)) {
       try {
         let v; if (f.t === 'text') v = f.d; else { const b = await (await fetch(f.d)).blob(); v = f.t === 'ab' ? await b.arrayBuffer() : (f.type ? new Blob([b], { type: f.type }) : b); }
-        await App.filePut(key, v); n++;
+        if (await App.filePut(key, v)) n++;
       } catch (e) { console.error(e); }
     }
-    const p = App.migrate(raw); delete p.seeded; App.mutate(() => {}); S.p = p; S.sel = null; S.bgs = {}; S.bgMissing = {}; App.changed(); App.fitAll && App.fitAll();
-    App.save(); const synced = App.cloud && App.cloud.ready ? await App.cloud.push(true) : false;
-    const bg = n ? ` avec ${n} fond${n > 1 ? 's' : ''} de plan` : (p.floors || []).some((f) => f.bg) ? ' (fonds de plan absents de ce fichier)' : '';
-    App.toast('Projet chargé' + bg + (synced ? ' et enregistré dans votre compte : vos autres appareils le reçoivent' : App.cloud && App.cloud.state === 'err' ? ' sur cet appareil — la synchronisation a échoué' : ''));
+    if (S.p === p) { S.bgs = {}; S.bgMissing = {}; App.importer && App.importer.ensureBg && App.importer.ensureBg(S.p.floorId); App.render && App.render(); }
+    const synced = App.cloud && App.cloud.ready ? await App.cloud.push(true) : false;
+    const bg = keys.length ? (n === keys.length ? ` avec ${n} fond${n > 1 ? 's' : ''} de plan` : `, mais ${keys.length - n} fond${keys.length - n > 1 ? 's' : ''} de plan n'ont pas pu être enregistrés sur cet appareil`) : (p.floors || []).some((f) => f.bg) ? ' (fonds de plan absents de ce fichier)' : '';
+    App.toast('Projet' + nm + ' chargé' + bg + (synced ? ' et enregistré dans votre compte : vos autres appareils le reçoivent' : App.cloud && App.cloud.state === 'err' ? ' sur cet appareil — la synchronisation a échoué' : '') + (kept ? ' · l\'ancien est gardé dans Versions' : ''));
   };
-  App.fileDel = async (key) => { const db = await idb(); if (!db) return; try { db.transaction('files', 'readwrite').objectStore('files').delete(key); } catch (e) { /* */ } };
+  App.fileDel = async (key) => { await idbOp((db, ok, ko) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').delete(key); tx.oncomplete = () => ok(true); tx.onerror = ko; tx.onabort = ko; }, 4000); };
 
   /* ---------- synchronisation (capacité db de l'artefact, si disponible) ---------- */
   App.cloud = {
@@ -6129,7 +6153,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       <h3>Étages</h3><div class="list">${fl.map((f, i) => `<div class="item"><span class="nm">${esc(f.name)}</span><span class="meta">${App.rooms(f.id).length} pièces</span><button class="btn sm ghost" data-a="fup" data-v="${f.id}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button><button class="btn sm ghost" data-a="fren" data-v="${f.id}">Renommer</button><button class="btn sm ghost" data-a="fdel" data-v="${f.id}" ${fl.length < 2 ? 'disabled' : ''}>Supprimer</button></div>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" data-a="fadd">+ Étage</button></div>
       <h3>Sauvegarde et synchronisation</h3>${syncHTML()}<p>Chaque modification est enregistrée automatiquement sur cet appareil${S.savedAt ? ` (dernier enregistrement à ${hm(S.savedAt)})` : ''}. Les fonds de plan restent sur l'appareil où ils ont été importés : ils voyagent seulement dans le fichier exporté.</p>
-      <div class="row"><button class="btn sm" data-a="exp">Exporter (.json, avec fonds de plan)</button><button class="btn sm" data-a="copyjson">Copier le projet (sans fonds)</button><label class="btn sm" style="cursor:pointer">Importer un projet<input type="file" accept=".json,application/json" data-c="impjson" hidden></label><button class="btn sm" data-a="pastejson">Coller un projet</button></div>
+      <div class="row"><button class="btn sm" data-a="exp">Exporter (.json, avec fonds de plan)</button><button class="btn sm" data-a="copyjson">Copier le projet (sans fonds)</button><button class="btn sm" data-a="impjson">Importer un projet</button><button class="btn sm" data-a="pastejson">Coller un projet</button></div>
       ${versionsHTML()}
       <h3>Affichage</h3>
       ${ui.bgSlider()}
@@ -6273,6 +6297,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'exp': { App.toast('Préparation de l\'export…'); const ex = await App.exportProject(); App.download(`${(S.p.name || 'projet').replace(/[^\w\-]+/g, '_')}.calepin.json`, ex.text, 'application/json'); App.toast(ex.files ? `Exporté avec ${ex.files} fond${ex.files > 1 ? 's' : ''} de plan` : 'Projet exporté'); break; }
       case 'cloudsync': { const C = App.cloud; if (!C) break; if (!C.ready) await C.init(); else { await C.pull(); await C.push(true); } App.toast(C.state === 'ok' ? 'Projet synchronisé avec votre compte' : 'Synchronisation impossible pour le moment'); ui.refresh(); break; }
       case 'copyjson': try { await navigator.clipboard.writeText(JSON.stringify(S.p)); App.toast('Projet copié'); } catch (err) { App.toast('Copie refusée par le navigateur'); } break;
+      case 'impjson': ui.pickProject(); break;
       case 'pastejson': { const r = await ui.dialog('Coller un projet', '<p>Collez ici le texte d\'un projet exporté.</p><textarea name="t"></textarea>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Charger', cls: 'primary' }]); if (r.i === 1) loadProjectText(r.vals.t); break; }
       case 'fadd': { const r = await ui.dialog('Nouvel étage', '<div class="field"><label>Nom</label><input name="n" value="Étage"></div>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Ajouter', cls: 'primary', def: true }]); if (r.i !== 1) break; const f = { id: App.uid(), name: r.vals.n || 'Étage', level: Math.max(...S.p.floors.map((x) => x.level)) + 1 }; App.mutate((P) => { P.floors.push(f); P.floorId = f.id; }); App.fitAll(); break; }
       case 'fren': { const f = S.p.floors.find((x) => x.id === v); const r = await ui.dialog('Renommer l\'étage', `<div class="field"><label>Nom</label><input name="n" value="${esc(f.name)}"></div>`, [{ label: 'Annuler', cls: 'ghost' }, { label: 'Renommer', cls: 'primary', def: true }]); if (r.i === 1 && r.vals.n) App.mutate(() => { f.name = r.vals.n; }); break; }
@@ -6281,7 +6306,22 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'reset': if (await ui.confirm('Effacer le projet', 'Toutes les pièces, mesures et réglages de ce projet seront supprimés de cet appareil.', 'Effacer')) { App.mutate(() => {}); S.p = App.newProject(); S.sel = null; S.bgs = {}; App.changed(); App.fitAll(); } break;
     }
   }
-  function loadProjectText(t) { App.importProject(t).catch((e) => { console.error(e); App.toast('Fichier de projet illisible'); }); }
+  function loadProjectText(t) { return App.importProject(t).then(() => ui.refresh()).catch((e) => { console.error(e); App.toast('Fichier de projet illisible : choisissez un fichier .calepin.json exporté depuis Calepin'); }); }
+  /* sélecteur de projet : un seul champ fichier, hors du panneau (qui se redessine) ; vidé après chaque choix pour pouvoir reprendre le même fichier */
+  let pickIn = null;
+  ui.pickProject = () => {
+    if (!pickIn) {
+      pickIn = document.createElement('input'); pickIn.type = 'file'; pickIn.accept = '.json,application/json,text/json,text/plain';
+      pickIn.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0'; pickIn.setAttribute('aria-hidden', 'true'); pickIn.tabIndex = -1; document.body.appendChild(pickIn);
+      pickIn.addEventListener('change', () => { const f = pickIn.files && pickIn.files[0]; pickIn.value = ''; if (f) ui.loadProjectFile(f); });
+    }
+    pickIn.click();
+  };
+  ui.loadProjectFile = (f) => {
+    App.toast('Lecture de « ' + f.name + ' »…');
+    const read = f.text ? f.text() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(f); });
+    return read.then(loadProjectText, (e) => { console.error(e); App.toast('Impossible de lire ce fichier'); });
+  };
 
   function onPanelChange(e) {
     const t = e.target, c = t.dataset.c; if (!c) return; const s = App.selected();
@@ -6335,7 +6375,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (c.startsWith('p.')) { const f = c.slice(2); App.mutate(() => { s[f] = f === 'h' ? num(val) : val; }); return; }
     if (c === 'm.label') { App.mutate(() => { s.label = val; }); return; }
     if (c.startsWith('layer.')) { S.layers[c.slice(6)] = val; App.render(); return; }
-    if (c === 'impjson') { const f = t.files[0]; if (f) f.text().then(loadProjectText); return; }
+    if (c === 'impjson') { const f = t.files[0]; t.value = ''; if (f) ui.loadProjectFile(f); return; }
   }
 })();
 

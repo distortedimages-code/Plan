@@ -679,7 +679,7 @@
       <h3>Étages</h3><div class="list">${fl.map((f, i) => `<div class="item"><span class="nm">${esc(f.name)}</span><span class="meta">${App.rooms(f.id).length} pièces</span><button class="btn sm ghost" data-a="fup" data-v="${f.id}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button><button class="btn sm ghost" data-a="fren" data-v="${f.id}">Renommer</button><button class="btn sm ghost" data-a="fdel" data-v="${f.id}" ${fl.length < 2 ? 'disabled' : ''}>Supprimer</button></div>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" data-a="fadd">+ Étage</button></div>
       <h3>Sauvegarde et synchronisation</h3>${syncHTML()}<p>Chaque modification est enregistrée automatiquement sur cet appareil${S.savedAt ? ` (dernier enregistrement à ${hm(S.savedAt)})` : ''}. Les fonds de plan restent sur l'appareil où ils ont été importés : ils voyagent seulement dans le fichier exporté.</p>
-      <div class="row"><button class="btn sm" data-a="exp">Exporter (.json, avec fonds de plan)</button><button class="btn sm" data-a="copyjson">Copier le projet (sans fonds)</button><label class="btn sm" style="cursor:pointer">Importer un projet<input type="file" accept=".json,application/json" data-c="impjson" hidden></label><button class="btn sm" data-a="pastejson">Coller un projet</button></div>
+      <div class="row"><button class="btn sm" data-a="exp">Exporter (.json, avec fonds de plan)</button><button class="btn sm" data-a="copyjson">Copier le projet (sans fonds)</button><button class="btn sm" data-a="impjson">Importer un projet</button><button class="btn sm" data-a="pastejson">Coller un projet</button></div>
       ${versionsHTML()}
       <h3>Affichage</h3>
       ${ui.bgSlider()}
@@ -823,6 +823,7 @@
       case 'exp': { App.toast('Préparation de l\'export…'); const ex = await App.exportProject(); App.download(`${(S.p.name || 'projet').replace(/[^\w\-]+/g, '_')}.calepin.json`, ex.text, 'application/json'); App.toast(ex.files ? `Exporté avec ${ex.files} fond${ex.files > 1 ? 's' : ''} de plan` : 'Projet exporté'); break; }
       case 'cloudsync': { const C = App.cloud; if (!C) break; if (!C.ready) await C.init(); else { await C.pull(); await C.push(true); } App.toast(C.state === 'ok' ? 'Projet synchronisé avec votre compte' : 'Synchronisation impossible pour le moment'); ui.refresh(); break; }
       case 'copyjson': try { await navigator.clipboard.writeText(JSON.stringify(S.p)); App.toast('Projet copié'); } catch (err) { App.toast('Copie refusée par le navigateur'); } break;
+      case 'impjson': ui.pickProject(); break;
       case 'pastejson': { const r = await ui.dialog('Coller un projet', '<p>Collez ici le texte d\'un projet exporté.</p><textarea name="t"></textarea>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Charger', cls: 'primary' }]); if (r.i === 1) loadProjectText(r.vals.t); break; }
       case 'fadd': { const r = await ui.dialog('Nouvel étage', '<div class="field"><label>Nom</label><input name="n" value="Étage"></div>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Ajouter', cls: 'primary', def: true }]); if (r.i !== 1) break; const f = { id: App.uid(), name: r.vals.n || 'Étage', level: Math.max(...S.p.floors.map((x) => x.level)) + 1 }; App.mutate((P) => { P.floors.push(f); P.floorId = f.id; }); App.fitAll(); break; }
       case 'fren': { const f = S.p.floors.find((x) => x.id === v); const r = await ui.dialog('Renommer l\'étage', `<div class="field"><label>Nom</label><input name="n" value="${esc(f.name)}"></div>`, [{ label: 'Annuler', cls: 'ghost' }, { label: 'Renommer', cls: 'primary', def: true }]); if (r.i === 1 && r.vals.n) App.mutate(() => { f.name = r.vals.n; }); break; }
@@ -831,7 +832,22 @@
       case 'reset': if (await ui.confirm('Effacer le projet', 'Toutes les pièces, mesures et réglages de ce projet seront supprimés de cet appareil.', 'Effacer')) { App.mutate(() => {}); S.p = App.newProject(); S.sel = null; S.bgs = {}; App.changed(); App.fitAll(); } break;
     }
   }
-  function loadProjectText(t) { App.importProject(t).catch((e) => { console.error(e); App.toast('Fichier de projet illisible'); }); }
+  function loadProjectText(t) { return App.importProject(t).then(() => ui.refresh()).catch((e) => { console.error(e); App.toast('Fichier de projet illisible : choisissez un fichier .calepin.json exporté depuis Calepin'); }); }
+  /* sélecteur de projet : un seul champ fichier, hors du panneau (qui se redessine) ; vidé après chaque choix pour pouvoir reprendre le même fichier */
+  let pickIn = null;
+  ui.pickProject = () => {
+    if (!pickIn) {
+      pickIn = document.createElement('input'); pickIn.type = 'file'; pickIn.accept = '.json,application/json,text/json,text/plain';
+      pickIn.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0'; pickIn.setAttribute('aria-hidden', 'true'); pickIn.tabIndex = -1; document.body.appendChild(pickIn);
+      pickIn.addEventListener('change', () => { const f = pickIn.files && pickIn.files[0]; pickIn.value = ''; if (f) ui.loadProjectFile(f); });
+    }
+    pickIn.click();
+  };
+  ui.loadProjectFile = (f) => {
+    App.toast('Lecture de « ' + f.name + ' »…');
+    const read = f.text ? f.text() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(f); });
+    return read.then(loadProjectText, (e) => { console.error(e); App.toast('Impossible de lire ce fichier'); });
+  };
 
   function onPanelChange(e) {
     const t = e.target, c = t.dataset.c; if (!c) return; const s = App.selected();
@@ -885,6 +901,6 @@
     if (c.startsWith('p.')) { const f = c.slice(2); App.mutate(() => { s[f] = f === 'h' ? num(val) : val; }); return; }
     if (c === 'm.label') { App.mutate(() => { s.label = val; }); return; }
     if (c.startsWith('layer.')) { S.layers[c.slice(6)] = val; App.render(); return; }
-    if (c === 'impjson') { const f = t.files[0]; if (f) f.text().then(loadProjectText); return; }
+    if (c === 'impjson') { const f = t.files[0]; t.value = ''; if (f) ui.loadProjectFile(f); return; }
   }
 })();

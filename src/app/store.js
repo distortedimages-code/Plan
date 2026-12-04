@@ -118,19 +118,36 @@
 
   /* ---------- fichiers d'arrière-plan (IndexedDB) ---------- */
   let dbp = null;
+  /* IndexedDB : sur iPhone, la connexion peut être coupée quand Safari passe en arrière-plan (sélecteur de fichiers, autre app) ;
+     une transaction peut alors ne jamais aboutir. Chaque accès a donc un délai, et on rouvre la base une fois avant d'abandonner. */
   const idb = () => {
     if (dbp) return dbp;
-    dbp = new Promise((res) => {
+    const pr = new Promise((res) => {
+      let done = false; const fin = (v) => { if (done) return; done = true; if (!v && dbp === pr) dbp = null; res(v); };
+      setTimeout(() => fin(null), 4000);
       try {
         const r = indexedDB.open('calepin', 1);
         r.onupgradeneeded = () => r.result.createObjectStore('files');
-        r.onsuccess = () => res(r.result); r.onerror = () => res(null);
-      } catch (e) { res(null); }
+        r.onsuccess = () => { const db = r.result; const drop = () => { if (dbp === pr) dbp = null; }; db.onclose = drop; db.onversionchange = () => { drop(); try { db.close(); } catch (e) { /* */ } }; if (done) { try { db.close(); } catch (e) { /* */ } } fin(db); };
+        r.onerror = () => fin(null);
+      } catch (e) { fin(null); }
     });
-    return dbp;
+    dbp = pr; return pr;
   };
-  App.filePut = async (key, val) => { const db = await idb(); if (!db) return false; return new Promise((res) => { try { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(val, key); tx.oncomplete = () => res(true); tx.onerror = () => res(false); } catch (e) { res(false); } }); };
-  App.fileGet = async (key) => { const db = await idb(); if (!db) return null; return new Promise((res) => { try { const r = db.transaction('files').objectStore('files').get(key); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } }); };
+  const idbOp = async (fn, ms) => {
+    for (let k = 0; k < 2; k++) {
+      const pr = idb(), db = await pr; if (!db) return { ok: false };
+      const r = await new Promise((res) => {
+        let done = false; const fin = (v) => { if (!done) { done = true; clearTimeout(t); res(v); } }; const t = setTimeout(() => fin({ ok: false }), ms);
+        try { fn(db, (v) => fin({ ok: true, v }), () => fin({ ok: false })); } catch (e) { fin({ ok: false }); }
+      });
+      if (r.ok) return r;
+      if (dbp === pr) dbp = null; try { db.close(); } catch (e) { /* */ } /* connexion perdue : on rouvre et on réessaie une fois */
+    }
+    return { ok: false };
+  };
+  App.filePut = async (key, val) => (await idbOp((db, ok, ko) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put(val, key); tx.oncomplete = () => ok(true); tx.onerror = ko; tx.onabort = ko; }, 12000)).ok;
+  App.fileGet = async (key) => { const r = await idbOp((db, ok, ko) => { const tx = db.transaction('files'); const q = tx.objectStore('files').get(key); q.onsuccess = () => ok(q.result == null ? null : q.result); q.onerror = ko; tx.onabort = ko; }, 4000); return r.ok ? r.v : null; };
   /* ---------- projet complet : le JSON + les fichiers des fonds de plan (PDF, images, DXF…) ---------- */
   const toDataURL = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
   App.exportProject = async () => {
@@ -144,21 +161,28 @@
     if (Object.keys(files).length) p._files = files;
     return { text: JSON.stringify(p), files: Object.keys(files).length };
   };
-  /* charge un projet (texte JSON) : les fonds de plan embarqués sont remis sur l'appareil */
+  /* charge un projet (texte JSON) : le projet s'affiche tout de suite, le projet ouvert est d'abord gardé comme version,
+     puis les fonds de plan embarqués sont remis sur l'appareil */
   App.importProject = async (text) => {
-    const raw = JSON.parse(text), files = raw._files || {}; delete raw._files; let n = 0;
+    const raw = JSON.parse(text); if (!raw || typeof raw !== 'object' || !(Array.isArray(raw.floors) || Array.isArray(raw.shapes))) throw new Error('pas un projet Calepin');
+    const files = raw._files || {}; delete raw._files; const keys = Object.keys(files);
+    const p = App.migrate(raw); delete p.seeded; const nm = p.name ? ` « ${p.name} »` : '';
+    const kept = !S.p.seeded && (S.p.shapes || []).length && App.versions; if (kept) App.versions.save('Avant import' + (p.name ? ` de « ${p.name} »` : ''), true, App.snapshot()).catch(() => {});
+    App.mutate(() => {}); S.p = p; S.sel = null; S.draft = null; S.step = null; S.bgs = {}; S.bgMissing = {}; App.stack && App.stack.settle && App.stack.settle(); App.changed(); App.fitAll && App.fitAll(); App.save();
+    App.toast('Projet' + nm + ' chargé' + (keys.length ? ', mise en place des fonds de plan…' : ''));
+    let n = 0;
     for (const [key, f] of Object.entries(files)) {
       try {
         let v; if (f.t === 'text') v = f.d; else { const b = await (await fetch(f.d)).blob(); v = f.t === 'ab' ? await b.arrayBuffer() : (f.type ? new Blob([b], { type: f.type }) : b); }
-        await App.filePut(key, v); n++;
+        if (await App.filePut(key, v)) n++;
       } catch (e) { console.error(e); }
     }
-    const p = App.migrate(raw); delete p.seeded; App.mutate(() => {}); S.p = p; S.sel = null; S.bgs = {}; S.bgMissing = {}; App.changed(); App.fitAll && App.fitAll();
-    App.save(); const synced = App.cloud && App.cloud.ready ? await App.cloud.push(true) : false;
-    const bg = n ? ` avec ${n} fond${n > 1 ? 's' : ''} de plan` : (p.floors || []).some((f) => f.bg) ? ' (fonds de plan absents de ce fichier)' : '';
-    App.toast('Projet chargé' + bg + (synced ? ' et enregistré dans votre compte : vos autres appareils le reçoivent' : App.cloud && App.cloud.state === 'err' ? ' sur cet appareil — la synchronisation a échoué' : ''));
+    if (S.p === p) { S.bgs = {}; S.bgMissing = {}; App.importer && App.importer.ensureBg && App.importer.ensureBg(S.p.floorId); App.render && App.render(); }
+    const synced = App.cloud && App.cloud.ready ? await App.cloud.push(true) : false;
+    const bg = keys.length ? (n === keys.length ? ` avec ${n} fond${n > 1 ? 's' : ''} de plan` : `, mais ${keys.length - n} fond${keys.length - n > 1 ? 's' : ''} de plan n'ont pas pu être enregistrés sur cet appareil`) : (p.floors || []).some((f) => f.bg) ? ' (fonds de plan absents de ce fichier)' : '';
+    App.toast('Projet' + nm + ' chargé' + bg + (synced ? ' et enregistré dans votre compte : vos autres appareils le reçoivent' : App.cloud && App.cloud.state === 'err' ? ' sur cet appareil — la synchronisation a échoué' : '') + (kept ? ' · l\'ancien est gardé dans Versions' : ''));
   };
-  App.fileDel = async (key) => { const db = await idb(); if (!db) return; try { db.transaction('files', 'readwrite').objectStore('files').delete(key); } catch (e) { /* */ } };
+  App.fileDel = async (key) => { await idbOp((db, ok, ko) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').delete(key); tx.oncomplete = () => ok(true); tx.onerror = ko; tx.onabort = ko; }, 4000); };
 
   /* ---------- synchronisation (capacité db de l'artefact, si disponible) ---------- */
   App.cloud = {
