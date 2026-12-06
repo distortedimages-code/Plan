@@ -2304,6 +2304,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     F('besta', 'Rangement', 'Meuble TV Bestå 180 × 42 (IKEA)', 180, 42, { short: 'Bestå', m: 'besta', ref: 'H 39 · 3 façades de 60 cm, ouverture par pression' }),
     // miroirs muraux (cotes IKEA ; ronds génériques) : hauteur de pose et sens réglables dans la fiche
     // miroirs muraux génériques : carrés, rectangulaires (debout ou couchés), ronds ; largeur dans Dimensions, hauteur dans la fiche
+    // amazon.fr : miroir de maquillage LED 58 × 46 × 2 cm, cadre blanc, bande LED 3 couleurs réglable, loupe x10, ports USB et USB-C, pied de 12 cm ou fixation murale
+    F('mirled', 'Miroirs', 'Miroir de maquillage LED 58 × 46, posé sur son pied (blanc)', 58, 12, { short: 'Miroir LED', m: 'mirled', put: true, lum: { lm: 600 }, ref: '58 × 46 × 2 cm · pied 12 cm · LED 3 couleurs à intensité réglable · loupe x10 · USB et USB-C' }),
+    F('mirled-mur', 'Miroirs', 'Miroir de maquillage LED 58 × 46, fixé au mur (blanc)', 58, 2, { short: 'Miroir LED', m: 'mirled', mur: true, ceil: true, az0: 150, wlz: [230, 230], lum: { lm: 600 }, ref: '58 × 46 × 2 cm · LED 3 couleurs à intensité réglable · loupe x10 · USB et USB-C' }),
     F('mircar50', 'Miroirs', 'Miroir carré 50 × 50', 50, 3, { short: 'Miroir carré', m: 'mir', mi: { H: 50, shape: 'rect', fr: 20 } }),
     F('mircar60', 'Miroirs', 'Miroir carré 60 × 60', 60, 3, { short: 'Miroir carré', m: 'mir', mi: { H: 60, shape: 'rect', fr: 20 } }),
     F('mircar70', 'Miroirs', 'Miroir carré 70 × 70', 70, 3, { short: 'Miroir carré', m: 'mir', mi: { H: 70, shape: 'rect', fr: 20 } }),
@@ -2631,7 +2634,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
     lastare: (w, d, M, it, sh) => { /* IKEA LASTARE : caisson blanc sur petits pieds, façades pleines (blanc, bleu, jaune), surmeuble de 36 cm, aménagement ALTARLIDEN */
       const c = PL.lastCfg(sh, it), WH = '#f3f2ee', BK = '#e9e8e3', FC = PL.LAST.col.find((x) => x[0] === c.col)[2], t = 18, ft = 10, top = c.ty === 'tiroirs' ? 1000 : ft + c.h * 10, DT = 18, F = c.ty === 'portes' ? DT : 0, zS = c.sur ? top + 360 : top;
-      M.h = zS; M.outline = rect(0, 0, w, d);
+      M.h = zS; M.outline = rect(0, 0, w, d); M.decks = [{ pts: rect(0, 0, w, d), z: zS, name: 'dessus', top: true }];
       if (c.ty !== 'tiroirs') for (const [u, v] of [[30, F + 30], [w - 30, F + 30], [30, d - 30], [w - 30, d - 30]]) M.solids.push({ pts: ell(u, v, 12, 12, 10), z0: 0, z1: ft, col: '#d8d8d4', round: true }); /* pieds réglables */
       const box = (z0, z1) => M.solids.push({ pts: rect(0, F, t, d), z0, z1, col: WH }, { pts: rect(w - t, F, w, d), z0, z1, col: WH }, { pts: rect(t, F, w - t, d), z0, z1: z0 + t, col: WH }, { pts: rect(t, F, w - t, d), z0: z1 - t, z1, col: WH }, { pts: rect(t, d - 4, w - t, d), z0: z0 + t, z1: z1 - t, col: BK });
       if (c.ty === 'tiroirs') M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: top, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: top, col: WH }, { pts: rect(t, 0, w - t, d), z0: top - t, z1: top, col: WH }, { pts: rect(t, 26, w - t, 44), z0: 0, z1: 62, col: WH }, { pts: rect(t, 26, w - t, d), z0: 62, z1: 76, col: WH }, { pts: rect(t, d - 4, w - t, d), z0: 76, z1: top - t, col: BK }); /* commode : joues jusqu'au sol, socle en retrait */
@@ -2660,14 +2663,15 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       const c = PL.lastComboCfg(sh), Wc = Math.min(w - 200, c.wc * 10), Wo = w - Wc, parts = [[Wc, { ty: 'tiroirs', col: c.col, poignee: c.poignee }], [Wo, { ty: 'ouvert', h: 100, am: c.am }]]; if (c.cote === 'g') parts.reverse();
       let du = 0; M.h = 1010; M.outline = rect(0, 0, w, d);
       for (const [cw, cfg] of parts) { const M2 = { plan: [], solids: [], lines: [], slabs: [], doors: null }; MODELS.lastare(cw, d, M2, { ty: cfg.ty, H: 100 }, { last: cfg });
-        const sh2 = (pts) => pts.map(([u, v]) => [u + du, v]); for (const q of M2.solids) M.solids.push(Object.assign({}, q, { pts: sh2(q.pts), holes: q.holes ? q.holes.map(sh2) : q.holes })); for (const l of M2.lines) M.lines.push(l.map(([u, v, z]) => [u + du, v, z])); for (const q of M2.plan) M.plan.push(Object.assign({}, q, { pts: sh2(q.pts) })); du += cw; }
+        const sh2 = (pts) => pts.map(([u, v]) => [u + du, v]); for (const q of M2.solids) M.solids.push(Object.assign({}, q, { pts: sh2(q.pts), holes: q.holes ? q.holes.map(sh2) : q.holes })); for (const l of M2.lines) M.lines.push(l.map(([u, v, z]) => [u + du, v, z])); for (const q of M2.plan) M.plan.push(Object.assign({}, q, { pts: sh2(q.pts) }));
+        for (const q of M2.decks || []) (M.decks = M.decks || []).push(Object.assign({}, q, { pts: sh2(q.pts), name: cfg.ty === 'tiroirs' ? 'commode' : 'étagère' })); du += cw; }
     },
     lastbanc: (w, d, M) => { const WH = '#f3f2ee', t = 18, H = 480; M.h = H; /* banc LASTARE : deux joues, plateau, traverse arrière */
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H - t, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H - t, col: WH }, { pts: rect(0, 0, w, d), z0: H - t, z1: H, col: WH }, { pts: rect(t, d - t, w - t, d), z0: H - 120, z1: H - t, col: WH });
-      M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
+      M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'assise', top: true }]; M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
     lasttable: (w, d, M) => { const WH = '#f3f2ee', t = 18, H = 740; M.h = H; /* table LASTARE : joues, plateau, fond et bandeau avant */
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H - t, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H - t, col: WH }, { pts: rect(0, 0, w, d), z0: H - t, z1: H, col: WH }, { pts: rect(t, d - t, w - t, d), z0: 300, z1: H - t, col: WH }, { pts: rect(t, 20, w - t, 20 + t), z0: H - 110, z1: H - t, col: WH });
-      M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
+      M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'plateau', top: true }]; M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
     pax150b: (w, d, M, it, sh) => { /* PAX 150 à portes battantes : un caisson de 100 (2 portes) et un de 50 (1 porte), chacun avec son aménagement */
       const c = PL.pax150bCfg(sh), W1 = w * 2 / 3, W2 = w - W1, left100 = c.ord !== '50g'; M.h = c.h === 201 ? 2012 : 2364; M.outline = rect(0, 0, w, d); M.doors = [];
       for (const [cw, du, am, ch] of left100 ? [[W1, 0, c.am100, 'g'], [W2, W1, c.am50, c.ch]] : [[W2, 0, c.am50, c.ch], [W1, W2, c.am100, 'g']]) {
@@ -2796,6 +2800,17 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     dryer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'aeg'),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
+    /* miroir de maquillage LED : panneau blanc de 2 cm, bande LED autour du miroir, loupe ronde en haut à droite ; posé sur un pied de 12 cm ou fixé au mur */
+    mirled: (w, d, M, it, sh) => {
+      const mur = !!it.mur, H = 460, T = 20, z0 = mur ? PL.wallLampZ(sh, it.az0) - H / 2 : 20, vf = mur ? Math.max(0, d - T) : Math.min(d - T - 25, 70), WH = '#f4f4f2', z1 = z0 + H, LW = '#f8f6f0';
+      M.dash = true; M.h = z1; M.fill = !mur;
+      if (!mur) M.solids.push({ pts: rrect(8, 0, w - 8, d, 12), z0: 0, z1: 20, col: WH, round: true }); /* pied */
+      M.slabs.push({ face: rrect(0, z0, w, z1, 30), v0: vf, v1: vf + T, round: true, col: WH }, { face: rect(44, z0 + 44, w - 44, z1 - 44), v0: vf - 3, v1: vf, mat: 'mirror' });
+      M.glow.push({ pts: rect(24, vf - 2, w - 24, vf), z0: z1 - 40, z1: z1 - 24, col: LW, k: 1.5 }, { pts: rect(24, vf - 2, w - 24, vf), z0: z0 + 24, z1: z0 + 40, col: LW, k: 1.5 }, { pts: rect(24, vf - 2, 40, vf), z0: z0 + 40, z1: z1 - 40, col: LW, k: 1.5 }, { pts: rect(w - 40, vf - 2, w - 24, vf), z0: z0 + 40, z1: z1 - 40, col: LW, k: 1.5 }); /* bande LED */
+      const lu = w - 44 - 95, lz = z1 - 44 - 80; M.slabs.push({ face: ell(lu, lz, 46, 46, 28), v0: vf - 8, v1: vf - 3, round: true, col: WH }, { face: ell(lu, lz, 40, 40, 28), v0: vf - 10, v1: vf - 8, round: true, mat: 'mirror' }); /* loupe x10 */
+      for (const k of [-1, 0, 1]) M.lines.push([[w / 2 + k * 22 - 4, vf - 4, z0 + 60], [w / 2 + k * 22 + 4, vf - 4, z0 + 60]]); /* touches tactiles */
+      M.plan.push({ pts: rect(0, vf, w, vf + T) }); M.lamps = [z1 - 32, z0 + 32].map((z) => ({ u: w / 2, v: vf - 25, z, part: 0.5, gain: 1, ns: true })); /* la lumière part de la bande LED, pas du milieu du miroir */
+    },
     /* applique MUSIK : barre chromée contre le mur (v = d), 4 douilles et 4 ampoules globe opalines devant ; horizontale au-dessus d'un miroir ou verticale à côté */
     musik: (w, d, M, it, sh) => {
       const V = it.ori === 'v', zc = PL.wallLampZ(sh, it.az0), CH = '#aeb3b9', BD = 37, L = 600, vc = d - 99, uc = w / 2, pos = [0, 1, 2, 3].map((k) => -L / 2 + (L * (k + 0.5)) / 4);
@@ -8061,11 +8076,11 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     { const it = lib(s); if (it && it.m === 'tv') { h += tvHTML(s, it); if (PL.tvWall(s)) return h; } }
     if (K.canPut(s)) {
       const p = K.support(s), q = p && K.deck(s); const sups = App.shapesOn(s.floor).filter((x) => x !== s && K.isSupport(x));
-      h += `<h3>Posée</h3><p>${q ? `Sur <b>${esc((p.name || 'support').replace(/ \(.*\)$/, ''))}</b>, ${esc(q.name)} à <b>${fmt(q.z)} cm</b> du sol · machine haute de ${fmt(K.height(s))} cm. ${K.fitText(s)}` : `Au sol (haute de ${fmt(K.height(s))} cm).`}</p>`;
+      h += `<h3>Posée</h3><p>${q ? `Sur <b>${esc((p.name || 'support').replace(/ \(.*\)$/, ''))}</b>, ${esc(q.name)} à <b>${fmt(q.z)} cm</b> du sol · hauteur ${fmt(K.height(s))} cm. ${K.fitText(s)}` : `Au sol (haute de ${fmt(K.height(s))} cm).`}</p>`;
       if (p) { const D = K.decks(p); if (D.length > 1) h += `<div class="chips">${D.map((o) => `<button data-a="stdeck" data-v="${o.k}" aria-pressed="${o.k === q.k}">${esc(o.name)} · ${fmt(o.z)}</button>`).join('')}</div>`; }
       if (p && p.lib === 'pied') h += `<div class="row"><button class="btn sm" data-a="stsel" data-v="${p.id}">Régler le pied (oreille à ${PL.earHeight(p)} cm)</button></div>`;
       if ((lib(s) || {}).g && lib(s).g.spk && !lib(s).low && !(p && p.lib === 'pied')) h += `<div class="row"><button class="btn sm primary" data-a="stpied">Mettre sur un pied (tweeter à hauteur d'oreille)</button></div>`;
-      h += `<div class="row" style="flex-wrap:wrap">${sups.filter((x) => !p || x.id !== p.id).map((x) => `<button class="btn sm" data-a="ston" data-v="${x.id}">Poser sur ${esc((x.name || 'support').replace(/ \(.*\)$/, ''))}</button>`).join('')}${p ? '<button class="btn sm ghost" data-a="stfloor">Poser au sol</button>' : ''}</div><p class="hint2">Glissez la machine sur le stand ou le bureau : elle se pose sur l'étage le plus proche et suit le support quand il bouge.</p>`;
+      h += `<div class="row" style="flex-wrap:wrap">${sups.filter((x) => !p || x.id !== p.id).map((x) => `<button class="btn sm" data-a="ston" data-v="${x.id}">Poser sur ${esc((x.name || 'support').replace(/ \(.*\)$/, ''))}</button>`).join('')}${p ? '<button class="btn sm ghost" data-a="stfloor">Poser au sol</button>' : ''}</div><p class="hint2">Glissez-le sur un meuble, un stand ou un bureau : il se pose sur l'étage le plus proche et suit le support quand il bouge.</p>`;
       return h;
     }
     if (s.lib === 'jaspers') { const T = PL.jaspersTiers(s); h += `<h3>Étages (hauteur du plateau)</h3>${T.map((v, i) => `<div class="field"><label>Étage ${i + 1}${i === 0 ? ' (bras 60 cm)' : ' (bras 40 cm)'}</label><div class="unit"><input data-c="tier" data-i="${i}" inputmode="decimal" value="${v}"><span>cm</span></div></div>`).join('')}<p class="hint2">Réglables et inclinables sur le vrai stand ; 22 cm entre deux étages laissent environ 19 cm libres sous les bras du dessus.</p>`; }
@@ -8090,11 +8105,13 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (it && it.m === 'riga') { const c = PL.rigaCfg(s), on = { col: c.col, tap: c.tap }, ch = (k, L) => `<div class="chips sm">${L.map((x) => `<button data-a="riga" data-v="${k}:${x[0]}" aria-pressed="${on[k] === x[0]}">${x[2] ? `<span class="ik-sw" style="background:${x[2]}"></span>` : ''}${x[1]}</button>`).join('')}</div>`;
         h += `<h3>Évier Riga</h3>${ch('col', PL.RIGA.col)}${ch('tap', PL.RIGA.tap)}<p class="hint2">78 × 50 cm, bac de 74 × 39 cm et 20 cm de profondeur, plage arrière avec 5 emplacements de robinetterie (celui du milieu est percé). Posé sur le meuble sous-évier de 80, son rebord de 19 mm arrive au niveau du plan de travail voisin. Le mitigeur n'est pas fourni avec l'évier : il est dessiné pour l'aperçu.</p>`; }
       if (it && it.m === 'lightess') { const c = PL.lightessCfg(s); h += `<h3>Finition</h3><div class="chips sm">${PL.LIGHTESS.map((x) => `<button data-a="lgt" data-v="${x[0]}" aria-pressed="${c === x[0]}"><span class="ik-sw" style="background:linear-gradient(135deg, ${x[2]} 50%, ${x[3]} 50%)"></span>${x[1]}</button>`).join('')}</div>`; }
-      if (it && (it.m === 'cassian' || it.m === 'lightess' || it.m === 'musik')) { const zc = PL.wallLampZ(s, it.az0), WZ = it.wlz || [65, 65], su = App.fps && App.fps.stepUnder ? App.fps.stepUnder(s) : null, mk = !!(su && s.azRef === 'marche');
+      if (it && it.m === 'mirled' && !it.mur) h += `<h3>Miroir LED posé</h3><p class="hint2">58 × 46 cm sur un pied de 12 cm de profondeur. Posez-le sur une table, une commode ou un meuble : il se met sur le dessus. Le modèle à fixer au mur est aussi dans le catalogue. Il se branche en USB : prévoyez une prise à proximité.</p>`;
+      if (it && (it.m === 'cassian' || it.m === 'lightess' || it.m === 'musik' || (it.m === 'mirled' && it.mur))) { const zc = PL.wallLampZ(s, it.az0), WZ = it.wlz || [65, 65], su = App.fps && App.fps.stepUnder ? App.fps.stepUnder(s) : null, mk = !!(su && s.azRef === 'marche');
         h += `<h3>Hauteur de l'applique</h3>`;
         if (su) h += `<div class="chips sm">${[['sol', 'Depuis le sol'], ['marche', 'Depuis les marches']].map(([v, l]) => `<button data-a="azref" data-v="${v}" aria-pressed="${(v === 'marche') === mk}">${l}</button>`).join('')}</div>`;
-        h += `<div class="field"><label>${mk ? 'Centre au-dessus de la marche' : 'Centre au-dessus du sol'}</label><div class="unit"><input data-c="az" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${(mk ? [170, 180, 190, 200, 210, 220] : it.m === 'musik' ? (it.ori === 'v' ? [140, 150, 160, 170] : [180, 190, 200, 210, 220]) : it.az0 ? [110, 120, 130, 140, 150, 160] : [150, 160, 170, 175, 180, 190, 200]).map((v) => `<button data-a="azq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>`;
+        h += `<div class="field"><label>${mk ? 'Centre au-dessus de la marche' : 'Centre au-dessus du sol'}</label><div class="unit"><input data-c="az" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${(mk ? [170, 180, 190, 200, 210, 220] : it.m === 'mirled' ? [130, 140, 150, 160, 170] : it.m === 'musik' ? (it.ori === 'v' ? [140, 150, 160, 170] : [180, 190, 200, 210, 220]) : it.az0 ? [110, 120, 130, 140, 150, 160] : [150, 160, 170, 175, 180, 190, 200]).map((v) => `<button data-a="azq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>`;
         if (mk) { const zs = Math.round(su.z / 10), tot = zc + su.z; h += `<p class="hint2">Contre l'escalier, au droit de la marche ${su.k + 1} sur ${su.n} en partant du bas (dessus à ${fmt(Math.abs(su.z))} cm ${su.down ? 'sous le' : 'au-dessus du'} sol de l'étage). Centre de l'applique à ${fmt(tot)} cm ${tot < 0 ? 'sous le' : 'au-dessus du'} sol de l'étage${zs > 0 && tot > (S.p.floors.find((f) => f.id === s.floor) || {}).ceiling * 10 ? ', dans la trémie' : ''}. Elle suit la marche si vous la faites glisser le long du mur. Dans un escalier, on la pose souvent entre 180 et 200 cm au-dessus des marches.</p>`; }
+        else if (it.m === 'mirled') h += `<p class="hint2">Hauteur du centre du miroir : haut à ${fmt(zc + WZ[0])} cm, bas à ${fmt(zc - WZ[1])} cm. Au-dessus d'une coiffeuse ou d'un plan de travail, on place souvent le centre vers 140 à 160 cm, à hauteur du visage. Il se branche en USB : prévoyez une prise à proximité.</p>`;
         else if (it.m === 'musik') h += `<p class="hint2">Hauteur du centre de la barre : haut à ${fmt(zc + WZ[0])} cm, bas à ${fmt(zc - WZ[1])} cm. ${it.ori === 'v' ? 'En vertical, on en pose une de chaque côté du miroir, le centre vers 160 cm, à hauteur du visage.' : 'Au-dessus d\'un miroir, on la pose souvent vers 190 à 200 cm, juste au-dessus du haut du miroir.'} Elle est classée IP21 : en salle de bain, gardez-la hors des volumes de la douche et de la baignoire (à plus de 60 cm). 4 ampoules E14 globe à acheter à part (IKEA conseille SOLHETTA, 470 lm chacune).</p>`;
         else h += `<p class="hint2">${it.az0 ? 'Hauteur du centre de la platine. ' : ''}Haut à ${fmt(zc + WZ[0])} cm, bas à ${fmt(zc - WZ[1])} cm. ${it.az0 ? 'Au-dessus d\'une tête de lit, on la pose souvent vers 120 à 140 cm du sol, pour lire sans avoir l\'ampoule dans les yeux.' : 'On pose souvent une applique entre 160 et 180 cm (plus bas à côté d\'un lit, vers 120 à 140).'}${su ? ' Elle est contre l\'escalier : « Depuis les marches » mesure la hauteur depuis la marche en dessous.' : ''}</p>`; }
       if (it && it.m === 'stefania') { const f = frame(s), D = f ? Math.round(Math.min(f.w, f.d) / 10) : it.w, n = PL.stefN(D * 10);
@@ -8119,7 +8136,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
           + `<div class="field"><label>Chaleur · ${q.k} K, ${kn}</label><input type="range" min="2200" max="6500" step="100" value="${q.k}" data-c="lk" aria-label="Température de couleur"></div>`
           + `<div class="chips sm">${[[2700, '2700 K'], [3000, '3000 K'], [4000, '4000 K'], [5000, '5000 K'], [6500, '6500 K']].map(([v, l]) => `<button data-a="lkq" data-v="${v}" aria-pressed="${q.k === v}">${l}</button>`).join('')}</div>`
           + `<div class="field"><label>Intensité · ${q.i} %</label><input type="range" min="5" max="100" step="5" value="${q.i}" data-c="li" aria-label="Intensité"></div>`
-          + `<p class="hint2">Environ ${Math.round((lm * q.i) / 100)} lumens${it.m === 'pendel3' || it.m === 'mir' ? '' : ' (ampoule au choix, non fournie)'}. On voit la lumière dans la visite 3D en mode Rendu : le bouton Lumières y règle aussi le moment de la journée.</p>`; }
+          + `<p class="hint2">Environ ${Math.round((lm * q.i) / 100)} lumens${it.m === 'pendel3' || it.m === 'mir' ? '' : it.m === 'mirled' ? ' (estimés : la fiche ne les donne pas)' : ' (ampoule au choix, non fournie)'}. On voit la lumière dans la visite 3D en mode Rendu : le bouton Lumières y règle aussi le moment de la journée.</p>`; }
       if (it && it.m === 'billy') { const f = frame(s), c = PL.billyCfg(it, s, f ? f.w : it.w * 10), Wt = c.mods.reduce((a, m) => a + m.w, 0), dr = PL.billyDoors(c);
         h += `<h3>${esc(PL.billyName(c).replace(' (IKEA)', ''))}</h3><div class="chips">${[106, 202].map((v) => `<button data-a="byh" data-v="${v}" aria-pressed="${c.h === v}">${v} cm</button>`).join('')}${c.h === 202 ? `<button data-a="bytop" data-v="${c.top ? 0 : 1}" aria-pressed="${c.top}">Surmeuble + 35</button>` : ''}</div>`
           + `<div class="chips sm">${PL.BILLY_COL.map(([v, l]) => `<button data-a="bycol" data-v="${v}" aria-pressed="${c.col === v}">${l}</button>`).join('')}</div>`
@@ -9797,6 +9814,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'trep') return hexLin(PL.TREP.find((x) => x[0] === PL.trepCfg(s).col)[2]);
     if (it.m === 'pana') return hexLin(PL.PANA.find((x) => x[0] === PL.panaCfg(s).col)[2]);
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
+    if (it.m === 'mirled') return hexLin('#f4f4f2');
     if (it.m === 'musik') return hexLin('#aeb3b9');
     if (it.m === 'lastare') return hexLin(PL.LAST.col.find((x) => x[0] === PL.lastCfg(s, it).col)[2]);
     if (it.m === 'lastbanc' || it.m === 'lasttable' || it.m === 'lastcombo') return hexLin('#f3f2ee');

@@ -46,6 +46,9 @@
     F('besta', 'Rangement', 'Meuble TV Bestå 180 × 42 (IKEA)', 180, 42, { short: 'Bestå', m: 'besta', ref: 'H 39 · 3 façades de 60 cm, ouverture par pression' }),
     // miroirs muraux (cotes IKEA ; ronds génériques) : hauteur de pose et sens réglables dans la fiche
     // miroirs muraux génériques : carrés, rectangulaires (debout ou couchés), ronds ; largeur dans Dimensions, hauteur dans la fiche
+    // amazon.fr : miroir de maquillage LED 58 × 46 × 2 cm, cadre blanc, bande LED 3 couleurs réglable, loupe x10, ports USB et USB-C, pied de 12 cm ou fixation murale
+    F('mirled', 'Miroirs', 'Miroir de maquillage LED 58 × 46, posé sur son pied (blanc)', 58, 12, { short: 'Miroir LED', m: 'mirled', put: true, lum: { lm: 600 }, ref: '58 × 46 × 2 cm · pied 12 cm · LED 3 couleurs à intensité réglable · loupe x10 · USB et USB-C' }),
+    F('mirled-mur', 'Miroirs', 'Miroir de maquillage LED 58 × 46, fixé au mur (blanc)', 58, 2, { short: 'Miroir LED', m: 'mirled', mur: true, ceil: true, az0: 150, wlz: [230, 230], lum: { lm: 600 }, ref: '58 × 46 × 2 cm · LED 3 couleurs à intensité réglable · loupe x10 · USB et USB-C' }),
     F('mircar50', 'Miroirs', 'Miroir carré 50 × 50', 50, 3, { short: 'Miroir carré', m: 'mir', mi: { H: 50, shape: 'rect', fr: 20 } }),
     F('mircar60', 'Miroirs', 'Miroir carré 60 × 60', 60, 3, { short: 'Miroir carré', m: 'mir', mi: { H: 60, shape: 'rect', fr: 20 } }),
     F('mircar70', 'Miroirs', 'Miroir carré 70 × 70', 70, 3, { short: 'Miroir carré', m: 'mir', mi: { H: 70, shape: 'rect', fr: 20 } }),
@@ -373,7 +376,7 @@
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
     lastare: (w, d, M, it, sh) => { /* IKEA LASTARE : caisson blanc sur petits pieds, façades pleines (blanc, bleu, jaune), surmeuble de 36 cm, aménagement ALTARLIDEN */
       const c = PL.lastCfg(sh, it), WH = '#f3f2ee', BK = '#e9e8e3', FC = PL.LAST.col.find((x) => x[0] === c.col)[2], t = 18, ft = 10, top = c.ty === 'tiroirs' ? 1000 : ft + c.h * 10, DT = 18, F = c.ty === 'portes' ? DT : 0, zS = c.sur ? top + 360 : top;
-      M.h = zS; M.outline = rect(0, 0, w, d);
+      M.h = zS; M.outline = rect(0, 0, w, d); M.decks = [{ pts: rect(0, 0, w, d), z: zS, name: 'dessus', top: true }];
       if (c.ty !== 'tiroirs') for (const [u, v] of [[30, F + 30], [w - 30, F + 30], [30, d - 30], [w - 30, d - 30]]) M.solids.push({ pts: ell(u, v, 12, 12, 10), z0: 0, z1: ft, col: '#d8d8d4', round: true }); /* pieds réglables */
       const box = (z0, z1) => M.solids.push({ pts: rect(0, F, t, d), z0, z1, col: WH }, { pts: rect(w - t, F, w, d), z0, z1, col: WH }, { pts: rect(t, F, w - t, d), z0, z1: z0 + t, col: WH }, { pts: rect(t, F, w - t, d), z0: z1 - t, z1, col: WH }, { pts: rect(t, d - 4, w - t, d), z0: z0 + t, z1: z1 - t, col: BK });
       if (c.ty === 'tiroirs') M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: top, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: top, col: WH }, { pts: rect(t, 0, w - t, d), z0: top - t, z1: top, col: WH }, { pts: rect(t, 26, w - t, 44), z0: 0, z1: 62, col: WH }, { pts: rect(t, 26, w - t, d), z0: 62, z1: 76, col: WH }, { pts: rect(t, d - 4, w - t, d), z0: 76, z1: top - t, col: BK }); /* commode : joues jusqu'au sol, socle en retrait */
@@ -402,14 +405,15 @@
       const c = PL.lastComboCfg(sh), Wc = Math.min(w - 200, c.wc * 10), Wo = w - Wc, parts = [[Wc, { ty: 'tiroirs', col: c.col, poignee: c.poignee }], [Wo, { ty: 'ouvert', h: 100, am: c.am }]]; if (c.cote === 'g') parts.reverse();
       let du = 0; M.h = 1010; M.outline = rect(0, 0, w, d);
       for (const [cw, cfg] of parts) { const M2 = { plan: [], solids: [], lines: [], slabs: [], doors: null }; MODELS.lastare(cw, d, M2, { ty: cfg.ty, H: 100 }, { last: cfg });
-        const sh2 = (pts) => pts.map(([u, v]) => [u + du, v]); for (const q of M2.solids) M.solids.push(Object.assign({}, q, { pts: sh2(q.pts), holes: q.holes ? q.holes.map(sh2) : q.holes })); for (const l of M2.lines) M.lines.push(l.map(([u, v, z]) => [u + du, v, z])); for (const q of M2.plan) M.plan.push(Object.assign({}, q, { pts: sh2(q.pts) })); du += cw; }
+        const sh2 = (pts) => pts.map(([u, v]) => [u + du, v]); for (const q of M2.solids) M.solids.push(Object.assign({}, q, { pts: sh2(q.pts), holes: q.holes ? q.holes.map(sh2) : q.holes })); for (const l of M2.lines) M.lines.push(l.map(([u, v, z]) => [u + du, v, z])); for (const q of M2.plan) M.plan.push(Object.assign({}, q, { pts: sh2(q.pts) }));
+        for (const q of M2.decks || []) (M.decks = M.decks || []).push(Object.assign({}, q, { pts: sh2(q.pts), name: cfg.ty === 'tiroirs' ? 'commode' : 'étagère' })); du += cw; }
     },
     lastbanc: (w, d, M) => { const WH = '#f3f2ee', t = 18, H = 480; M.h = H; /* banc LASTARE : deux joues, plateau, traverse arrière */
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H - t, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H - t, col: WH }, { pts: rect(0, 0, w, d), z0: H - t, z1: H, col: WH }, { pts: rect(t, d - t, w - t, d), z0: H - 120, z1: H - t, col: WH });
-      M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
+      M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'assise', top: true }]; M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
     lasttable: (w, d, M) => { const WH = '#f3f2ee', t = 18, H = 740; M.h = H; /* table LASTARE : joues, plateau, fond et bandeau avant */
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H - t, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H - t, col: WH }, { pts: rect(0, 0, w, d), z0: H - t, z1: H, col: WH }, { pts: rect(t, d - t, w - t, d), z0: 300, z1: H - t, col: WH }, { pts: rect(t, 20, w - t, 20 + t), z0: H - 110, z1: H - t, col: WH });
-      M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
+      M.decks = [{ pts: rect(0, 0, w, d), z: H, name: 'plateau', top: true }]; M.plan.push({ pts: rect(t, 0, w - t, d - t), dash: true }); },
     pax150b: (w, d, M, it, sh) => { /* PAX 150 à portes battantes : un caisson de 100 (2 portes) et un de 50 (1 porte), chacun avec son aménagement */
       const c = PL.pax150bCfg(sh), W1 = w * 2 / 3, W2 = w - W1, left100 = c.ord !== '50g'; M.h = c.h === 201 ? 2012 : 2364; M.outline = rect(0, 0, w, d); M.doors = [];
       for (const [cw, du, am, ch] of left100 ? [[W1, 0, c.am100, 'g'], [W2, W1, c.am50, c.ch]] : [[W2, 0, c.am50, c.ch], [W1, W2, c.am100, 'g']]) {
@@ -538,6 +542,17 @@
     dryer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'aeg'),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
+    /* miroir de maquillage LED : panneau blanc de 2 cm, bande LED autour du miroir, loupe ronde en haut à droite ; posé sur un pied de 12 cm ou fixé au mur */
+    mirled: (w, d, M, it, sh) => {
+      const mur = !!it.mur, H = 460, T = 20, z0 = mur ? PL.wallLampZ(sh, it.az0) - H / 2 : 20, vf = mur ? Math.max(0, d - T) : Math.min(d - T - 25, 70), WH = '#f4f4f2', z1 = z0 + H, LW = '#f8f6f0';
+      M.dash = true; M.h = z1; M.fill = !mur;
+      if (!mur) M.solids.push({ pts: rrect(8, 0, w - 8, d, 12), z0: 0, z1: 20, col: WH, round: true }); /* pied */
+      M.slabs.push({ face: rrect(0, z0, w, z1, 30), v0: vf, v1: vf + T, round: true, col: WH }, { face: rect(44, z0 + 44, w - 44, z1 - 44), v0: vf - 3, v1: vf, mat: 'mirror' });
+      M.glow.push({ pts: rect(24, vf - 2, w - 24, vf), z0: z1 - 40, z1: z1 - 24, col: LW, k: 1.5 }, { pts: rect(24, vf - 2, w - 24, vf), z0: z0 + 24, z1: z0 + 40, col: LW, k: 1.5 }, { pts: rect(24, vf - 2, 40, vf), z0: z0 + 40, z1: z1 - 40, col: LW, k: 1.5 }, { pts: rect(w - 40, vf - 2, w - 24, vf), z0: z0 + 40, z1: z1 - 40, col: LW, k: 1.5 }); /* bande LED */
+      const lu = w - 44 - 95, lz = z1 - 44 - 80; M.slabs.push({ face: ell(lu, lz, 46, 46, 28), v0: vf - 8, v1: vf - 3, round: true, col: WH }, { face: ell(lu, lz, 40, 40, 28), v0: vf - 10, v1: vf - 8, round: true, mat: 'mirror' }); /* loupe x10 */
+      for (const k of [-1, 0, 1]) M.lines.push([[w / 2 + k * 22 - 4, vf - 4, z0 + 60], [w / 2 + k * 22 + 4, vf - 4, z0 + 60]]); /* touches tactiles */
+      M.plan.push({ pts: rect(0, vf, w, vf + T) }); M.lamps = [z1 - 32, z0 + 32].map((z) => ({ u: w / 2, v: vf - 25, z, part: 0.5, gain: 1, ns: true })); /* la lumière part de la bande LED, pas du milieu du miroir */
+    },
     /* applique MUSIK : barre chromée contre le mur (v = d), 4 douilles et 4 ampoules globe opalines devant ; horizontale au-dessus d'un miroir ou verticale à côté */
     musik: (w, d, M, it, sh) => {
       const V = it.ori === 'v', zc = PL.wallLampZ(sh, it.az0), CH = '#aeb3b9', BD = 37, L = 600, vc = d - 99, uc = w / 2, pos = [0, 1, 2, 3].map((k) => -L / 2 + (L * (k + 0.5)) / 4);
