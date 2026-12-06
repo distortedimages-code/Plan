@@ -20,6 +20,7 @@
     F('walia-ch', 'Chevets', 'Table de chevet Walia 55 × 40, chêne et verre (Sklum)', 55, 40, { short: 'Walia', m: 'walia', ref: 'H 48 · porte vitrée 37 × 39 · étagère intérieure · socle en retrait 47 × 32 × 6' }),
     F('paxk50', 'Rangement', 'PAX caisson 50 × 58 avec porte (IKEA)', 50, 60, { short: 'PAX 50', m: 'paxk', ref: 'caisson 201 ou 236 cm · aménagement KOMPLEMENT au choix · porte qui s\'ouvre en 3D' }),
     F('paxk75', 'Rangement', 'PAX caisson 75 × 58, ouvert (IKEA)', 75, 60, { short: 'PAX 75', m: 'paxk', ref: 'caisson 201 ou 236 cm · sans porte battante (portes coulissantes ou ouvert)' }),
+    F('pax150', 'Rangement', 'PAX 150 × 66 : 2 caissons 75 et portes coulissantes (IKEA)', 150, 66, { short: 'PAX 150', m: 'pax150', ref: '2 caissons PAX 75 × 58 · paire de portes coulissantes 150 (8 cm de rails) · aménagement au choix pour chaque caisson · portes qui coulissent en 3D' }),
     F('paxk100', 'Rangement', 'PAX caisson 100 × 58 avec 2 portes (IKEA)', 100, 60, { short: 'PAX 100', m: 'paxk', ref: 'caisson 201 ou 236 cm · aménagement KOMPLEMENT au choix · portes qui s\'ouvrent en 3D' }),
     F('pax50', 'Rangement', 'Armoire 50 (type Pax)', 50, 58), F('pax100', 'Rangement', 'Armoire 100 (type Pax)', 100, 58), F('pax150', 'Rangement', 'Armoire 150 (type Pax)', 150, 58),
     F('pax200', 'Rangement', 'Dressing 200 (type Pax)', 200, 58), F('dressingL', 'Rangement', 'Dressing d\'angle', 150, 150, { shape: 'L', t: 58 }),
@@ -355,6 +356,23 @@
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh, it),
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
+    pax150: (w, d, M, it, sh) => { /* PAX 150 : deux caissons 75 côte à côte, aménagement propre à chacun, paire de portes coulissantes sur rails (8 cm) qui coulissent l'une devant l'autre en visite */
+      const c = PL.pax150Cfg(sh), RD = c.porte === 'sans' ? 0 : 80, cw = w / 2, H = c.h === 201 ? 2012 : 2364; M.h = H; M.outline = rect(0, 0, w, d);
+      for (const [k, am] of [[0, c.amG], [1, c.amD]]) { const M2 = { plan: [], solids: [], lines: [], slabs: [] }, du = k * cw, dv = RD - 20; paxFrame(cw, d - RD + 20, M2, { pax: { h: c.h, col: c.col, am, porte: 'sans' } }, null);
+        const sh2 = (pts) => pts.map(([u, v]) => [u + du, v + dv]); for (const q of M2.solids) M.solids.push(Object.assign({}, q, { pts: sh2(q.pts) })); for (const l of M2.lines) M.lines.push(l.map(([u, v, z]) => [u + du, v + dv, z])); for (const q of M2.plan) M.plan.push(Object.assign({}, q, { pts: sh2(q.pts) })); }
+      if (c.porte === 'sans') return;
+      const PR = PL.PAX150.prof.find((x) => x[0] === c.prof)[2], PC = c.porte === 'auli' ? '#cfd8dc' : PL.PAX150.pan.find((x) => x[0] === c.pan)[2], L = cw + 15, zd0 = 15, zd1 = H - 45;
+      M.solids.push({ pts: rect(0, 4, w, 76), z0: 0, z1: zd0, col: PR }, { pts: rect(0, 0, w, RD), z0: zd1, z1: H, col: PR }); /* rails bas et haut */
+      const door = (a, v0, v1) => { const b = a + L, out = [], P = (pts, z0, z1, col) => out.push({ pts, z0, z1, col }), za0 = zd0 + 45, za1 = zd1 - 30, n = 4, ph = (za1 - za0 - (n - 1) * 10) / n;
+        P(rect(a, v0, a + 28, v1), zd0, zd1, PR); P(rect(b - 28, v0, b, v1), zd0, zd1, PR); P(rect(a + 28, v0, b - 28, v1), zd0, za0, PR); P(rect(a + 28, v0, b - 28, v1), za1, zd1, PR);
+        for (let k = 0; k < n; k++) { const z = za0 + k * (ph + 10); P(rect(a + 28, v0 + 7, b - 28, v1 - 7), z, z + ph, PC); if (k < n - 1) P(rect(a + 28, v0 + 4, b - 28, v1 - 4), z + ph, z + ph + 10, PR); } /* 4 panneaux dans le cadre */
+        return out; };
+      M.rack = [];
+      for (const [g, a0, a1, v0] of [[1, 0, w - L, 8], [2, w - L, 0, 42]]) { /* porte avant à gauche, porte arrière à droite ; ouverte, chacune passe devant ou derrière l'autre */
+        const fix = door(a0, v0, v0 + 23); for (const q of fix) q.rk = true; M.solids.push(...fix);
+        M.rack.push({ grp: g, pivot: [a1, v0], off: [a0 - a1, 0, 0], solids: door(a1, v0, v0 + 23) }); }
+      M.plan.push({ pts: rect(0, 8, L, 31) }, { pts: rect(w - L, 42, w, 65) }, { pts: [[0, 76], [w, 76]], open: true, dash: true });
+    },
     haier: (w, d, M, it, sh) => freezerHaier(w, d, M, sh),
     valberg: (w, d, M, it, sh) => freezerValberg(w, d, M, sh),
     romo: (w, d, M, it, sh) => romoStation(w, d, M, sh),
@@ -991,6 +1009,8 @@
     const top = zT - 330 - 16; /* tablette haute : 33 cm de rangement au-dessus */
     if (c.am === 'penderie') { shelf(top); rail(top - 60); shelf(z0 + 300); }
     else if (c.am === 'tiroirs') { const zt = drawers(c.h === 201 ? 3 : 4); shelf(zt + 10); shelf(top); rail(top - 60); }
+    else if (c.am === 'double') { const mid = z0 + (top - z0) / 2 + 40; shelf(top); rail(top - 60); shelf(mid); rail(mid - 60); } /* deux tringles superposées */
+    else if (c.am === 'tiretag') { const zt = drawers(c.h === 201 ? 2 : 3), n = c.h === 201 ? 3 : 4, step = (zT - zt) / (n + 1); for (let k = 1; k <= n; k++) shelf(zt + step * k - 8); }
     else { const n = c.h === 201 ? 5 : 6, step = (zT - z0) / (n + 1); for (let k = 1; k <= n; k++) shelf(z0 + step * k - 8); }
     M.plan.push({ pts: rect(t, F, w - t, d - 8) });
     if (doors) {
@@ -1684,7 +1704,11 @@
   PL.BRISTOL = { fin: [['or', 'Or brossé', '#c6a467'], ['noir', 'Noir mat', '#262628'], ['gris', 'Gris brossé', '#a3a6a9']], verre: [['clair', 'Transparent', '#e2ecec'], ['fume', 'Gris fumé', '#6b7072']] };
   PL.bristolCfg = (sh) => { const t = (sh && sh.bri) || {}; return { fin: PL.BRISTOL.fin.some((x) => x[0] === t.fin) ? t.fin : 'or', verre: PL.BRISTOL.verre.some((x) => x[0] === t.verre) ? t.verre : 'clair' }; };
   PL.PAX = { col: [['blanc', 'Blanc', '#f1f0ec'], ['chene', 'Effet chêne blanchi', '#dccdb3'], ['gris', 'Gris foncé', '#55585b'], ['beige', 'Gris-beige', '#b7ad9e']], h: [[236, '236,4 cm'], [201, '201,2 cm']],
-    am: [['penderie', 'Penderie'], ['tiroirs', 'Tiroirs + penderie'], ['etageres', 'Étagères']], porte: [['forsand', 'FORSAND lisse'], ['bergsbo', 'BERGSBO à cadre'], ['auli', 'AULI miroir'], ['sans', 'Sans porte']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée (pousse-lâche)']] };
+    am: [['penderie', 'Penderie'], ['double', 'Double penderie'], ['tiroirs', 'Tiroirs + penderie'], ['tiretag', 'Tiroirs + étagères'], ['etageres', 'Étagères']], porte: [['forsand', 'FORSAND lisse'], ['bergsbo', 'BERGSBO à cadre'], ['auli', 'AULI miroir'], ['sans', 'Sans porte']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée (pousse-lâche)']] };
+  PL.paxAmHint = (am, h) => ({ penderie: 'Tablette haute, tringle pour manteaux et robes, tablette à chaussures en bas.', double: 'Deux tringles superposées sous une tablette haute, pour chemises, vestes et pantalons.', tiroirs: `${h === 201 ? 3 : 4} tiroirs à façade de 16 cm, tablette, puis tringle et tablette haute.`, tiretag: `${h === 201 ? 2 : 3} tiroirs, puis ${h === 201 ? 3 : 4} tablettes.`, etageres: `${h === 201 ? 5 : 6} tablettes réparties sur la hauteur.` })[am] || '';
+  PL.PAX150 = { porte: [['mehamn', 'MEHAMN panneaux'], ['auli', 'AULI miroir'], ['sans', 'Sans portes']], pan: [['blanc', 'Blanc', '#eeede8'], ['chene', 'Effet chêne', '#cbb18c'], ['noyer', 'Effet noyer', '#6b4a33'], ['gris', 'Gris foncé', '#4e5154'], ['bleu', 'Bleu', '#4f6478']], prof: [['alu', 'Aluminium', '#b9bdc0'], ['blanc', 'Blanc', '#f0efeb'], ['noir', 'Noir', '#2a2a2c']] };
+  PL.pax150Cfg = (sh) => { const t = (sh && sh.pax150) || {}, ok = (T, v, d0) => (T.some((x) => x[0] === v) ? v : d0);
+    return { h: +t.h === 201 ? 201 : 236, col: ok(PL.PAX.col, t.col, 'blanc'), amG: ok(PL.PAX.am, t.amG, 'penderie'), amD: ok(PL.PAX.am, t.amD, 'tiroirs'), porte: ok(PL.PAX150.porte, t.porte, 'mehamn'), pan: ok(PL.PAX150.pan, t.pan, 'blanc'), prof: ok(PL.PAX150.prof, t.prof, 'alu') }; };
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
   PL.paxCfg = (sh, it, w) => { const t = (sh && sh.pax) || {}, ok = (k, v, d0) => (PL.PAX[k].some((x) => x[0] === v) ? v : d0), W = w || (it ? it.w * 10 : 1000);
     return { h: +t.h === 201 ? 201 : 236, col: ok('col', t.col, 'blanc'), am: ok('am', t.am, W >= 900 ? 'tiroirs' : W >= 700 ? 'penderie' : 'etageres'), porte: ok('porte', t.porte, 'forsand'), poignee: ok('poignee', t.poignee, 'barre'), ch: t.ch === 'd' ? 'd' : 'g' }; };

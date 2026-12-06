@@ -738,6 +738,7 @@
       case 'ret': { const [k, val] = String(v).split(':'); App.mutate(() => { s.ret = Object.assign({}, s.ret, { [k]: +val }); }); break; }
       case 'etd': { const [k, val] = String(v).split(':'); App.mutate(() => { if (k === 'az') s.az = +val; else if (k === 'dep') s.deplie = val === '1'; else s.etd = Object.assign({}, s.etd, { [k]: val }); }); break; }
       case 'frz': { const [k, val] = String(v).split(':'); App.mutate(() => { s.frz = Object.assign({}, s.frz, { [k]: val }); }); break; }
+      case 'p150': { const [k, val] = String(v).split(':'); App.mutate(() => { s.pax150 = Object.assign({}, s.pax150, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'pax': { const [k, val] = String(v).split(':'); App.mutate(() => { s.pax = Object.assign({}, s.pax, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'etag': App.mutate(() => { s.etag = Object.assign({}, s.etag, { col: v }); }); break;
       case 'wash': { const [k, val] = String(v).split(':'); App.mutate(() => { s.wash = Object.assign({}, s.wash, { [k]: val }); }); break; }
