@@ -26,7 +26,10 @@
     F('last-p40', 'Rangement', 'LASTARE structure avec porte 40 × 42 × 201 (IKEA)', 40, 42, { short: 'LASTARE porte 40', m: 'lastare', H: 200, ty: 'portes', am: 'etageres', ref: 'largeur 40, 60 ou 80 · profondeur 42 ou 62 · aménagement ALTARLIDEN au choix' }),
     F('last-o80', 'Rangement', 'LASTARE structure ouverte 80 × 42 × 201 (IKEA)', 80, 42, { short: 'LASTARE ouvert 80', m: 'lastare', H: 200, ty: 'ouvert', am: 'etageres', ref: 'sans portes · tablettes, tringle ou corbeilles ALTARLIDEN' }),
     F('last-b80', 'Rangement', 'LASTARE bas avec portes 80 × 42 × 101 (IKEA)', 80, 42, { short: 'LASTARE bas 80', m: 'lastare', H: 100, ty: 'portes', am: 'etageres', ref: 'largeur 40, 60 ou 80 · tablette ou corbeilles' }),
-    F('last-c80', 'Rangement', 'LASTARE commode 4 tiroirs 80 × 42 × 101 (IKEA)', 80, 42, { short: 'LASTARE commode 80', m: 'lastare', H: 100, ty: 'tiroirs', ref: 'aussi en 40 et 60 de large' }),
+    F('last-c40', 'Rangement', 'LASTARE commode 4 tiroirs 40 × 42 × 100 (IKEA)', 40, 42, { short: 'LASTARE commode 40', m: 'lastare', H: 100, ty: 'tiroirs', ref: 'aussi en 60 et 80 de large · poignées au choix' }),
+    F('last-c60', 'Rangement', 'LASTARE commode 4 tiroirs 60 × 42 × 100 (IKEA)', 60, 42, { short: 'LASTARE commode 60', m: 'lastare', H: 100, ty: 'tiroirs', ref: 'aussi en 40 et 80 de large · poignées au choix' }),
+    F('last-c80', 'Rangement', 'LASTARE commode 4 tiroirs 80 × 42 × 100 (IKEA)', 80, 42, { short: 'LASTARE commode 80', m: 'lastare', H: 100, ty: 'tiroirs', ref: 'aussi en 40 et 60 de large · poignées au choix' }),
+    F('last-combo', 'Rangement', 'LASTARE commode 4 tiroirs + étagère ouverte 100 × 42 × 100 (IKEA)', 100, 42, { short: 'LASTARE commode + étagère', m: 'lastcombo', ref: 'commode 60 + structure ouverte 40 · largeurs, côté, aménagement et poignées au choix' }),
     F('last-banc', 'Rangement', 'LASTARE banc 90 × 42 × 48 (IKEA)', 90, 42, { short: 'LASTARE banc', m: 'lastbanc', ref: 'banc, petit bureau d\'enfant ou rangement en dessous' }),
     F('last-table', 'Rangement', 'LASTARE table 100 × 42 × 74 (IKEA)', 100, 42, { short: 'LASTARE table', m: 'lasttable', ref: 'bureau, table de loisirs créatifs ou coiffeuse' }),
     F('pax150b', 'Rangement', 'PAX 150 × 60 : caissons 100 + 50 et 3 portes battantes (IKEA)', 150, 60, { short: 'PAX 150 battantes', m: 'pax150b', ref: 'caissons PAX 100 et 50 × 58 · 3 portes de 49,5 cm · aménagement au choix pour chaque caisson · portes qui s\'ouvrent en 3D' }),
@@ -366,21 +369,23 @@
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
     lastare: (w, d, M, it, sh) => { /* IKEA LASTARE : caisson blanc sur petits pieds, façades pleines (blanc, bleu, jaune), surmeuble de 36 cm, aménagement ALTARLIDEN */
-      const c = PL.lastCfg(sh, it), WH = '#f3f2ee', BK = '#e9e8e3', FC = PL.LAST.col.find((x) => x[0] === c.col)[2], t = 18, ft = 10, top = ft + c.h * 10, DT = 18, F = c.ty === 'ouvert' ? 0 : DT, zS = c.sur ? top + 360 : top;
+      const c = PL.lastCfg(sh, it), WH = '#f3f2ee', BK = '#e9e8e3', FC = PL.LAST.col.find((x) => x[0] === c.col)[2], t = 18, ft = 10, top = c.ty === 'tiroirs' ? 1000 : ft + c.h * 10, DT = 18, F = c.ty === 'portes' ? DT : 0, zS = c.sur ? top + 360 : top;
       M.h = zS; M.outline = rect(0, 0, w, d);
-      for (const [u, v] of [[30, F + 30], [w - 30, F + 30], [30, d - 30], [w - 30, d - 30]]) M.solids.push({ pts: ell(u, v, 12, 12, 10), z0: 0, z1: ft, col: '#d8d8d4', round: true }); /* pieds réglables */
+      if (c.ty !== 'tiroirs') for (const [u, v] of [[30, F + 30], [w - 30, F + 30], [30, d - 30], [w - 30, d - 30]]) M.solids.push({ pts: ell(u, v, 12, 12, 10), z0: 0, z1: ft, col: '#d8d8d4', round: true }); /* pieds réglables */
       const box = (z0, z1) => M.solids.push({ pts: rect(0, F, t, d), z0, z1, col: WH }, { pts: rect(w - t, F, w, d), z0, z1, col: WH }, { pts: rect(t, F, w - t, d), z0, z1: z0 + t, col: WH }, { pts: rect(t, F, w - t, d), z0: z1 - t, z1, col: WH }, { pts: rect(t, d - 4, w - t, d), z0: z0 + t, z1: z1 - t, col: BK });
-      box(ft, top); if (c.sur) { box(top, zS); M.solids.push({ pts: rect(t + 2, F + 10, w - t - 2, d - 6), z0: top + 170, z1: top + 186, col: WH }); }
+      if (c.ty === 'tiroirs') M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: top, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: top, col: WH }, { pts: rect(t, 0, w - t, d), z0: top - t, z1: top, col: WH }, { pts: rect(t, 26, w - t, 44), z0: 0, z1: 62, col: WH }, { pts: rect(t, 26, w - t, d), z0: 62, z1: 76, col: WH }, { pts: rect(t, d - 4, w - t, d), z0: 76, z1: top - t, col: BK }); /* commode : joues jusqu'au sol, socle en retrait */
+      else box(ft, top); if (c.sur) { box(top, zS); M.solids.push({ pts: rect(t + 2, F + 10, w - t - 2, d - 6), z0: top + 170, z1: top + 186, col: WH }); }
       const iz0 = ft + t, iz1 = top - t, sv0 = F + 10, sv1 = d - 6, shelf = (z) => M.solids.push({ pts: rect(t + 2, sv0, w - t - 2, sv1), z0: z, z1: z + 18, col: WH });
       const rod = (z) => M.solids.push({ pts: rect(t, (sv0 + sv1) / 2 - 12, w - t, (sv0 + sv1) / 2 + 12), z0: z - 12, z1: z + 12, col: '#dedfdc', round: true });
       const basket = (z, hb) => { const u0 = t + 8, u1 = w - t - 8, v0 = sv0 + 8, v1 = sv1 - 4; M.solids.push({ pts: rect(u0 - 6, v0 - 6, u1 + 6, v1), z0: z - 6, z1: z, col: '#cfd0cd' }, { pts: rect(u0, v0, u1, v1), holes: [rect(u0 + 5, v0 + 5, u1 - 5, v1 - 5)], z0: z, z1: z + 5, col: '#f0f0ee' }, { pts: rect(u0, v0, u1, v1), holes: [rect(u0 + 5, v0 + 5, u1 - 5, v1 - 5)], z0: z + hb - 8, z1: z + hb, col: '#f0f0ee' });
         for (let k = 1; k < 12; k++) { const u = u0 + ((u1 - u0) * k) / 12; M.lines.push([[u, v0, z], [u, v0, z + hb]]); } M.lines.push([[u0, v0, z], [u0, v0, z + hb]], [[u1, v0, z], [u1, v0, z + hb]]); }; /* corbeille en fil sur rails */
-      if (c.ty === 'tiroirs') { const g = 3, zh = (top - ft - 5 * g) / 4; for (let k = 0; k < 4; k++) { const z = ft + g + k * (zh + g); M.solids.push({ pts: rect(1, 0, w - 1, DT), z0: z, z1: z + zh, col: FC }, { pts: rect(t + 6, DT, w - t - 6, d - 30), z0: z + 20, z1: z + 24, col: WH }); PL.lastHandle(M, c.poignee, w / 2, z + zh - 40, 'h'); } }
+      if (c.ty === 'tiroirs') { const g = 3, za = 80, zb = top - t - 3, hd = (zb - za - 3 * g) / 3.7, hs = hd * 0.7; let z = za; /* 3 tiroirs profonds et 1 tiroir plat en haut, façades entre les joues */
+        for (let k = 0; k < 4; k++) { const zh = k === 3 ? hs : hd; M.solids.push({ pts: rect(t + 1.5, 0, w - t - 1.5, DT), z0: z, z1: z + zh, col: FC }, { pts: rect(t + 6, DT, w - t - 6, d - 30), z0: z + 20, z1: z + 24, col: WH }); PL.lastHandle(M, c.poignee, w / 2, z + zh); z += zh + g; } }
       else if (c.h === 200) {
         if (c.am === 'etageres') { for (let k = 1; k <= 4; k++) shelf(iz0 + ((iz1 - iz0) * k) / 5 - 9); }
         else if (c.am === 'penderie') { shelf(iz1 - 330); rod(iz1 - 390); shelf(iz0 + 300); }
         else { shelf(iz1 - 330); rod(iz1 - 390); basket(iz0 + 40, 160); basket(iz0 + 260, 160); }
-      } else if (c.am === 'etageres') shelf((iz0 + iz1) / 2 - 9); else if (c.am === 'penderie') rod(iz1 - 70); else { basket(iz0 + 30, 150); basket(iz0 + 230, 150); }
+      } else if (c.am === 'etageres') { shelf(iz0 + (iz1 - iz0) / 3 - 9); shelf(iz0 + (2 * (iz1 - iz0)) / 3 - 9); } else if (c.am === 'penderie') rod(iz1 - 70); else { basket(iz0 + 30, 150); basket(iz0 + 230, 150); }
       M.plan.push({ pts: rect(t, F, w - t, d - 4), dash: c.ty !== 'ouvert' });
       if (c.ty === 'portes') { M.doors = []; const n = w >= 550 ? 2 : 1, L = (w - (n + 1) * 2) / n;
         const leaves = (zd0, zd1, small) => { for (let k = 0; k < n; k++) { const side = n === 2 ? (k === 0 ? 'g' : 'd') : c.ch, u0 = 2 + k * (L + 2), u1 = u0 + L, ex = [], hz = small ? zd0 + 60 : Math.min(zd1 - 300, 1050);
@@ -389,6 +394,12 @@
             M.doors.push({ side, u0, u1, v: 0, th: DT, z0: zd0, z1: zd1, col: FC, ex });
             if (!small) { const hu = side === 'g' ? u0 : u1, sg = side === 'g' ? 1 : -1, arc = []; for (let j = 0; j <= 12; j++) { const a = (j / 12) * Math.PI / 2; arc.push([hu + sg * Math.cos(a) * L, -Math.sin(a) * L]); } M.plan.push({ pts: arc, open: true, dash: true }, { pts: [[hu, 0], [hu, -L]], open: true, dash: true }); } } };
         leaves(ft + 2, top - 2, false); if (c.sur) leaves(top + 2, zS - 2, true); M.plan.push({ pts: rect(2, 0, w - 2, DT) }); }
+    },
+    lastcombo: (w, d, M, it, sh) => { /* combinaison LASTARE : commode 4 tiroirs et structure ouverte de 100 cm côte à côte */
+      const c = PL.lastComboCfg(sh), Wc = Math.min(w - 200, c.wc * 10), Wo = w - Wc, parts = [[Wc, { ty: 'tiroirs', col: c.col, poignee: c.poignee }], [Wo, { ty: 'ouvert', h: 100, am: c.am }]]; if (c.cote === 'g') parts.reverse();
+      let du = 0; M.h = 1010; M.outline = rect(0, 0, w, d);
+      for (const [cw, cfg] of parts) { const M2 = { plan: [], solids: [], lines: [], slabs: [], doors: null }; MODELS.lastare(cw, d, M2, { ty: cfg.ty, H: 100 }, { last: cfg });
+        const sh2 = (pts) => pts.map(([u, v]) => [u + du, v]); for (const q of M2.solids) M.solids.push(Object.assign({}, q, { pts: sh2(q.pts), holes: q.holes ? q.holes.map(sh2) : q.holes })); for (const l of M2.lines) M.lines.push(l.map(([u, v, z]) => [u + du, v, z])); for (const q of M2.plan) M.plan.push(Object.assign({}, q, { pts: sh2(q.pts) })); du += cw; }
     },
     lastbanc: (w, d, M) => { const WH = '#f3f2ee', t = 18, H = 480; M.h = H; /* banc LASTARE : deux joues, plateau, traverse arrière */
       M.solids.push({ pts: rect(0, 0, t, d), z0: 0, z1: H - t, col: WH }, { pts: rect(w - t, 0, w, d), z0: 0, z1: H - t, col: WH }, { pts: rect(0, 0, w, d), z0: H - t, z1: H, col: WH }, { pts: rect(t, d - t, w - t, d), z0: H - 120, z1: H - t, col: WH });
@@ -1757,7 +1768,9 @@
   PL.LAST = { col: [['blanc', 'Blanc', '#f3f2ee'], ['bleu', 'Bleu', '#8eaed0'], ['jaune', 'Jaune', '#f0c63d']], ty: [['portes', 'Avec portes'], ['ouvert', 'Ouvert'], ['tiroirs', 'Commode 4 tiroirs']], am: [['etageres', 'Tablettes'], ['penderie', 'Tringle'], ['corbeilles', 'Corbeilles']], poignee: [['bouton', 'Bouton'], ['clip', 'Poignée à clipser'], ['sans', 'Sans']] };
   PL.lastCfg = (sh, it) => { const t = (sh && sh.last) || {}, ok = (T, v, d0) => (T.some((x) => x[0] === v) ? v : d0), ty = ok(PL.LAST.ty, t.ty, (it && it.ty) || 'portes'), h = ty === 'tiroirs' ? 100 : +(t.h || (it && it.H) || 200) === 100 ? 100 : 200;
     return { ty, h, sur: h === 200 && !!t.sur, am: ok(PL.LAST.am, t.am, (it && it.am) || (h === 200 ? 'penderie' : 'etageres')), col: ok(PL.LAST.col, t.col, 'blanc'), poignee: ok(PL.LAST.poignee, t.poignee, 'bouton'), ch: t.ch === 'd' ? 'd' : 'g' }; };
-  PL.lastHandle = (M, k, u, z, dir) => { if (k === 'bouton') M.solids.push({ pts: ell(u, -12, 10, 12, 10), z0: z - 10, z1: z + 10, col: '#e4e3de', round: true }); else if (k === 'clip') M.solids.push({ pts: rect(u - 40, -6, u + 40, 4), z0: z + 26, z1: z + 46, col: '#e4e3de' }); };
+  PL.lastComboCfg = (sh) => { const t = (sh && sh.lcombo) || {}, ok = (T, v, d0) => (T.some((x) => x[0] === v) ? v : d0);
+    return { wc: [40, 60, 80].includes(+t.wc) ? +t.wc : 60, cote: t.cote === 'g' ? 'g' : 'd', am: ok(PL.LAST.am, t.am, 'etageres'), col: ok(PL.LAST.col, t.col, 'blanc'), poignee: ok(PL.LAST.poignee, t.poignee, 'clip') }; };
+  PL.lastHandle = (M, k, u, zt) => { if (k === 'bouton') M.solids.push({ pts: ell(u, -12, 10, 12, 10), z0: zt - 60, z1: zt - 40, col: '#e4e3de', round: true }); else if (k === 'clip') M.solids.push({ pts: ell(u, -5, 30, 9, 14), z0: zt - 44, z1: zt + 4, col: '#e8e7e2', round: true }); }; /* bouton, ou poignée à clipser sur le chant haut */
   PL.pax150bCfg = (sh) => { const t = (sh && sh.pax150b) || {}, ok = (T, v, d0) => (T.some((x) => x[0] === v) ? v : d0), ord = t.ord === '50g' ? '50g' : '100g';
     return { h: +t.h === 201 ? 201 : 236, col: ok(PL.PAX.col, t.col, 'blanc'), ord, am100: ok(PL.PAX.am, t.am100, 'tiroirs'), am50: ok(PL.PAX.am, t.am50, 'penderie'), porte: ok(PL.PAX.porte, t.porte, 'forsand'), poignee: ok(PL.PAX.poignee, t.poignee, 'barre'), ch: t.ch === 'g' || t.ch === 'd' ? t.ch : ord === '50g' ? 'g' : 'd' }; };
   PL.pax150Cfg = (sh) => { const t = (sh && sh.pax150) || {}, ok = (T, v, d0) => (T.some((x) => x[0] === v) ? v : d0);
