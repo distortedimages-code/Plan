@@ -738,6 +738,9 @@
       case 'ret': { const [k, val] = String(v).split(':'); App.mutate(() => { s.ret = Object.assign({}, s.ret, { [k]: +val }); }); break; }
       case 'etd': { const [k, val] = String(v).split(':'); App.mutate(() => { if (k === 'az') s.az = +val; else if (k === 'dep') s.deplie = val === '1'; else s.etd = Object.assign({}, s.etd, { [k]: val }); }); break; }
       case 'frz': { const [k, val] = String(v).split(':'); App.mutate(() => { s.frz = Object.assign({}, s.frz, { [k]: val }); }); break; }
+      case 'last': { const [k, val] = String(v).split(':'); App.mutate(() => { s.last = Object.assign({}, s.last, { [k]: k === 'h' ? +val : k === 'sur' ? !!val : val }); }); break; }
+      case 'lastdim': { const [k, val] = String(v).split(':'), P = s.pts; if (!P || P.length !== 4) break; const u = G.norm(G.sub(P[1], P[0])), vv = G.norm(G.sub(P[3], P[0])), W = k === 'w' ? +val * 10 : G.dist(P[0], P[1]), D = k === 'd' ? +val * 10 : G.dist(P[0], P[3]), b0 = P[3], p0 = G.sub(b0, G.mul(vv, D)); /* le dos reste contre le mur */
+        App.mutate(() => { s.pts = [p0, G.add(p0, G.mul(u, W)), G.add(b0, G.mul(u, W)), b0]; s.locks = PL.solver.syncLocks(s.pts, s.locks); }); break; }
       case 'p150b': { const [k, val] = String(v).split(':'); App.mutate(() => { s.pax150b = Object.assign({}, s.pax150b, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'p150': { const [k, val] = String(v).split(':'); App.mutate(() => { s.pax150 = Object.assign({}, s.pax150, { [k]: k === 'h' ? +val : val }); }); break; }
       case 'pax': { const [k, val] = String(v).split(':'); App.mutate(() => { s.pax = Object.assign({}, s.pax, { [k]: k === 'h' ? +val : val }); }); break; }
