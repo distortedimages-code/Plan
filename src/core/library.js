@@ -67,6 +67,9 @@
     // suspension LED cuivre (étiquette Braun, mod. 4012248400685) : 3 abat-jour Ø 16 alignés sur 72 cm, 2 m au plus du plafond au bas des abat-jour (Comfort Lift)
     F('susp3cuivre', 'Luminaires', 'Suspension LED 3 lumières cuivre 72 × 16', 72, 16, { short: 'Suspension', m: 'pendel3', ceil: true, lum: { lm: 1200 }, ref: 'mod. 4012248400685 · Ø 16 · 2 m au plus · hauteur réglable' }),
     // luminaire.fr : applique Lindby Cassian (réf. 9624507), plafonniers Boho beige/jute (réf. 10059317) et Rondo blanc TK Lighting (réf. 9050289) ; ampoules non fournies
+    // ikea.com : applique MUSIK 202.174.85, barre chromée 60 × 3,7 × 7,7 cm à 4 douilles E14 (ampoules globe non fournies), IP21, installation fixe
+    F('musik', 'Luminaires', 'Applique IKEA MUSIK 60 cm chromé, 4 ampoules, horizontale', 60, 12.5, { short: 'Applique MUSIK', m: 'musik', ceil: true, az0: 200, wlz: [25, 25], lum: { lm: 1880 }, ref: '60 × 3,7 × 7,7 cm · 4 × E14 globe opalin (non fournies) · IP21 · installation fixe' }),
+    F('musik-v', 'Luminaires', 'Applique IKEA MUSIK 60 cm chromé, 4 ampoules, verticale', 6, 12.5, { short: 'Applique MUSIK', m: 'musik', ori: 'v', ceil: true, az0: 160, wlz: [300, 300], lum: { lm: 1880 }, ref: '60 × 3,7 × 7,7 cm · 4 × E14 globe opalin (non fournies) · IP21 · installation fixe' }),
     F('cassian', 'Luminaires', 'Applique Lindby Cassian 32 cm, plâtre blanc', 32, 12, { short: 'Applique', m: 'cassian', ceil: true, lum: { lm: 470 }, ref: 'H 13 · P 12 · E14 · éclaire vers le haut et le bas · hauteur réglable' }),
     // amazon.fr : applique Lightess (lampe de chevet murale) : platine ronde Ø 12, bras pivotant, douille dorée sur un abat-jour en lin Ø 12, saillie 16 cm ; variateur sur la platine
     F('lightess', 'Luminaires', 'Applique de chevet Lightess, lin et métal doré', 12, 16, { short: 'Applique', m: 'lightess', ceil: true, az0: 130, wlz: [64, 147], lum: { lm: 470 }, ref: 'Platine Ø 12 · abat-jour lin Ø 12 × 12 · saillie 16 cm · E27 40 W max · variateur' }),
@@ -535,6 +538,19 @@
     dryer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'aeg'),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
+    /* applique MUSIK : barre chromée contre le mur (v = d), 4 douilles et 4 ampoules globe opalines devant ; horizontale au-dessus d'un miroir ou verticale à côté */
+    musik: (w, d, M, it, sh) => {
+      const V = it.ori === 'v', zc = PL.wallLampZ(sh, it.az0), CH = '#aeb3b9', BD = 37, L = 600, vc = d - 99, uc = w / 2, pos = [0, 1, 2, 3].map((k) => -L / 2 + (L * (k + 0.5)) / 4);
+      M.fill = false; M.dash = true; M.h = zc + (V ? L / 2 : 25); M.outline = rect(0, 0, w, d);
+      if (V) M.solids.push({ pts: rect(uc - BD / 2, d - 40, uc + BD / 2, d), z0: zc - L / 2, z1: zc + L / 2, col: CH, round: true });
+      else M.solids.push({ pts: rect(uc - L / 2, d - 40, uc + L / 2, d), z0: zc - BD / 2, z1: zc + BD / 2, col: CH, round: true }); /* barre */
+      for (const p of pos) { const bu = V ? uc : uc + p, bz = V ? zc + p : zc;
+        M.slabs.push({ face: ell(bu, bz, 15, 15, 16), v0: d - 77, v1: d - 40, round: true, col: CH }); /* douille */
+        M.glow.push({ pts: ell(bu, vc, 14, 14, 18), z0: bz - 22, z1: bz - 14, round: true, col: '#f7f5ef', k: 1.4 }, { pts: ell(bu, vc, 22, 22, 22), z0: bz - 14, z1: bz + 14, round: true, col: '#f7f5ef', k: 1.4 }, { pts: ell(bu, vc, 14, 14, 18), z0: bz + 14, z1: bz + 22, round: true, col: '#f7f5ef', k: 1.4 }); /* ampoule globe */
+        M.plan.push({ pts: ell(bu, vc, 22, 22, 18) }); }
+      M.plan.push({ pts: V ? rect(uc - BD / 2, d - 77, uc + BD / 2, d) : rect(uc - L / 2, d - 77, uc + L / 2, d) });
+      M.lamps = [0, 1].map((k) => ({ u: V ? uc : uc + (k ? L / 4 : -L / 4), v: vc, z: V ? zc + (k ? L / 4 : -L / 4) : zc, part: 0.5, gain: 1 }));
+    },
     /* applique Lightess : platine ronde contre le mur (v = d), bras horizontal vers une douille dorée posée sur l'abat-jour cylindrique (ouvert en bas) ;
        az = centre de la platine ; l'abat-jour en lin s'illumine, l'ampoule éclaire surtout vers le bas */
     lightess: (w, d, M, it, sh) => {

@@ -504,6 +504,7 @@
     if (it.m === 'trep') return hexLin(PL.TREP.find((x) => x[0] === PL.trepCfg(s).col)[2]);
     if (it.m === 'pana') return hexLin(PL.PANA.find((x) => x[0] === PL.panaCfg(s).col)[2]);
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
+    if (it.m === 'musik') return hexLin('#aeb3b9');
     if (it.m === 'lastare') return hexLin(PL.LAST.col.find((x) => x[0] === PL.lastCfg(s, it).col)[2]);
     if (it.m === 'lastbanc' || it.m === 'lasttable' || it.m === 'lastcombo') return hexLin('#f3f2ee');
     if (it.m === 'pax150b') return hexLin(PL.PAX.col.find((x) => x[0] === PL.pax150bCfg(s).col)[2]);

@@ -2325,6 +2325,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     // suspension LED cuivre (étiquette Braun, mod. 4012248400685) : 3 abat-jour Ø 16 alignés sur 72 cm, 2 m au plus du plafond au bas des abat-jour (Comfort Lift)
     F('susp3cuivre', 'Luminaires', 'Suspension LED 3 lumières cuivre 72 × 16', 72, 16, { short: 'Suspension', m: 'pendel3', ceil: true, lum: { lm: 1200 }, ref: 'mod. 4012248400685 · Ø 16 · 2 m au plus · hauteur réglable' }),
     // luminaire.fr : applique Lindby Cassian (réf. 9624507), plafonniers Boho beige/jute (réf. 10059317) et Rondo blanc TK Lighting (réf. 9050289) ; ampoules non fournies
+    // ikea.com : applique MUSIK 202.174.85, barre chromée 60 × 3,7 × 7,7 cm à 4 douilles E14 (ampoules globe non fournies), IP21, installation fixe
+    F('musik', 'Luminaires', 'Applique IKEA MUSIK 60 cm chromé, 4 ampoules, horizontale', 60, 12.5, { short: 'Applique MUSIK', m: 'musik', ceil: true, az0: 200, wlz: [25, 25], lum: { lm: 1880 }, ref: '60 × 3,7 × 7,7 cm · 4 × E14 globe opalin (non fournies) · IP21 · installation fixe' }),
+    F('musik-v', 'Luminaires', 'Applique IKEA MUSIK 60 cm chromé, 4 ampoules, verticale', 6, 12.5, { short: 'Applique MUSIK', m: 'musik', ori: 'v', ceil: true, az0: 160, wlz: [300, 300], lum: { lm: 1880 }, ref: '60 × 3,7 × 7,7 cm · 4 × E14 globe opalin (non fournies) · IP21 · installation fixe' }),
     F('cassian', 'Luminaires', 'Applique Lindby Cassian 32 cm, plâtre blanc', 32, 12, { short: 'Applique', m: 'cassian', ceil: true, lum: { lm: 470 }, ref: 'H 13 · P 12 · E14 · éclaire vers le haut et le bas · hauteur réglable' }),
     // amazon.fr : applique Lightess (lampe de chevet murale) : platine ronde Ø 12, bras pivotant, douille dorée sur un abat-jour en lin Ø 12, saillie 16 cm ; variateur sur la platine
     F('lightess', 'Luminaires', 'Applique de chevet Lightess, lin et métal doré', 12, 16, { short: 'Applique', m: 'lightess', ceil: true, az0: 130, wlz: [64, 147], lum: { lm: 470 }, ref: 'Platine Ø 12 · abat-jour lin Ø 12 × 12 · saillie 16 cm · E27 40 W max · variateur' }),
@@ -2793,6 +2796,19 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     dryer: (w, d, M, it, sh) => laundry(w, d, M, sh, 'aeg'),
     pendel3: (w, d, M, it, sh, env) => pendel3(w, d, M, sh, env),
     cassian: (w, d, M, it, sh) => cassian(w, d, M, sh),
+    /* applique MUSIK : barre chromée contre le mur (v = d), 4 douilles et 4 ampoules globe opalines devant ; horizontale au-dessus d'un miroir ou verticale à côté */
+    musik: (w, d, M, it, sh) => {
+      const V = it.ori === 'v', zc = PL.wallLampZ(sh, it.az0), CH = '#aeb3b9', BD = 37, L = 600, vc = d - 99, uc = w / 2, pos = [0, 1, 2, 3].map((k) => -L / 2 + (L * (k + 0.5)) / 4);
+      M.fill = false; M.dash = true; M.h = zc + (V ? L / 2 : 25); M.outline = rect(0, 0, w, d);
+      if (V) M.solids.push({ pts: rect(uc - BD / 2, d - 40, uc + BD / 2, d), z0: zc - L / 2, z1: zc + L / 2, col: CH, round: true });
+      else M.solids.push({ pts: rect(uc - L / 2, d - 40, uc + L / 2, d), z0: zc - BD / 2, z1: zc + BD / 2, col: CH, round: true }); /* barre */
+      for (const p of pos) { const bu = V ? uc : uc + p, bz = V ? zc + p : zc;
+        M.slabs.push({ face: ell(bu, bz, 15, 15, 16), v0: d - 77, v1: d - 40, round: true, col: CH }); /* douille */
+        M.glow.push({ pts: ell(bu, vc, 14, 14, 18), z0: bz - 22, z1: bz - 14, round: true, col: '#f7f5ef', k: 1.4 }, { pts: ell(bu, vc, 22, 22, 22), z0: bz - 14, z1: bz + 14, round: true, col: '#f7f5ef', k: 1.4 }, { pts: ell(bu, vc, 14, 14, 18), z0: bz + 14, z1: bz + 22, round: true, col: '#f7f5ef', k: 1.4 }); /* ampoule globe */
+        M.plan.push({ pts: ell(bu, vc, 22, 22, 18) }); }
+      M.plan.push({ pts: V ? rect(uc - BD / 2, d - 77, uc + BD / 2, d) : rect(uc - L / 2, d - 77, uc + L / 2, d) });
+      M.lamps = [0, 1].map((k) => ({ u: V ? uc : uc + (k ? L / 4 : -L / 4), v: vc, z: V ? zc + (k ? L / 4 : -L / 4) : zc, part: 0.5, gain: 1 }));
+    },
     /* applique Lightess : platine ronde contre le mur (v = d), bras horizontal vers une douille dorée posée sur l'abat-jour cylindrique (ouvert en bas) ;
        az = centre de la platine ; l'abat-jour en lin s'illumine, l'ampoule éclaire surtout vers le bas */
     lightess: (w, d, M, it, sh) => {
@@ -8074,11 +8090,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (it && it.m === 'riga') { const c = PL.rigaCfg(s), on = { col: c.col, tap: c.tap }, ch = (k, L) => `<div class="chips sm">${L.map((x) => `<button data-a="riga" data-v="${k}:${x[0]}" aria-pressed="${on[k] === x[0]}">${x[2] ? `<span class="ik-sw" style="background:${x[2]}"></span>` : ''}${x[1]}</button>`).join('')}</div>`;
         h += `<h3>Évier Riga</h3>${ch('col', PL.RIGA.col)}${ch('tap', PL.RIGA.tap)}<p class="hint2">78 × 50 cm, bac de 74 × 39 cm et 20 cm de profondeur, plage arrière avec 5 emplacements de robinetterie (celui du milieu est percé). Posé sur le meuble sous-évier de 80, son rebord de 19 mm arrive au niveau du plan de travail voisin. Le mitigeur n'est pas fourni avec l'évier : il est dessiné pour l'aperçu.</p>`; }
       if (it && it.m === 'lightess') { const c = PL.lightessCfg(s); h += `<h3>Finition</h3><div class="chips sm">${PL.LIGHTESS.map((x) => `<button data-a="lgt" data-v="${x[0]}" aria-pressed="${c === x[0]}"><span class="ik-sw" style="background:linear-gradient(135deg, ${x[2]} 50%, ${x[3]} 50%)"></span>${x[1]}</button>`).join('')}</div>`; }
-      if (it && (it.m === 'cassian' || it.m === 'lightess')) { const zc = PL.wallLampZ(s, it.az0), WZ = it.wlz || [65, 65], su = App.fps && App.fps.stepUnder ? App.fps.stepUnder(s) : null, mk = !!(su && s.azRef === 'marche');
+      if (it && (it.m === 'cassian' || it.m === 'lightess' || it.m === 'musik')) { const zc = PL.wallLampZ(s, it.az0), WZ = it.wlz || [65, 65], su = App.fps && App.fps.stepUnder ? App.fps.stepUnder(s) : null, mk = !!(su && s.azRef === 'marche');
         h += `<h3>Hauteur de l'applique</h3>`;
         if (su) h += `<div class="chips sm">${[['sol', 'Depuis le sol'], ['marche', 'Depuis les marches']].map(([v, l]) => `<button data-a="azref" data-v="${v}" aria-pressed="${(v === 'marche') === mk}">${l}</button>`).join('')}</div>`;
-        h += `<div class="field"><label>${mk ? 'Centre au-dessus de la marche' : 'Centre au-dessus du sol'}</label><div class="unit"><input data-c="az" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${(mk ? [170, 180, 190, 200, 210, 220] : it.az0 ? [110, 120, 130, 140, 150, 160] : [150, 160, 170, 175, 180, 190, 200]).map((v) => `<button data-a="azq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>`;
+        h += `<div class="field"><label>${mk ? 'Centre au-dessus de la marche' : 'Centre au-dessus du sol'}</label><div class="unit"><input data-c="az" inputmode="decimal" value="${fmt(zc)}"><span>cm</span></div></div><div class="chips sm">${(mk ? [170, 180, 190, 200, 210, 220] : it.m === 'musik' ? (it.ori === 'v' ? [140, 150, 160, 170] : [180, 190, 200, 210, 220]) : it.az0 ? [110, 120, 130, 140, 150, 160] : [150, 160, 170, 175, 180, 190, 200]).map((v) => `<button data-a="azq" data-v="${v}" aria-pressed="${Math.abs(zc - v * 10) < 5}">${v}</button>`).join('')}</div>`;
         if (mk) { const zs = Math.round(su.z / 10), tot = zc + su.z; h += `<p class="hint2">Contre l'escalier, au droit de la marche ${su.k + 1} sur ${su.n} en partant du bas (dessus à ${fmt(Math.abs(su.z))} cm ${su.down ? 'sous le' : 'au-dessus du'} sol de l'étage). Centre de l'applique à ${fmt(tot)} cm ${tot < 0 ? 'sous le' : 'au-dessus du'} sol de l'étage${zs > 0 && tot > (S.p.floors.find((f) => f.id === s.floor) || {}).ceiling * 10 ? ', dans la trémie' : ''}. Elle suit la marche si vous la faites glisser le long du mur. Dans un escalier, on la pose souvent entre 180 et 200 cm au-dessus des marches.</p>`; }
+        else if (it.m === 'musik') h += `<p class="hint2">Hauteur du centre de la barre : haut à ${fmt(zc + WZ[0])} cm, bas à ${fmt(zc - WZ[1])} cm. ${it.ori === 'v' ? 'En vertical, on en pose une de chaque côté du miroir, le centre vers 160 cm, à hauteur du visage.' : 'Au-dessus d\'un miroir, on la pose souvent vers 190 à 200 cm, juste au-dessus du haut du miroir.'} Elle est classée IP21 : en salle de bain, gardez-la hors des volumes de la douche et de la baignoire (à plus de 60 cm). 4 ampoules E14 globe à acheter à part (IKEA conseille SOLHETTA, 470 lm chacune).</p>`;
         else h += `<p class="hint2">${it.az0 ? 'Hauteur du centre de la platine. ' : ''}Haut à ${fmt(zc + WZ[0])} cm, bas à ${fmt(zc - WZ[1])} cm. ${it.az0 ? 'Au-dessus d\'une tête de lit, on la pose souvent vers 120 à 140 cm du sol, pour lire sans avoir l\'ampoule dans les yeux.' : 'On pose souvent une applique entre 160 et 180 cm (plus bas à côté d\'un lit, vers 120 à 140).'}${su ? ' Elle est contre l\'escalier : « Depuis les marches » mesure la hauteur depuis la marche en dessous.' : ''}</p>`; }
       if (it && it.m === 'stefania') { const f = frame(s), D = f ? Math.round(Math.min(f.w, f.d) / 10) : it.w, n = PL.stefN(D * 10);
         h += `<h3>Modèle</h3><div class="chips sm">${[[3, 46], [5, 58], [6, 68]].map(([k, v]) => `<button data-a="lumd" data-v="${v}" aria-pressed="${n === k}">${k} lampes · Ø ${v}</button>`).join('')}</div><p class="hint2">${n} tulipes de verre blanc (E14), 9,5 cm sous le plafond${n > 3 ? ' (hauteur supposée comme le 3 lampes)' : ''}.</p>`; }
@@ -9780,6 +9797,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (it.m === 'trep') return hexLin(PL.TREP.find((x) => x[0] === PL.trepCfg(s).col)[2]);
     if (it.m === 'pana') return hexLin(PL.PANA.find((x) => x[0] === PL.panaCfg(s).col)[2]);
     if (it.m === 'etendoir') return hexLin(PL.etdCfg(s).col === 'noir' ? '#27282b' : '#f2f2f0');
+    if (it.m === 'musik') return hexLin('#aeb3b9');
     if (it.m === 'lastare') return hexLin(PL.LAST.col.find((x) => x[0] === PL.lastCfg(s, it).col)[2]);
     if (it.m === 'lastbanc' || it.m === 'lasttable' || it.m === 'lastcombo') return hexLin('#f3f2ee');
     if (it.m === 'pax150b') return hexLin(PL.PAX.col.find((x) => x[0] === PL.pax150bCfg(s).col)[2]);
