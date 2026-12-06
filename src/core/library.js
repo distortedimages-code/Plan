@@ -20,7 +20,8 @@
     F('walia-ch', 'Chevets', 'Table de chevet Walia 55 × 40, chêne et verre (Sklum)', 55, 40, { short: 'Walia', m: 'walia', ref: 'H 48 · porte vitrée 37 × 39 · étagère intérieure · socle en retrait 47 × 32 × 6' }),
     F('paxk50', 'Rangement', 'PAX caisson 50 × 58 avec porte (IKEA)', 50, 60, { short: 'PAX 50', m: 'paxk', ref: 'caisson 201 ou 236 cm · aménagement KOMPLEMENT au choix · porte qui s\'ouvre en 3D' }),
     F('paxk75', 'Rangement', 'PAX caisson 75 × 58, ouvert (IKEA)', 75, 60, { short: 'PAX 75', m: 'paxk', ref: 'caisson 201 ou 236 cm · sans porte battante (portes coulissantes ou ouvert)' }),
-    F('pax150', 'Rangement', 'PAX 150 × 66 : 2 caissons 75 et portes coulissantes (IKEA)', 150, 66, { short: 'PAX 150', m: 'pax150', ref: '2 caissons PAX 75 × 58 · paire de portes coulissantes 150 (8 cm de rails) · aménagement au choix pour chaque caisson · portes qui coulissent en 3D' }),
+    F('pax150', 'Rangement', 'PAX 150 × 66 : 2 caissons 75 et portes coulissantes (IKEA)', 150, 66, { short: 'PAX 150 coulissantes', m: 'pax150', ref: '2 caissons PAX 75 × 58 · paire de portes coulissantes 150 (8 cm de rails) · aménagement au choix pour chaque caisson · portes qui coulissent en 3D' }),
+    F('pax150b', 'Rangement', 'PAX 150 × 60 : caissons 100 + 50 et 3 portes battantes (IKEA)', 150, 60, { short: 'PAX 150 battantes', m: 'pax150b', ref: 'caissons PAX 100 et 50 × 58 · 3 portes de 49,5 cm · aménagement au choix pour chaque caisson · portes qui s\'ouvrent en 3D' }),
     F('paxk100', 'Rangement', 'PAX caisson 100 × 58 avec 2 portes (IKEA)', 100, 60, { short: 'PAX 100', m: 'paxk', ref: 'caisson 201 ou 236 cm · aménagement KOMPLEMENT au choix · portes qui s\'ouvrent en 3D' }),
     F('pax50', 'Rangement', 'Armoire 50 (type Pax)', 50, 58), F('pax100', 'Rangement', 'Armoire 100 (type Pax)', 100, 58), F('pax150', 'Rangement', 'Armoire 150 (type Pax)', 150, 58),
     F('pax200', 'Rangement', 'Dressing 200 (type Pax)', 200, 58), F('dressingL', 'Rangement', 'Dressing d\'angle', 150, 150, { shape: 'L', t: 58 }),
@@ -356,6 +357,13 @@
     vitre: (w, d, M, it, sh) => showerGlass(w, d, M, sh, it),
     neo: (w, d, M, it, sh) => neoBath(w, d, M, sh),
     paxk: (w, d, M, it, sh) => paxFrame(w, d, M, sh, it),
+    pax150b: (w, d, M, it, sh) => { /* PAX 150 à portes battantes : un caisson de 100 (2 portes) et un de 50 (1 porte), chacun avec son aménagement */
+      const c = PL.pax150bCfg(sh), W1 = w * 2 / 3, W2 = w - W1, left100 = c.ord !== '50g'; M.h = c.h === 201 ? 2012 : 2364; M.outline = rect(0, 0, w, d); M.doors = [];
+      for (const [cw, du, am, ch] of left100 ? [[W1, 0, c.am100, 'g'], [W2, W1, c.am50, c.ch]] : [[W2, 0, c.am50, c.ch], [W1, W2, c.am100, 'g']]) {
+        const M2 = { plan: [], solids: [], lines: [], slabs: [], doors: null }; paxFrame(cw, d, M2, { pax: { h: c.h, col: c.col, am, porte: c.porte, poignee: c.poignee, ch } }, null);
+        const sh2 = (pts) => pts.map(([u, v]) => [u + du, v]); for (const q of M2.solids) M.solids.push(Object.assign({}, q, { pts: sh2(q.pts) })); for (const l of M2.lines) M.lines.push(l.map(([u, v, z]) => [u + du, v, z])); for (const q of M2.plan) M.plan.push(Object.assign({}, q, { pts: sh2(q.pts) }));
+        for (const q of M2.doors || []) M.doors.push(Object.assign({}, q, { u0: q.u0 + du, u1: q.u1 + du })); }
+    },
     pax150: (w, d, M, it, sh) => { /* PAX 150 : deux caissons 75 côte à côte, aménagement propre à chacun, paire de portes coulissantes sur rails (8 cm) qui coulissent l'une devant l'autre en visite */
       const c = PL.pax150Cfg(sh), RD = c.porte === 'sans' ? 0 : 80, cw = w / 2, H = c.h === 201 ? 2012 : 2364; M.h = H; M.outline = rect(0, 0, w, d);
       for (const [k, am] of [[0, c.amG], [1, c.amD]]) { const M2 = { plan: [], solids: [], lines: [], slabs: [] }, du = k * cw, dv = RD - 20; paxFrame(cw, d - RD + 20, M2, { pax: { h: c.h, col: c.col, am, porte: 'sans' } }, null);
@@ -1707,6 +1715,8 @@
     am: [['penderie', 'Penderie'], ['double', 'Double penderie'], ['tiroirs', 'Tiroirs + penderie'], ['tiretag', 'Tiroirs + étagères'], ['etageres', 'Étagères']], porte: [['forsand', 'FORSAND lisse'], ['bergsbo', 'BERGSBO à cadre'], ['auli', 'AULI miroir'], ['sans', 'Sans porte']], poignee: [['barre', 'Poignée barre'], ['sans', 'Sans poignée (pousse-lâche)']] };
   PL.paxAmHint = (am, h) => ({ penderie: 'Tablette haute, tringle pour manteaux et robes, tablette à chaussures en bas.', double: 'Deux tringles superposées sous une tablette haute, pour chemises, vestes et pantalons.', tiroirs: `${h === 201 ? 3 : 4} tiroirs à façade de 16 cm, tablette, puis tringle et tablette haute.`, tiretag: `${h === 201 ? 2 : 3} tiroirs, puis ${h === 201 ? 3 : 4} tablettes.`, etageres: `${h === 201 ? 5 : 6} tablettes réparties sur la hauteur.` })[am] || '';
   PL.PAX150 = { porte: [['mehamn', 'MEHAMN panneaux'], ['auli', 'AULI miroir'], ['sans', 'Sans portes']], pan: [['blanc', 'Blanc', '#eeede8'], ['chene', 'Effet chêne', '#cbb18c'], ['noyer', 'Effet noyer', '#6b4a33'], ['gris', 'Gris foncé', '#4e5154'], ['bleu', 'Bleu', '#4f6478']], prof: [['alu', 'Aluminium', '#b9bdc0'], ['blanc', 'Blanc', '#f0efeb'], ['noir', 'Noir', '#2a2a2c']] };
+  PL.pax150bCfg = (sh) => { const t = (sh && sh.pax150b) || {}, ok = (T, v, d0) => (T.some((x) => x[0] === v) ? v : d0), ord = t.ord === '50g' ? '50g' : '100g';
+    return { h: +t.h === 201 ? 201 : 236, col: ok(PL.PAX.col, t.col, 'blanc'), ord, am100: ok(PL.PAX.am, t.am100, 'tiroirs'), am50: ok(PL.PAX.am, t.am50, 'penderie'), porte: ok(PL.PAX.porte, t.porte, 'forsand'), poignee: ok(PL.PAX.poignee, t.poignee, 'barre'), ch: t.ch === 'g' || t.ch === 'd' ? t.ch : ord === '50g' ? 'g' : 'd' }; };
   PL.pax150Cfg = (sh) => { const t = (sh && sh.pax150) || {}, ok = (T, v, d0) => (T.some((x) => x[0] === v) ? v : d0);
     return { h: +t.h === 201 ? 201 : 236, col: ok(PL.PAX.col, t.col, 'blanc'), amG: ok(PL.PAX.am, t.amG, 'penderie'), amD: ok(PL.PAX.am, t.amD, 'tiroirs'), porte: ok(PL.PAX150.porte, t.porte, 'mehamn'), pan: ok(PL.PAX150.pan, t.pan, 'blanc'), prof: ok(PL.PAX150.prof, t.prof, 'alu') }; };
   PL.paxDoorsOK = (w) => Math.abs(w - 500) < 30 || Math.abs(w - 1000) < 30; /* portes battantes : caissons de 50 et 100 cm seulement */
