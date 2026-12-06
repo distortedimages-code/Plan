@@ -382,7 +382,12 @@
       quad(B, P3(p0, sill), P3(q0, sill), P3(q0, top), P3(p0, top), H3(W.d), WALL);
       quad(B, P3(p1, sill), P3(q1, sill), P3(q1, top), P3(p1, top), H3(W.d, -1), WALL);
       quad(B, P3(p0, top), P3(p1, top), P3(q1, top), P3(q0, top), [0, -1, 0], WALL);
-      quad(B, P3(p0, sill), P3(p1, sill), P3(q1, sill), P3(q0, sill), [0, 1, 0], sill > 0 ? WALL : st.C.sill);
+      const cp = st.calP, flx = st._fl, thr = sill === 0 && tw && !I.win && cp && cp.doorMid !== false && flx && (r.parquet !== false || tw.room.parquet !== false);
+      if (thr) { /* embrasure entre deux pièces : parquet continu, barre de seuil fine au joint (au milieu, ou sous la porte selon le calepinage) */
+        fill(flx.FL, [p0, p1, q1, q0], [], () => 0, [0, 1, 0], null, flx.uvf);
+        const at = PL.layout.doorJointAt(r, o, st.rooms, cp, depth), jw = Math.min(cp.doorJoint || 20, 40) + 12, a = Math.max(-jw / 2, at - jw / 2), b = Math.min(depth + jw / 2, at + jw / 2);
+        prism(B, [G.add(p0, G.mul(out, a)), G.add(p1, G.mul(out, a)), G.add(p1, G.mul(out, b)), G.add(p0, G.mul(out, b))], 0, 5, PH ? hexLin('#bdb6a8') : st.C.sill);
+      } else quad(B, P3(p0, sill), P3(p1, sill), P3(q1, sill), P3(q0, sill), [0, 1, 0], sill > 0 ? WALL : st.C.sill);
       for (const h of sill > 0 ? [sill, top] : [top]) { ln(P3(p0, h), P3(q0, h)); ln(P3(p1, h), P3(q1, h)); }
       if (!tw) { ln(P3(q0, sill), P3(q0, top)); ln(P3(q1, sill), P3(q1, top)); ln(P3(q0, top), P3(q1, top)); if (sill > 0) ln(P3(q0, sill), P3(q1, sill)); }
       // dormant et montants de la fenêtre
@@ -429,6 +434,17 @@
     }
   };
 
+  /* embrasures de portes et passages entre deux pièces : le parquet y continue (calepinage : chaque pièce jusqu'au joint) */
+  const embrasures = (rooms) => {
+    const out = [], P = Object.assign({}, PL.layout.DEFAULTS, (App.state.p && App.state.p.parquet) || {}); if (P.doorMid === false) return out;
+    for (const r of rooms) for (const o of r.openings || []) {
+      if (!o.link || !(App.ops.DOORS.includes(o.type) || o.type === 'passage') || o.sill > 0) continue;
+      const tw = App.ops.twin(r, o); if (!tw || String(o.oid) > String(tw.o.oid) || (r.parquet === false && tw.room.parquet === false)) continue;
+      const g = App.ops.geo(r, o), tg = App.ops.geo(tw.room, tw.o); if (!g || !tg) continue; const depth = Math.abs(G.dot(G.sub(tg.p0, g.p0), g.nin)); if (depth < 5) continue;
+      const dv = G.mul(g.nin, -depth); out.push({ q: [g.p0, g.p1, G.add(g.p1, dv), G.add(g.p0, dv)], rooms: [r, tw.room] });
+    }
+    return out;
+  };
   const floorTexture = (fid, rooms, bb, cal) => {
     const W = bb.x1 - bb.x0, H = bb.y1 - bb.y0, k = Math.min(2048 / W, 2048 / H, 0.5); const cw = Math.max(16, Math.ceil(W * k)), ch = Math.max(16, Math.ceil(H * k));
     const c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d');
@@ -449,6 +465,10 @@
       x.save(); x.shadowColor = 'rgba(0,0,0,0.42)'; x.shadowBlur = 260 * k; x.shadowOffsetX = 20000; x.lineWidth = 120 * k; x.translate(-20000, 0); path(r.pts); x.strokeStyle = '#000'; x.stroke(); x.restore();
       x.restore();
     }
+    for (const em of embrasures(rooms)) { /* embrasures : lames des deux pièces jusqu'au joint */
+      x.save(); path(em.q); x.clip(); x.fillStyle = '#dbdbdb'; x.fillRect(0, 0, cw, ch); x.strokeStyle = '#8c8c8c'; x.lineWidth = Math.max(1, 3 * k * 2);
+      for (const rr of em.rooms) { const polys = cal && cal.results[rr.id] ? (cal.polys = cal.polys || {}, cal.polys[rr.id] = cal.polys[rr.id] || PL.layout.boardPolys(cal.results[rr.id])) : null; if (polys) for (const b of polys) { path(b.poly); x.stroke(); } }
+      x.restore(); }
     x.save(); x.shadowColor = 'rgba(0,0,0,0.38)'; x.shadowBlur = 180 * k; x.shadowOffsetX = 20000; x.translate(-20000, 0); x.fillStyle = '#000';
     for (const s of App.shapesOn(fid)) if (['meuble', 'poteau', 'forme'].includes(s.kind) || (s.kind === 'exclusion' && s.lib !== 'tremie') || (s.kind === 'escalier' && !(s.stair && s.stair.dir === 'descend'))) { path(s.pts); x.fill(); }
     x.restore();
@@ -553,6 +573,10 @@
       x.save(); x.shadowColor = 'rgba(0,0,0,0.30)'; x.shadowBlur = 220 * k; x.shadowOffsetX = 20000; x.lineWidth = 110 * k; x.translate(-20000, 0); path(r.pts); x.strokeStyle = '#000'; x.stroke(); x.restore();
       x.restore();
     }
+    for (const em of embrasures(rooms)) { /* embrasures : lames des deux pièces jusqu'au joint, fond bois sous le joint */
+      x.save(); path(em.q); x.clip(); x.fillStyle = tone(wood, 0.86, 0); x.fillRect(0, 0, cw, ch);
+      for (const rr of em.rooms) { if (rr.parquet === false) continue; const polys = cal && cal.results[rr.id] ? (cal.polys = cal.polys || {}, cal.polys[rr.id] = cal.polys[rr.id] || PL.layout.boardPolys(cal.results[rr.id])) : null; if (polys) for (const b of polys) plank(b.poly, n++); }
+      x.restore(); }
     x.save(); x.shadowColor = 'rgba(0,0,0,0.30)'; x.shadowBlur = 150 * k; x.shadowOffsetX = 20000; x.translate(-20000, 0); x.fillStyle = '#000';
     for (const s of App.shapesOn(fid)) if (!(App.stack && App.stack.ceil(s)) && (['meuble', 'poteau', 'forme'].includes(s.kind) || (s.kind === 'exclusion' && s.lib !== 'tremie') || (s.kind === 'escalier' && !(s.stair && s.stair.dir === 'descend')))) { path(s.pts); x.fill(); }
     x.restore();
@@ -798,6 +822,7 @@
     const ramp = (m) => (m.s.stair && m.s.stair.mid === 'rampant' ? notchOf(m).map((q) => q.outer) : []); // mur central en pente : le sol (étage) et le plafond (rez) s'ouvrent au-dessus
     const ups = stairs.filter((m) => !m.down).flatMap((m) => [m.s.pts, ...ramp(m)]), downs = stairs.filter((m) => m.down).flatMap((m) => [m.s.pts, ...ramp(m)]);
     const uvf = (p) => [(p.x - bb.x0) / (bb.x1 - bb.x0), (p.y - bb.y0) / (bb.y1 - bb.y0)];
+    st._fl = { FL, uvf }; st.calP = Object.assign({}, PL.layout.DEFAULTS, (App.state.p && App.state.p.parquet) || {}); /* seuils : sol de l'embrasure en parquet, barre fine au joint */
     const fps0 = shapes.filter((z) => z.kind === 'plafond' && z.drop > 0);
     const X = App.ext, xon = !!(X && X.cfg().on), FLs = xon ? X.floors() : [], VX = xon && FLs.length && FLs[FLs.length - 1].id === fid ? X.veluxes(fid) : []; /* fenêtres de toit percées dans le rampant et la couverture */
     for (const r of rooms) {

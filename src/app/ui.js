@@ -578,7 +578,8 @@
         ${pr('L', 'Longueur de lame', 'mm')}${pr('W', 'Largeur utile', 'mm')}${pr('T', 'Épaisseur', 'mm')}
         <div class="field"><label>Motif</label><select data-c="pq.pattern"><option value="anglaise" ${P.pattern === 'anglaise' ? 'selected' : ''}>À l'anglaise (coupe perdue)</option><option value="pont12" ${P.pattern === 'pont12' ? 'selected' : ''}>Pont de bateau ½</option><option value="pont13" ${P.pattern === 'pont13' ? 'selected' : ''}>Pont de bateau ⅓</option></select></div>
         <div class="field"><label>Pose</label><select data-c="pq.lay"><option value="flottante" ${P.lay === 'flottante' ? 'selected' : ''}>Flottante (clipsée)</option><option value="collee" ${P.lay === 'collee' ? 'selected' : ''}>Collée</option><option value="clouee" ${P.lay === 'clouee' ? 'selected' : ''}>Clouée</option></select></div>
-        <div class="field"><label>Seuils de porte centrés (parquet jusqu'au milieu de l'embrasure)</label><input type="checkbox" data-c="pqDoorMid" ${P.doorMid !== false ? 'checked' : ''}></div>
+        <div class="field"><label>Barre de seuil des portes</label><div class="seg sm"><button data-a="pqseuil" data-v="vantail" aria-pressed="${P.doorMid !== false && P.doorAt === 'vantail'}">Sous la porte</button><button data-a="pqseuil" data-v="milieu" aria-pressed="${P.doorMid !== false && P.doorAt !== 'vantail'}">Au milieu du mur</button><button data-a="pqseuil" data-v="nu" aria-pressed="${P.doorMid === false}">Au nu des murs</button></div></div>
+        <p class="hint2">${P.doorMid === false ? 'Le parquet de chaque pièce s\'arrête au nu de ses murs ; l\'embrasure reste à part.' : P.doorAt === 'vantail' ? 'La barre se pose sous la porte fermée, contre le chambranle de la pièce où elle s\'ouvre ; le parquet de l\'autre pièce traverse l\'embrasure. Les passages sans porte gardent le seuil au milieu.' : 'Le parquet de chaque pièce va jusqu\'au milieu de l\'embrasure, la barre de seuil est centrée dans le mur.'}${P.doorMid === false ? '' : ' Passer de l\'un à l\'autre ne change que la longueur des lames des rangs qui passent sous les portes ; le reste du calepinage ne bouge pas.'}</p>
         ${P.doorMid !== false ? `<div class="field"><label>Joint au seuil (total, au plus)</label><div class="unit"><input data-c="pq.doorJoint" inputmode="decimal" value="${P.doorJoint ?? 20}"><span>mm</span></div></div>` : ''}
         <div class="field"><label>Jeu de dilatation</label><div class="seg sm"><button data-a="gapmode" data-v="auto" aria-pressed="${P.gapMode !== 'fixe'}">Calculé</button><button data-a="gapmode" data-v="fixe" aria-pressed="${P.gapMode === 'fixe'}">Fixe</button></div></div>
         ${P.gapMode === 'fixe' ? pr('gap', 'Jeu périphérique', 'mm') : `${pr('gapMin', 'Jeu minimum', 'mm')}${pr('gapPerM', 'Par mètre de longueur posée', 'mm')}<p class="hint2">Règle courante des notices de pose flottante : 0,15 % de la plus grande dimension posée d'un seul tenant (1,5 mm par mètre), 8 mm au minimum. Le jeu est calculé pour chaque zone posée d'un tenant. Vérifiez la notice de votre parquet.</p>`}${pr('minStagger', 'Décalage mini des joints', 'mm')}${pr('minPiece', 'Longueur mini d\'une coupe', 'mm')}${pr('minRow', 'Largeur mini d\'un rang', 'mm')}${pr('perBox', 'Lames par paquet', 'lames')}${pr('waste', 'Marge de chute', '%')}
@@ -831,6 +832,25 @@
       case 'cloudsync': { const C = App.cloud; if (!C) break; if (!C.ready) await C.init(); else { await C.pull(); await C.push(true); } App.toast(C.state === 'ok' ? 'Projet synchronisé avec votre compte' : 'Synchronisation impossible pour le moment'); ui.refresh(); break; }
       case 'copyjson': try { await navigator.clipboard.writeText(JSON.stringify(S.p)); App.toast('Projet copié'); } catch (err) { App.toast('Copie refusée par le navigateur'); } break;
       case 'impjson': ui.pickProject(); break;
+      case 'pqseuil': {
+        S.pqOpen = true;
+        /* ce que le déplacement des barres de seuil change dans le calepinage, pièce par pièce */
+        const sig = () => { const m = {}; for (const f of S.p.floors) { const cal = App.calepinage(f.id); for (const id in cal.results) { const L = m[id] = []; (cal.results[id].rows || []).forEach((row) => row.runs.forEach((u) => u.pieces.forEach((pc) => L.push({ g: Math.round(pc.a) + ':' + Math.round(pc.b) + ':' + row.k, n: pc.n, c: (pc.src || '') + ':' + (pc.from == null ? '' : pc.from) + ':' + (pc.fromN == null ? '' : pc.fromN) })))); } } return m; };
+        const P0 = S.p.parquet || {}, was = P0.doorMid === false ? 'nu' : P0.doorAt === 'vantail' ? 'vantail' : 'milieu';
+        if (v === was) break;
+        const A = sig();
+        App.mutate((Q) => { Q.parquet = Object.assign({}, Q.parquet, { doorMid: v !== 'nu', doorAt: v === 'vantail' ? 'vantail' : 'milieu' }); });
+        const B = sig(), len = new Set(), num = new Set(), chu = new Set(); let nl = 0;
+        for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
+          const a = new Map(), b = B[id] || []; (A[id] || []).forEach((x) => a.set(x.g, x));
+          for (const y of b) { const x = a.get(y.g); if (!x) { nl++; len.add(id); continue; } if (x.n !== y.n) num.add(id); if (x.c !== y.c) chu.add(id); }
+          if ((A[id] || []).length !== b.length) num.add(id);
+        }
+        const names = (set) => [...set].map((id) => (App.byId(id) || {}).name || '?').join(', ');
+        if (!nl && !num.size && !chu.size) App.toast('Calepinage inchangé.', 4000);
+        else App.toast((nl ? `${nl} lame${nl > 1 ? 's changent' : ' change'} de longueur (${names(len)}).` : '') + (num.size ? ` Numérotation décalée : ${names(num)}.` : ' Numérotation inchangée.') + (chu.size ? ` Chutes réattribuées : ${names(chu)}.` : '') + ' Flèche ↶ en haut pour revenir.', 9000);
+        break;
+      }
       case 'pastejson': { const r = await ui.dialog('Coller un projet', '<p>Collez ici le texte d\'un projet exporté.</p><textarea name="t"></textarea>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Charger', cls: 'primary' }]); if (r.i === 1) loadProjectText(r.vals.t); break; }
       case 'fadd': { const r = await ui.dialog('Nouvel étage', '<div class="field"><label>Nom</label><input name="n" value="Étage"></div>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Ajouter', cls: 'primary', def: true }]); if (r.i !== 1) break; const f = { id: App.uid(), name: r.vals.n || 'Étage', level: Math.max(...S.p.floors.map((x) => x.level)) + 1 }; App.mutate((P) => { P.floors.push(f); P.floorId = f.id; }); App.fitAll(); break; }
       case 'fren': { const f = S.p.floors.find((x) => x.id === v); const r = await ui.dialog('Renommer l\'étage', `<div class="field"><label>Nom</label><input name="n" value="${esc(f.name)}"></div>`, [{ label: 'Annuler', cls: 'ghost' }, { label: 'Renommer', cls: 'primary', def: true }]); if (r.i === 1 && r.vals.n) App.mutate(() => { f.name = r.vals.n; }); break; }

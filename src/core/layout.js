@@ -118,6 +118,19 @@
     for (const r of others) { const P = r.pts, n = P.length; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], e = G.sub(b, a), den = nOut.x * e.y - nOut.y * e.x; if (Math.abs(den) < 1e-9) continue; const w = G.sub(a, c), t = (w.x * e.y - w.y * e.x) / den, u = (w.x * nOut.y - w.y * nOut.x) / den; if (t > 20 && t < 700 && u >= -0.001 && u <= 1.001) best = Math.min(best, t); } }
     return isFinite(best) ? best : 0;
   }
+  /* côté du vantail d'une porte vue depuis une pièce : 'self' (elle s'ouvre dans cette pièce), 'other' (dans la voisine), null (passage, galandage : pas de vantail au nu d'un mur) */
+  function swingSide(room, o, allRooms) {
+    if (!['porte', 'porte2', 'coulissante'].includes(o.type)) return null;
+    let m = o, mRoom = room;
+    if (o.sw === 0 && o.link) { const nb = allRooms.find((r) => r.id === o.to), tw = nb && (nb.openings || []).find((x) => x.link === o.link && x !== o); if (tw) { m = tw; mRoom = nb; } }
+    if (m.sw === 0) return null;
+    const into = m.out ? m.to : mRoom.id; return into === room.id ? 'self' : into ? 'other' : null;
+  }
+  /* position du joint de seuil dans l'embrasure, mesurée depuis le nu du mur de cette pièce (0 = nu de ce mur, t = nu du mur d'en face) */
+  function doorJointAt(room, o, allRooms, P, t) {
+    if (P.doorAt === 'vantail') { const sd = swingSide(room, o, allRooms); if (sd === 'self') return 0; if (sd === 'other') return t; }
+    return t / 2;
+  }
   function withDoorTongues(room, allRooms, P) {
     if (!P.doorMid || !room.openings || !room.openings.length) return room.pts;
     const pts = G.ensureCCW(room.pts), n = pts.length, flip = pts !== room.pts && pts[0] !== room.pts[0]; // ensureCCW peut inverser l'ordre des sommets
@@ -133,7 +146,9 @@
       const t = wallDepth(c, nOut, other.length ? other : allRooms.filter((r) => r !== room)); if (!t) continue; // porte vers l'extérieur : rien à prolonger
       // le joint au seuil reste étroit (20 mm au total par défaut) même si le jeu le long des murs est plus large :
       // la langue avance d'autant au-delà du milieu, le retrait du jeu la ramène à un demi-joint du milieu
-      const j = Math.min(P.doorJoint || 20, 2 * P.gap), h = Math.min(t, t / 2 + Math.max(0, P.gap - j / 2));
+      const j = Math.min(P.doorJoint || 20, 2 * P.gap), at = doorJointAt(room, o, allRooms, P, t);
+      const h = at >= t - 0.5 ? t + P.gap - j / 2 : at <= 0.5 ? Math.max(0, P.gap - j / 2) : Math.min(t, t / 2 + Math.max(0, P.gap - j / 2)); /* seuil sous la porte : la pièce d'en face traverse l'embrasure, celle où s'ouvre la porte s'arrête au nu du mur */
+      if (h < 1) continue;
       (byWall[o.wall] = byWall[o.wall] || []).push({ pos, w, h, d, nOut, a });
     }
     if (!Object.keys(byWall).length) return room.pts;
@@ -238,10 +253,14 @@
     else { rec = recommendDir(lead, P, obsFor(lead)); ang = rec.ang; }
     // repère local : lames selon x
     const ext = new Map(rooms.map((room) => [room, withDoorTongues(room, opts.all || rooms, P)]));
+    /* repère du calepinage (phase des rangs, motif, départ) : toujours celui des seuils au milieu du mur,
+       pour que déplacer les barres de seuil ne change que les bouts de lames des embrasures */
+    const extRef = P.doorAt === 'vantail' && P.doorMid !== false ? new Map(rooms.map((room) => [room, withDoorTongues(room, opts.all || rooms, Object.assign({}, P, { doorAt: 'milieu' }))])) : ext;
     const build = (a) => rooms.map((room) => {
       const loc = rotAll(room.pts, -a), outer = G.offset(rotAll(ext.get(room), -a), P.gap);
+      const ref = extRef === ext ? outer : G.offset(rotAll(extRef.get(room), -a), P.gap);
       const obs = obsFor(room), holes = obs.map((o) => G.offset(rotAll(o.pts, -a), -P.gap));
-      return { room, loc, outer, holes, obs };
+      return { room, loc, outer, ref, holes, obs };
     });
     let R = build(ang);
     // mur de départ
@@ -267,14 +286,16 @@
     if (side === 'T') { ang += Math.PI; R = build(ang); }
     const leadR2 = R.find((x) => x.room === lead);
     const startE = startEdgeIdx != null ? (() => { const a = leadR2.loc[startEdgeIdx], b = leadR2.loc[(startEdgeIdx + 1) % n]; return { a, b, y: Math.min(a.y, b.y) + P.gap }; })() : null;
-    const startY = startE ? (() => { const oy = G.bbox(leadR2.outer); const near = horizEdges(leadR2.outer, []).filter((e) => e.side === 'B').sort((p, q) => Math.abs(p.y - startE.y) - Math.abs(q.y - startE.y))[0]; return near ? (near.dev > 3 && near.dev <= W / 3 ? near.ya : near.y) : oy.y0; })() : G.bbox(leadR2.outer).y0;
+    const startY = startE ? (() => { const oy = G.bbox(leadR2.ref); const near = horizEdges(leadR2.ref, []).filter((e) => e.side === 'B').sort((p, q) => Math.abs(p.y - startE.y) - Math.abs(q.y - startE.y))[0]; return near ? (near.dev > 3 && near.dev <= W / 3 ? near.ya : near.y) : oy.y0; })() : G.bbox(leadR2.ref).y0;
     // phase
-    const edges = R.flatMap((x) => horizEdges(x.outer, x.holes));
+    const edges = R.flatMap((x) => horizEdges(x.ref, x.holes));
     const ph = bestPhase(edges, W, startY, P, (lead.cal && lead.cal.first) || P.firstRow);
     const p = ph.p;
     // rangs
-    let gy0 = Infinity, gy1 = -Infinity; R.forEach((x) => { const b = G.bbox(x.outer); gy0 = Math.min(gy0, b.y0); gy1 = Math.max(gy1, b.y1); });
+    let gy0 = Infinity, gy1 = -Infinity; R.forEach((x) => { const b = G.bbox(x.ref); gy0 = Math.min(gy0, b.y0); gy1 = Math.max(gy1, b.y1); });
     const kmin = Math.floor((gy0 - p) / W), kmax = Math.ceil((gy1 - p) / W);
+    let ky0 = gy0, ky1 = gy1; R.forEach((x) => { const b = G.bbox(x.outer); ky0 = Math.min(ky0, b.y0); ky1 = Math.max(ky1, b.y1); });
+    const kLo = Math.min(kmin, Math.floor((ky0 - p) / W)), kHi = Math.max(kmax, Math.ceil((ky1 - p) / W));
     // sens de pose dans le rang : depuis l'angle gauche face au mur de départ => u = -x
     const s = opts.fromRight ? 1 : -1;
     const st = { boards: 0, reused: 0, wasteLen: 0, poolS: [], poolE: [], X0: 0 };
@@ -282,7 +303,7 @@
     if (P.pattern !== 'anglaise') {
       const off = P.pattern === 'pont12' ? L / 2 : L / 3; let best = null;
       const runsAll = [];
-      for (const x of R) for (let k = kmin; k < kmax; k++) { const ya = p + k * W, yb = ya + W; const iv = G.mergeIntervals([ya + 0.5, yb - 0.5, (ya + yb) / 2].flatMap((y) => regionIntervals(x.outer, x.holes, y))); iv.forEach((v) => runsAll.push({ k, u0: Math.min(s * v[0], s * v[1]), u1: Math.max(s * v[0], s * v[1]) })); }
+      for (const x of R) for (let k = kmin; k < kmax; k++) { const ya = p + k * W, yb = ya + W; const iv = G.mergeIntervals([ya + 0.5, yb - 0.5, (ya + yb) / 2].flatMap((y) => regionIntervals(x.ref, x.holes, y))); iv.forEach((v) => runsAll.push({ k, u0: Math.min(s * v[0], s * v[1]), u1: Math.max(s * v[0], s * v[1]) })); }
       for (let X0 = 0; X0 < L; X0 += 10) {
         let mn = Infinity;
         for (const r of runsAll) { if (r.u1 - r.u0 <= L) continue; const j0 = X0 + (((r.k - kmin) * off) % L); let first = ((j0 - r.u0) % L + L) % L; if (first < 20) first += L; let j = r.u0 + first; while (j + L < r.u1 - 0.5) j += L; const last = r.u1 - j; mn = Math.min(mn, first, last); }
@@ -294,7 +315,7 @@
     // ordre de pose : le rang du mur de départ, puis on s'en éloigne ; les rangs situés derrière le mur de départ
     // (niche, renfoncement) viennent ensuite, en repartant du 1er rang vers eux
     const kStart = Math.min(kmax - 1, Math.max(kmin, Math.floor((startY + 0.5 - p) / W)));
-    const order = []; for (let k = kStart; k < kmax; k++) order.push({ k, back: false }); for (let k = kStart - 1; k >= kmin; k--) order.push({ k, back: true });
+    const order = []; for (let k = kStart; k < kHi; k++) order.push({ k, back: false }); for (let k = kStart - 1; k >= kLo; k--) order.push({ k, back: true });
     const J = new Map(); let seq = 0, rowNo = 0;
     for (const { k, back } of order) {
       const ya = p + k * W, yb = ya + W, rowIdx = k - kmin; const rowJ = [];
@@ -387,7 +408,7 @@
       const other = ctx.byId[d.to];
       const sameGroup = other && ctx.groupOf(other) === ctx.groupOf(room) && ctx.groupOf(room);
       const nm = other ? other.name : 'pièce voisine';
-      const jt = Math.round(P.doorJoint || 20), mid = P.doorMid && other, where = mid ? `centré au milieu de l'embrasure (le parquet de chaque pièce va jusqu'à la moitié du mur, joint de ${jt} mm au plus sous le seuil)` : 'à l\'aplomb du vantail fermé';
+      const jt = Math.round(P.doorJoint || 20), sd = swingSide(room, d, ctx.all || []), atDoor = P.doorMid && other && P.doorAt === 'vantail' && sd, mid = P.doorMid && other && !atDoor, where = atDoor ? (sd === 'self' ? `sous la porte, au nu du mur de cette pièce (le parquet de ${nm} traverse l'embrasure, joint de ${jt} mm au plus)` : `sous la porte, au nu du mur de ${nm} (le parquet de cette pièce traverse l'embrasure, joint de ${jt} mm au plus)`) : mid ? `centré au milieu de l'embrasure (le parquet de chaque pièce va jusqu'à la moitié du mur, joint de ${jt} mm au plus sous le seuil)` : 'à l\'aplomb du vantail fermé';
       if (sameGroup) A.push({ t: 'jonction', s: `Passage vers ${nm} : rangs alignés de part et d'autre${mid ? ', joint ' + where : ''}. Recouper le bas des huisseries à l'épaisseur du parquet + sous-couche pour glisser les lames dessous.` });
       else if (other && other.parquet === false) A.push({ t: 'jonction', s: `Passage vers ${nm} : profilé de transition (changement de revêtement) ${where}.` });
       else A.push({ t: 'jonction', s: `Passage vers ${nm} : ${P.lay === 'flottante' ? 'joint de fractionnement + barre de seuil' : 'barre de seuil'} ${where}. Recouper le bas des huisseries.` });
@@ -407,7 +428,7 @@
     const pieces = shapes.filter((s) => s.kind === 'piece' && s.pts && s.pts.length >= 3); // pour mesurer l'épaisseur des murs aux portes, même vers une pièce carrelée
     const groupOf = (r) => (r.cal && r.cal.group) || '';
     const groups = {}; rooms.forEach((r) => { const g = groupOf(r) || '#' + r.id; (groups[g] = groups[g] || []).push(r); });
-    const ctx = { byId, groupOf };
+    const ctx = { byId, groupOf, all: pieces };
     const results = {}; let totalBoards = 0, totalArea = 0, totalWaste = 0, totalReused = 0;
     for (const g of Object.keys(groups)) {
       let gr, Pg = P, gapInfo = null;
@@ -474,5 +495,5 @@
     return out;
   }
 
-  PL.layout = { DEFAULTS, computeFloor, computeGroup, recommendDir, boardPolys, wallName, fmt, fmtm, LINK_COLORS };
+  PL.layout = { DEFAULTS, computeFloor, computeGroup, recommendDir, boardPolys, wallName, fmt, fmtm, LINK_COLORS, swingSide, doorJointAt, wallDepth };
 })();

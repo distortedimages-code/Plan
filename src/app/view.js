@@ -562,6 +562,13 @@
       const { d, nin, p0, p1 } = g; const w = g.w; const col = isSel ? C.red : C.ink; const out = G.mul(nin, -1);
       ctx.strokeStyle = col; ctx.lineWidth = isSel ? 1.6 : 1;
       if (T > 15) { const jamb = (p) => segLine(p, G.add(p, G.mul(out, T))); jamb(p0); jamb(p1); }
+      if (T > 15 && o.link && (App.ops.DOORS.includes(o.type) || o.type === 'passage') && !(o.sill > 0)) { /* barre de seuil fine, au joint du calepinage (milieu du mur, ou sous la porte) */
+        const tw = App.ops.twin(r, o), Pq = Object.assign({}, PL.layout.DEFAULTS, S.p.parquet || {});
+        if (tw && String(o.oid) < String(tw.o.oid) && Pq.doorMid !== false && (r.parquet !== false || tw.room.parquet !== false)) {
+          const at = PL.layout.doorJointAt(r, o, App.shapesOn(r.floor).filter((x) => x.kind === 'piece'), Pq, T), jw = Math.min(Pq.doorJoint || 20, 40) + 12, a = Math.max(-jw / 2, at - jw / 2), b = Math.min(T + jw / 2, at + jw / 2);
+          path([G.add(p0, G.mul(out, a)), G.add(p1, G.mul(out, a)), G.add(p1, G.mul(out, b)), G.add(p0, G.mul(out, b))]); ctx.fillStyle = '#d9d3c6'; ctx.fill(); ctx.lineWidth = 0.8; ctx.stroke(); ctx.lineWidth = isSel ? 1.6 : 1;
+        }
+      }
       else { const tk = 5 / z; segLine(G.add(p0, G.mul(nin, tk)), G.add(p0, G.mul(out, tk))); segLine(G.add(p1, G.mul(nin, tk)), G.add(p1, G.mul(out, tk))); }
       const t = o.type;
       if (o.sw !== 0) {

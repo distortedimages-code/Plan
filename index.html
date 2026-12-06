@@ -887,6 +887,19 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     for (const r of others) { const P = r.pts, n = P.length; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], e = G.sub(b, a), den = nOut.x * e.y - nOut.y * e.x; if (Math.abs(den) < 1e-9) continue; const w = G.sub(a, c), t = (w.x * e.y - w.y * e.x) / den, u = (w.x * nOut.y - w.y * nOut.x) / den; if (t > 20 && t < 700 && u >= -0.001 && u <= 1.001) best = Math.min(best, t); } }
     return isFinite(best) ? best : 0;
   }
+  /* côté du vantail d'une porte vue depuis une pièce : 'self' (elle s'ouvre dans cette pièce), 'other' (dans la voisine), null (passage, galandage : pas de vantail au nu d'un mur) */
+  function swingSide(room, o, allRooms) {
+    if (!['porte', 'porte2', 'coulissante'].includes(o.type)) return null;
+    let m = o, mRoom = room;
+    if (o.sw === 0 && o.link) { const nb = allRooms.find((r) => r.id === o.to), tw = nb && (nb.openings || []).find((x) => x.link === o.link && x !== o); if (tw) { m = tw; mRoom = nb; } }
+    if (m.sw === 0) return null;
+    const into = m.out ? m.to : mRoom.id; return into === room.id ? 'self' : into ? 'other' : null;
+  }
+  /* position du joint de seuil dans l'embrasure, mesurée depuis le nu du mur de cette pièce (0 = nu de ce mur, t = nu du mur d'en face) */
+  function doorJointAt(room, o, allRooms, P, t) {
+    if (P.doorAt === 'vantail') { const sd = swingSide(room, o, allRooms); if (sd === 'self') return 0; if (sd === 'other') return t; }
+    return t / 2;
+  }
   function withDoorTongues(room, allRooms, P) {
     if (!P.doorMid || !room.openings || !room.openings.length) return room.pts;
     const pts = G.ensureCCW(room.pts), n = pts.length, flip = pts !== room.pts && pts[0] !== room.pts[0]; // ensureCCW peut inverser l'ordre des sommets
@@ -902,7 +915,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       const t = wallDepth(c, nOut, other.length ? other : allRooms.filter((r) => r !== room)); if (!t) continue; // porte vers l'extérieur : rien à prolonger
       // le joint au seuil reste étroit (20 mm au total par défaut) même si le jeu le long des murs est plus large :
       // la langue avance d'autant au-delà du milieu, le retrait du jeu la ramène à un demi-joint du milieu
-      const j = Math.min(P.doorJoint || 20, 2 * P.gap), h = Math.min(t, t / 2 + Math.max(0, P.gap - j / 2));
+      const j = Math.min(P.doorJoint || 20, 2 * P.gap), at = doorJointAt(room, o, allRooms, P, t);
+      const h = at >= t - 0.5 ? t + P.gap - j / 2 : at <= 0.5 ? Math.max(0, P.gap - j / 2) : Math.min(t, t / 2 + Math.max(0, P.gap - j / 2)); /* seuil sous la porte : la pièce d'en face traverse l'embrasure, celle où s'ouvre la porte s'arrête au nu du mur */
+      if (h < 1) continue;
       (byWall[o.wall] = byWall[o.wall] || []).push({ pos, w, h, d, nOut, a });
     }
     if (!Object.keys(byWall).length) return room.pts;
@@ -1007,10 +1022,14 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     else { rec = recommendDir(lead, P, obsFor(lead)); ang = rec.ang; }
     // repère local : lames selon x
     const ext = new Map(rooms.map((room) => [room, withDoorTongues(room, opts.all || rooms, P)]));
+    /* repère du calepinage (phase des rangs, motif, départ) : toujours celui des seuils au milieu du mur,
+       pour que déplacer les barres de seuil ne change que les bouts de lames des embrasures */
+    const extRef = P.doorAt === 'vantail' && P.doorMid !== false ? new Map(rooms.map((room) => [room, withDoorTongues(room, opts.all || rooms, Object.assign({}, P, { doorAt: 'milieu' }))])) : ext;
     const build = (a) => rooms.map((room) => {
       const loc = rotAll(room.pts, -a), outer = G.offset(rotAll(ext.get(room), -a), P.gap);
+      const ref = extRef === ext ? outer : G.offset(rotAll(extRef.get(room), -a), P.gap);
       const obs = obsFor(room), holes = obs.map((o) => G.offset(rotAll(o.pts, -a), -P.gap));
-      return { room, loc, outer, holes, obs };
+      return { room, loc, outer, ref, holes, obs };
     });
     let R = build(ang);
     // mur de départ
@@ -1036,14 +1055,16 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (side === 'T') { ang += Math.PI; R = build(ang); }
     const leadR2 = R.find((x) => x.room === lead);
     const startE = startEdgeIdx != null ? (() => { const a = leadR2.loc[startEdgeIdx], b = leadR2.loc[(startEdgeIdx + 1) % n]; return { a, b, y: Math.min(a.y, b.y) + P.gap }; })() : null;
-    const startY = startE ? (() => { const oy = G.bbox(leadR2.outer); const near = horizEdges(leadR2.outer, []).filter((e) => e.side === 'B').sort((p, q) => Math.abs(p.y - startE.y) - Math.abs(q.y - startE.y))[0]; return near ? (near.dev > 3 && near.dev <= W / 3 ? near.ya : near.y) : oy.y0; })() : G.bbox(leadR2.outer).y0;
+    const startY = startE ? (() => { const oy = G.bbox(leadR2.ref); const near = horizEdges(leadR2.ref, []).filter((e) => e.side === 'B').sort((p, q) => Math.abs(p.y - startE.y) - Math.abs(q.y - startE.y))[0]; return near ? (near.dev > 3 && near.dev <= W / 3 ? near.ya : near.y) : oy.y0; })() : G.bbox(leadR2.ref).y0;
     // phase
-    const edges = R.flatMap((x) => horizEdges(x.outer, x.holes));
+    const edges = R.flatMap((x) => horizEdges(x.ref, x.holes));
     const ph = bestPhase(edges, W, startY, P, (lead.cal && lead.cal.first) || P.firstRow);
     const p = ph.p;
     // rangs
-    let gy0 = Infinity, gy1 = -Infinity; R.forEach((x) => { const b = G.bbox(x.outer); gy0 = Math.min(gy0, b.y0); gy1 = Math.max(gy1, b.y1); });
+    let gy0 = Infinity, gy1 = -Infinity; R.forEach((x) => { const b = G.bbox(x.ref); gy0 = Math.min(gy0, b.y0); gy1 = Math.max(gy1, b.y1); });
     const kmin = Math.floor((gy0 - p) / W), kmax = Math.ceil((gy1 - p) / W);
+    let ky0 = gy0, ky1 = gy1; R.forEach((x) => { const b = G.bbox(x.outer); ky0 = Math.min(ky0, b.y0); ky1 = Math.max(ky1, b.y1); });
+    const kLo = Math.min(kmin, Math.floor((ky0 - p) / W)), kHi = Math.max(kmax, Math.ceil((ky1 - p) / W));
     // sens de pose dans le rang : depuis l'angle gauche face au mur de départ => u = -x
     const s = opts.fromRight ? 1 : -1;
     const st = { boards: 0, reused: 0, wasteLen: 0, poolS: [], poolE: [], X0: 0 };
@@ -1051,7 +1072,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (P.pattern !== 'anglaise') {
       const off = P.pattern === 'pont12' ? L / 2 : L / 3; let best = null;
       const runsAll = [];
-      for (const x of R) for (let k = kmin; k < kmax; k++) { const ya = p + k * W, yb = ya + W; const iv = G.mergeIntervals([ya + 0.5, yb - 0.5, (ya + yb) / 2].flatMap((y) => regionIntervals(x.outer, x.holes, y))); iv.forEach((v) => runsAll.push({ k, u0: Math.min(s * v[0], s * v[1]), u1: Math.max(s * v[0], s * v[1]) })); }
+      for (const x of R) for (let k = kmin; k < kmax; k++) { const ya = p + k * W, yb = ya + W; const iv = G.mergeIntervals([ya + 0.5, yb - 0.5, (ya + yb) / 2].flatMap((y) => regionIntervals(x.ref, x.holes, y))); iv.forEach((v) => runsAll.push({ k, u0: Math.min(s * v[0], s * v[1]), u1: Math.max(s * v[0], s * v[1]) })); }
       for (let X0 = 0; X0 < L; X0 += 10) {
         let mn = Infinity;
         for (const r of runsAll) { if (r.u1 - r.u0 <= L) continue; const j0 = X0 + (((r.k - kmin) * off) % L); let first = ((j0 - r.u0) % L + L) % L; if (first < 20) first += L; let j = r.u0 + first; while (j + L < r.u1 - 0.5) j += L; const last = r.u1 - j; mn = Math.min(mn, first, last); }
@@ -1063,7 +1084,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     // ordre de pose : le rang du mur de départ, puis on s'en éloigne ; les rangs situés derrière le mur de départ
     // (niche, renfoncement) viennent ensuite, en repartant du 1er rang vers eux
     const kStart = Math.min(kmax - 1, Math.max(kmin, Math.floor((startY + 0.5 - p) / W)));
-    const order = []; for (let k = kStart; k < kmax; k++) order.push({ k, back: false }); for (let k = kStart - 1; k >= kmin; k--) order.push({ k, back: true });
+    const order = []; for (let k = kStart; k < kHi; k++) order.push({ k, back: false }); for (let k = kStart - 1; k >= kLo; k--) order.push({ k, back: true });
     const J = new Map(); let seq = 0, rowNo = 0;
     for (const { k, back } of order) {
       const ya = p + k * W, yb = ya + W, rowIdx = k - kmin; const rowJ = [];
@@ -1156,7 +1177,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       const other = ctx.byId[d.to];
       const sameGroup = other && ctx.groupOf(other) === ctx.groupOf(room) && ctx.groupOf(room);
       const nm = other ? other.name : 'pièce voisine';
-      const jt = Math.round(P.doorJoint || 20), mid = P.doorMid && other, where = mid ? `centré au milieu de l'embrasure (le parquet de chaque pièce va jusqu'à la moitié du mur, joint de ${jt} mm au plus sous le seuil)` : 'à l\'aplomb du vantail fermé';
+      const jt = Math.round(P.doorJoint || 20), sd = swingSide(room, d, ctx.all || []), atDoor = P.doorMid && other && P.doorAt === 'vantail' && sd, mid = P.doorMid && other && !atDoor, where = atDoor ? (sd === 'self' ? `sous la porte, au nu du mur de cette pièce (le parquet de ${nm} traverse l'embrasure, joint de ${jt} mm au plus)` : `sous la porte, au nu du mur de ${nm} (le parquet de cette pièce traverse l'embrasure, joint de ${jt} mm au plus)`) : mid ? `centré au milieu de l'embrasure (le parquet de chaque pièce va jusqu'à la moitié du mur, joint de ${jt} mm au plus sous le seuil)` : 'à l\'aplomb du vantail fermé';
       if (sameGroup) A.push({ t: 'jonction', s: `Passage vers ${nm} : rangs alignés de part et d'autre${mid ? ', joint ' + where : ''}. Recouper le bas des huisseries à l'épaisseur du parquet + sous-couche pour glisser les lames dessous.` });
       else if (other && other.parquet === false) A.push({ t: 'jonction', s: `Passage vers ${nm} : profilé de transition (changement de revêtement) ${where}.` });
       else A.push({ t: 'jonction', s: `Passage vers ${nm} : ${P.lay === 'flottante' ? 'joint de fractionnement + barre de seuil' : 'barre de seuil'} ${where}. Recouper le bas des huisseries.` });
@@ -1176,7 +1197,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const pieces = shapes.filter((s) => s.kind === 'piece' && s.pts && s.pts.length >= 3); // pour mesurer l'épaisseur des murs aux portes, même vers une pièce carrelée
     const groupOf = (r) => (r.cal && r.cal.group) || '';
     const groups = {}; rooms.forEach((r) => { const g = groupOf(r) || '#' + r.id; (groups[g] = groups[g] || []).push(r); });
-    const ctx = { byId, groupOf };
+    const ctx = { byId, groupOf, all: pieces };
     const results = {}; let totalBoards = 0, totalArea = 0, totalWaste = 0, totalReused = 0;
     for (const g of Object.keys(groups)) {
       let gr, Pg = P, gapInfo = null;
@@ -1243,7 +1264,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     return out;
   }
 
-  PL.layout = { DEFAULTS, computeFloor, computeGroup, recommendDir, boardPolys, wallName, fmt, fmtm, LINK_COLORS };
+  PL.layout = { DEFAULTS, computeFloor, computeGroup, recommendDir, boardPolys, wallName, fmt, fmtm, LINK_COLORS, swingSide, doorJointAt, wallDepth };
 })();
 
 /* Calepin — analyse d'un plan vectoriel : échelle, calques, murs, pièces, ouvertures, escaliers. */
@@ -5019,6 +5040,13 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       const { d, nin, p0, p1 } = g; const w = g.w; const col = isSel ? C.red : C.ink; const out = G.mul(nin, -1);
       ctx.strokeStyle = col; ctx.lineWidth = isSel ? 1.6 : 1;
       if (T > 15) { const jamb = (p) => segLine(p, G.add(p, G.mul(out, T))); jamb(p0); jamb(p1); }
+      if (T > 15 && o.link && (App.ops.DOORS.includes(o.type) || o.type === 'passage') && !(o.sill > 0)) { /* barre de seuil fine, au joint du calepinage (milieu du mur, ou sous la porte) */
+        const tw = App.ops.twin(r, o), Pq = Object.assign({}, PL.layout.DEFAULTS, S.p.parquet || {});
+        if (tw && String(o.oid) < String(tw.o.oid) && Pq.doorMid !== false && (r.parquet !== false || tw.room.parquet !== false)) {
+          const at = PL.layout.doorJointAt(r, o, App.shapesOn(r.floor).filter((x) => x.kind === 'piece'), Pq, T), jw = Math.min(Pq.doorJoint || 20, 40) + 12, a = Math.max(-jw / 2, at - jw / 2), b = Math.min(T + jw / 2, at + jw / 2);
+          path([G.add(p0, G.mul(out, a)), G.add(p1, G.mul(out, a)), G.add(p1, G.mul(out, b)), G.add(p0, G.mul(out, b))]); ctx.fillStyle = '#d9d3c6'; ctx.fill(); ctx.lineWidth = 0.8; ctx.stroke(); ctx.lineWidth = isSel ? 1.6 : 1;
+        }
+      }
       else { const tk = 5 / z; segLine(G.add(p0, G.mul(nin, tk)), G.add(p0, G.mul(out, tk))); segLine(G.add(p1, G.mul(nin, tk)), G.add(p1, G.mul(out, tk))); }
       const t = o.type;
       if (o.sw !== 0) {
@@ -6173,7 +6201,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         ${pr('L', 'Longueur de lame', 'mm')}${pr('W', 'Largeur utile', 'mm')}${pr('T', 'Épaisseur', 'mm')}
         <div class="field"><label>Motif</label><select data-c="pq.pattern"><option value="anglaise" ${P.pattern === 'anglaise' ? 'selected' : ''}>À l'anglaise (coupe perdue)</option><option value="pont12" ${P.pattern === 'pont12' ? 'selected' : ''}>Pont de bateau ½</option><option value="pont13" ${P.pattern === 'pont13' ? 'selected' : ''}>Pont de bateau ⅓</option></select></div>
         <div class="field"><label>Pose</label><select data-c="pq.lay"><option value="flottante" ${P.lay === 'flottante' ? 'selected' : ''}>Flottante (clipsée)</option><option value="collee" ${P.lay === 'collee' ? 'selected' : ''}>Collée</option><option value="clouee" ${P.lay === 'clouee' ? 'selected' : ''}>Clouée</option></select></div>
-        <div class="field"><label>Seuils de porte centrés (parquet jusqu'au milieu de l'embrasure)</label><input type="checkbox" data-c="pqDoorMid" ${P.doorMid !== false ? 'checked' : ''}></div>
+        <div class="field"><label>Barre de seuil des portes</label><div class="seg sm"><button data-a="pqseuil" data-v="vantail" aria-pressed="${P.doorMid !== false && P.doorAt === 'vantail'}">Sous la porte</button><button data-a="pqseuil" data-v="milieu" aria-pressed="${P.doorMid !== false && P.doorAt !== 'vantail'}">Au milieu du mur</button><button data-a="pqseuil" data-v="nu" aria-pressed="${P.doorMid === false}">Au nu des murs</button></div></div>
+        <p class="hint2">${P.doorMid === false ? 'Le parquet de chaque pièce s\'arrête au nu de ses murs ; l\'embrasure reste à part.' : P.doorAt === 'vantail' ? 'La barre se pose sous la porte fermée, contre le chambranle de la pièce où elle s\'ouvre ; le parquet de l\'autre pièce traverse l\'embrasure. Les passages sans porte gardent le seuil au milieu.' : 'Le parquet de chaque pièce va jusqu\'au milieu de l\'embrasure, la barre de seuil est centrée dans le mur.'}${P.doorMid === false ? '' : ' Passer de l\'un à l\'autre ne change que la longueur des lames des rangs qui passent sous les portes ; le reste du calepinage ne bouge pas.'}</p>
         ${P.doorMid !== false ? `<div class="field"><label>Joint au seuil (total, au plus)</label><div class="unit"><input data-c="pq.doorJoint" inputmode="decimal" value="${P.doorJoint ?? 20}"><span>mm</span></div></div>` : ''}
         <div class="field"><label>Jeu de dilatation</label><div class="seg sm"><button data-a="gapmode" data-v="auto" aria-pressed="${P.gapMode !== 'fixe'}">Calculé</button><button data-a="gapmode" data-v="fixe" aria-pressed="${P.gapMode === 'fixe'}">Fixe</button></div></div>
         ${P.gapMode === 'fixe' ? pr('gap', 'Jeu périphérique', 'mm') : `${pr('gapMin', 'Jeu minimum', 'mm')}${pr('gapPerM', 'Par mètre de longueur posée', 'mm')}<p class="hint2">Règle courante des notices de pose flottante : 0,15 % de la plus grande dimension posée d'un seul tenant (1,5 mm par mètre), 8 mm au minimum. Le jeu est calculé pour chaque zone posée d'un tenant. Vérifiez la notice de votre parquet.</p>`}${pr('minStagger', 'Décalage mini des joints', 'mm')}${pr('minPiece', 'Longueur mini d\'une coupe', 'mm')}${pr('minRow', 'Largeur mini d\'un rang', 'mm')}${pr('perBox', 'Lames par paquet', 'lames')}${pr('waste', 'Marge de chute', '%')}
@@ -6426,6 +6455,25 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       case 'cloudsync': { const C = App.cloud; if (!C) break; if (!C.ready) await C.init(); else { await C.pull(); await C.push(true); } App.toast(C.state === 'ok' ? 'Projet synchronisé avec votre compte' : 'Synchronisation impossible pour le moment'); ui.refresh(); break; }
       case 'copyjson': try { await navigator.clipboard.writeText(JSON.stringify(S.p)); App.toast('Projet copié'); } catch (err) { App.toast('Copie refusée par le navigateur'); } break;
       case 'impjson': ui.pickProject(); break;
+      case 'pqseuil': {
+        S.pqOpen = true;
+        /* ce que le déplacement des barres de seuil change dans le calepinage, pièce par pièce */
+        const sig = () => { const m = {}; for (const f of S.p.floors) { const cal = App.calepinage(f.id); for (const id in cal.results) { const L = m[id] = []; (cal.results[id].rows || []).forEach((row) => row.runs.forEach((u) => u.pieces.forEach((pc) => L.push({ g: Math.round(pc.a) + ':' + Math.round(pc.b) + ':' + row.k, n: pc.n, c: (pc.src || '') + ':' + (pc.from == null ? '' : pc.from) + ':' + (pc.fromN == null ? '' : pc.fromN) })))); } } return m; };
+        const P0 = S.p.parquet || {}, was = P0.doorMid === false ? 'nu' : P0.doorAt === 'vantail' ? 'vantail' : 'milieu';
+        if (v === was) break;
+        const A = sig();
+        App.mutate((Q) => { Q.parquet = Object.assign({}, Q.parquet, { doorMid: v !== 'nu', doorAt: v === 'vantail' ? 'vantail' : 'milieu' }); });
+        const B = sig(), len = new Set(), num = new Set(), chu = new Set(); let nl = 0;
+        for (const id of new Set([...Object.keys(A), ...Object.keys(B)])) {
+          const a = new Map(), b = B[id] || []; (A[id] || []).forEach((x) => a.set(x.g, x));
+          for (const y of b) { const x = a.get(y.g); if (!x) { nl++; len.add(id); continue; } if (x.n !== y.n) num.add(id); if (x.c !== y.c) chu.add(id); }
+          if ((A[id] || []).length !== b.length) num.add(id);
+        }
+        const names = (set) => [...set].map((id) => (App.byId(id) || {}).name || '?').join(', ');
+        if (!nl && !num.size && !chu.size) App.toast('Calepinage inchangé.', 4000);
+        else App.toast((nl ? `${nl} lame${nl > 1 ? 's changent' : ' change'} de longueur (${names(len)}).` : '') + (num.size ? ` Numérotation décalée : ${names(num)}.` : ' Numérotation inchangée.') + (chu.size ? ` Chutes réattribuées : ${names(chu)}.` : '') + ' Flèche ↶ en haut pour revenir.', 9000);
+        break;
+      }
       case 'pastejson': { const r = await ui.dialog('Coller un projet', '<p>Collez ici le texte d\'un projet exporté.</p><textarea name="t"></textarea>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Charger', cls: 'primary' }]); if (r.i === 1) loadProjectText(r.vals.t); break; }
       case 'fadd': { const r = await ui.dialog('Nouvel étage', '<div class="field"><label>Nom</label><input name="n" value="Étage"></div>', [{ label: 'Annuler', cls: 'ghost' }, { label: 'Ajouter', cls: 'primary', def: true }]); if (r.i !== 1) break; const f = { id: App.uid(), name: r.vals.n || 'Étage', level: Math.max(...S.p.floors.map((x) => x.level)) + 1 }; App.mutate((P) => { P.floors.push(f); P.floorId = f.id; }); App.fitAll(); break; }
       case 'fren': { const f = S.p.floors.find((x) => x.id === v); const r = await ui.dialog('Renommer l\'étage', `<div class="field"><label>Nom</label><input name="n" value="${esc(f.name)}"></div>`, [{ label: 'Annuler', cls: 'ghost' }, { label: 'Renommer', cls: 'primary', def: true }]); if (r.i === 1 && r.vals.n) App.mutate(() => { f.name = r.vals.n; }); break; }
@@ -9692,7 +9740,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       quad(B, P3(p0, sill), P3(q0, sill), P3(q0, top), P3(p0, top), H3(W.d), WALL);
       quad(B, P3(p1, sill), P3(q1, sill), P3(q1, top), P3(p1, top), H3(W.d, -1), WALL);
       quad(B, P3(p0, top), P3(p1, top), P3(q1, top), P3(q0, top), [0, -1, 0], WALL);
-      quad(B, P3(p0, sill), P3(p1, sill), P3(q1, sill), P3(q0, sill), [0, 1, 0], sill > 0 ? WALL : st.C.sill);
+      const cp = st.calP, flx = st._fl, thr = sill === 0 && tw && !I.win && cp && cp.doorMid !== false && flx && (r.parquet !== false || tw.room.parquet !== false);
+      if (thr) { /* embrasure entre deux pièces : parquet continu, barre de seuil fine au joint (au milieu, ou sous la porte selon le calepinage) */
+        fill(flx.FL, [p0, p1, q1, q0], [], () => 0, [0, 1, 0], null, flx.uvf);
+        const at = PL.layout.doorJointAt(r, o, st.rooms, cp, depth), jw = Math.min(cp.doorJoint || 20, 40) + 12, a = Math.max(-jw / 2, at - jw / 2), b = Math.min(depth + jw / 2, at + jw / 2);
+        prism(B, [G.add(p0, G.mul(out, a)), G.add(p1, G.mul(out, a)), G.add(p1, G.mul(out, b)), G.add(p0, G.mul(out, b))], 0, 5, PH ? hexLin('#bdb6a8') : st.C.sill);
+      } else quad(B, P3(p0, sill), P3(p1, sill), P3(q1, sill), P3(q0, sill), [0, 1, 0], sill > 0 ? WALL : st.C.sill);
       for (const h of sill > 0 ? [sill, top] : [top]) { ln(P3(p0, h), P3(q0, h)); ln(P3(p1, h), P3(q1, h)); }
       if (!tw) { ln(P3(q0, sill), P3(q0, top)); ln(P3(q1, sill), P3(q1, top)); ln(P3(q0, top), P3(q1, top)); if (sill > 0) ln(P3(q0, sill), P3(q1, sill)); }
       // dormant et montants de la fenêtre
@@ -9739,6 +9792,17 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     }
   };
 
+  /* embrasures de portes et passages entre deux pièces : le parquet y continue (calepinage : chaque pièce jusqu'au joint) */
+  const embrasures = (rooms) => {
+    const out = [], P = Object.assign({}, PL.layout.DEFAULTS, (App.state.p && App.state.p.parquet) || {}); if (P.doorMid === false) return out;
+    for (const r of rooms) for (const o of r.openings || []) {
+      if (!o.link || !(App.ops.DOORS.includes(o.type) || o.type === 'passage') || o.sill > 0) continue;
+      const tw = App.ops.twin(r, o); if (!tw || String(o.oid) > String(tw.o.oid) || (r.parquet === false && tw.room.parquet === false)) continue;
+      const g = App.ops.geo(r, o), tg = App.ops.geo(tw.room, tw.o); if (!g || !tg) continue; const depth = Math.abs(G.dot(G.sub(tg.p0, g.p0), g.nin)); if (depth < 5) continue;
+      const dv = G.mul(g.nin, -depth); out.push({ q: [g.p0, g.p1, G.add(g.p1, dv), G.add(g.p0, dv)], rooms: [r, tw.room] });
+    }
+    return out;
+  };
   const floorTexture = (fid, rooms, bb, cal) => {
     const W = bb.x1 - bb.x0, H = bb.y1 - bb.y0, k = Math.min(2048 / W, 2048 / H, 0.5); const cw = Math.max(16, Math.ceil(W * k)), ch = Math.max(16, Math.ceil(H * k));
     const c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d');
@@ -9759,6 +9823,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       x.save(); x.shadowColor = 'rgba(0,0,0,0.42)'; x.shadowBlur = 260 * k; x.shadowOffsetX = 20000; x.lineWidth = 120 * k; x.translate(-20000, 0); path(r.pts); x.strokeStyle = '#000'; x.stroke(); x.restore();
       x.restore();
     }
+    for (const em of embrasures(rooms)) { /* embrasures : lames des deux pièces jusqu'au joint */
+      x.save(); path(em.q); x.clip(); x.fillStyle = '#dbdbdb'; x.fillRect(0, 0, cw, ch); x.strokeStyle = '#8c8c8c'; x.lineWidth = Math.max(1, 3 * k * 2);
+      for (const rr of em.rooms) { const polys = cal && cal.results[rr.id] ? (cal.polys = cal.polys || {}, cal.polys[rr.id] = cal.polys[rr.id] || PL.layout.boardPolys(cal.results[rr.id])) : null; if (polys) for (const b of polys) { path(b.poly); x.stroke(); } }
+      x.restore(); }
     x.save(); x.shadowColor = 'rgba(0,0,0,0.38)'; x.shadowBlur = 180 * k; x.shadowOffsetX = 20000; x.translate(-20000, 0); x.fillStyle = '#000';
     for (const s of App.shapesOn(fid)) if (['meuble', 'poteau', 'forme'].includes(s.kind) || (s.kind === 'exclusion' && s.lib !== 'tremie') || (s.kind === 'escalier' && !(s.stair && s.stair.dir === 'descend'))) { path(s.pts); x.fill(); }
     x.restore();
@@ -9863,6 +9931,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       x.save(); x.shadowColor = 'rgba(0,0,0,0.30)'; x.shadowBlur = 220 * k; x.shadowOffsetX = 20000; x.lineWidth = 110 * k; x.translate(-20000, 0); path(r.pts); x.strokeStyle = '#000'; x.stroke(); x.restore();
       x.restore();
     }
+    for (const em of embrasures(rooms)) { /* embrasures : lames des deux pièces jusqu'au joint, fond bois sous le joint */
+      x.save(); path(em.q); x.clip(); x.fillStyle = tone(wood, 0.86, 0); x.fillRect(0, 0, cw, ch);
+      for (const rr of em.rooms) { if (rr.parquet === false) continue; const polys = cal && cal.results[rr.id] ? (cal.polys = cal.polys || {}, cal.polys[rr.id] = cal.polys[rr.id] || PL.layout.boardPolys(cal.results[rr.id])) : null; if (polys) for (const b of polys) plank(b.poly, n++); }
+      x.restore(); }
     x.save(); x.shadowColor = 'rgba(0,0,0,0.30)'; x.shadowBlur = 150 * k; x.shadowOffsetX = 20000; x.translate(-20000, 0); x.fillStyle = '#000';
     for (const s of App.shapesOn(fid)) if (!(App.stack && App.stack.ceil(s)) && (['meuble', 'poteau', 'forme'].includes(s.kind) || (s.kind === 'exclusion' && s.lib !== 'tremie') || (s.kind === 'escalier' && !(s.stair && s.stair.dir === 'descend')))) { path(s.pts); x.fill(); }
     x.restore();
@@ -10108,6 +10180,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const ramp = (m) => (m.s.stair && m.s.stair.mid === 'rampant' ? notchOf(m).map((q) => q.outer) : []); // mur central en pente : le sol (étage) et le plafond (rez) s'ouvrent au-dessus
     const ups = stairs.filter((m) => !m.down).flatMap((m) => [m.s.pts, ...ramp(m)]), downs = stairs.filter((m) => m.down).flatMap((m) => [m.s.pts, ...ramp(m)]);
     const uvf = (p) => [(p.x - bb.x0) / (bb.x1 - bb.x0), (p.y - bb.y0) / (bb.y1 - bb.y0)];
+    st._fl = { FL, uvf }; st.calP = Object.assign({}, PL.layout.DEFAULTS, (App.state.p && App.state.p.parquet) || {}); /* seuils : sol de l'embrasure en parquet, barre fine au joint */
     const fps0 = shapes.filter((z) => z.kind === 'plafond' && z.drop > 0);
     const X = App.ext, xon = !!(X && X.cfg().on), FLs = xon ? X.floors() : [], VX = xon && FLs.length && FLs[FLs.length - 1].id === fid ? X.veluxes(fid) : []; /* fenêtres de toit percées dans le rampant et la couverture */
     for (const r of rooms) {
