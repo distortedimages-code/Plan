@@ -141,12 +141,17 @@
     const { runs: R, excluded } = runs(ctx, P), pieces = [], cornerList = [], angOv = ctx.angles || {}, lenOv = ctx.lengths || {};
     const o0 = ctx.room.pts[0], rel = (p) => ptKey({ x: p.x - o0.x, y: p.y - o0.y });
     let nIn = 0, nOut = 0, total = 0;
+    /* clé d'un mur pour les longueurs relevées : n° du mur de la pièce + rang du tronçon le long de ce mur.
+       Elle ne bouge ni quand on déplace la pièce, ni quand on change le retrait aux portes. */
+    const byWall = {};
+    for (const run of R) for (const tr of run.tr) if (tr.src === 'mur') (byWall[tr.wall] = byWall[tr.wall] || []).push(tr);
+    for (const w in byWall) { const a = ctx.room.pts[w], L = byWall[w]; L.sort((p, q) => G.dot(G.sub(G.lerp(p.a, p.b, 0.5), a), p.d) - G.dot(G.sub(G.lerp(q.a, q.b, 0.5), a), q.d)); L.forEach((tr, i) => { tr.wkey = 'w' + w + '#' + i; }); }
     for (const run of R) {
       const T = run.tr, m = T.length;
       const plan = (k) => Math.PI - turn(T[k].d, T[(k + 1) % m].d);
       const corner = (k) => { const ov = angOv[rel(T[k].b)]; return ov > 0 && ov < 360 ? (ov * Math.PI) / 180 : plan(k); };
       T.forEach((tr, k) => {
-        tr.mkey = rel(G.lerp(tr.a, tr.b, 0.5)); if (lenOv[tr.mkey] > 0) tr.lenM = +lenOv[tr.mkey];
+        const old = rel(G.lerp(tr.a, tr.b, 0.5)); tr.mkey = tr.wkey || old; const lv = lenOv[tr.mkey] > 0 ? lenOv[tr.mkey] : lenOv[old]; if (lv > 0) tr.lenM = +lv;
         const len = tr.lenM || tr.len; tr.sc = tr.len / len;
         /* bout : coupe droite, ou retour d'onglet (aux chambranles, aux bouts visibles) : la face va jusqu'au bout,
            le dos s'arrête une épaisseur avant, et un petit retour coupé à 45° revient vers le mur */

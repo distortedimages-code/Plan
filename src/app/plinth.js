@@ -237,10 +237,11 @@
   }
   /* relevés sur place : angle de chaque bout en coin, longueur réelle du mur */
   const angBtn = (c, r, lab) => { const v = c.inner ? c.alpha : 360 - c.alpha; return `<button class="plm${c.measured ? ' on' : ''}" data-a="pl-ang" data-v="${r.id}|${c.key}"><small>${lab}</small><b>${c.measured ? '🔒 ' : ''}${fmtDeg(v)}°</b><small>${c.measured ? 'relevé' : 'plan · toucher pour saisir'}</small></button>`; };
+  const lenBtn = (tr, r, lab) => `<button class="plm${tr.lenM ? ' on' : ''}" data-a="pl-len" data-v="${r.id}|${tr.mkey}"><small>${lab}</small><b>${tr.lenM ? '🔒 ' : ''}${mm(tr.lenM || tr.len)}</b><small>${tr.lenM ? 'relevée' : 'plan · toucher pour saisir'}</small></button>`;
   function measureRow(pc, x) {
     if (!x) return ''; const tr = pc.tr, L = x.res.cornerList, r = x.r, out = [];
     if (pc === tr.pieces[0]) { const c = L.find((y) => y.B === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
-    out.push(`<button class="plm${tr.lenM ? ' on' : ''}" data-a="pl-len" data-v="${r.id}|${tr.mkey}"><small>longueur du mur</small><b>${tr.lenM ? '🔒 ' : ''}${mm(tr.lenM || tr.len)}</b><small>${tr.lenM ? 'relevée' : 'plan · toucher pour saisir'}</small></button>`);
+    out.push(lenBtn(tr, r, 'longueur du mur'));
     if (pc === tr.pieces[tr.pieces.length - 1]) { const c = L.find((y) => y.A === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
     return `<div class="plms">${out.join('')}</div>`;
   }
@@ -251,6 +252,8 @@
       <p style="margin:4px 0">${x.res.pieces.length} morceaux, ${x.res.corners.in} angles rentrants, ${x.res.corners.out} sortants${D.scope === 'piece' ? `, ${bars.size} barres` : ` — dans ${bars.size} barres (chutes partagées)`}.</p>
       <p style="margin:10px 0 0"><b>Relevé des angles</b> — ${x.res.cornerList.filter((c) => c.measured).length} sur ${x.res.cornerList.length}</p>
       <div class="plms">${x.res.cornerList.map((c) => angBtn(c, r, `n° ${c.nA}/${c.nB} · ${c.inner ? 'rentrant' : 'sortant'}`)).join('')}</div>
+      <p style="margin:10px 0 0"><b>Relevé des murs</b> — ${x.res.walls.filter((t) => t.lenM).length} sur ${x.res.walls.length}</p>
+      <div class="plms">${x.res.walls.map((t) => lenBtn(t, r, `n° ${t.pieces[0].n}${t.pieces.length > 1 ? '–' + t.pieces[t.pieces.length - 1].n : ''}`)).join('')}</div>
       <p style="margin:10px 0 0"><b>Morceaux</b></p>
       <div class="plist">${x.res.pieces.map((pc) => `<button data-a="pl-sel" data-v="${r.id}|${pc.n}"><i style="background:${pc.bar ? pc.bar.col : '#999'}">${pc.n}</i>${mm(pc.raw)}<small>${esc(short(pc.e0))} · ${esc(short(pc.e1))}</small></button>`).join('')}</div></div>`;
   }
@@ -373,16 +376,17 @@
     App.toast(r.v == null ? 'Mesure retirée' : `Portes de ${cls} : ${Math.round(r.v)} mm hors chambranles (verrouillé)`);
   };
   K.editLen = async (id, mkey) => {
-    const x = find(id); if (!x) return; const tr = x.res.walls.find((t) => t.mkey === mkey); if (!tr) return;
+    const x = find(id); if (!x) return; const W = x.res.walls, i = W.findIndex((t) => t.mkey === mkey), tr = W[i]; if (!tr) return;
     const nA = tr.pieces[0].n, nB = tr.pieces[tr.pieces.length - 1].n;
     const r = await sheet({
       title: `Longueur du mur · ${x.r.name}`, sub: `Plinthe${nA === nB ? ' n° ' + nA : 's n° ' + nA + ' à ' + nB}. Plan : ${Math.round(tr.len)} mm${tr.lenM ? ' · relevé actuel verrouillé' : ''}.`,
-      value: tr.lenM || tr.len, unit: 'mm', steps: [-10, -1, 1, 10], dec: 0, min: 20, max: 20000, canReset: !!tr.lenM, next: false,
+      value: tr.lenM || tr.len, unit: 'mm', steps: [-10, -1, 1, 10], dec: 0, min: 20, max: 20000, canReset: !!tr.lenM, next: i < W.length - 1,
       help: 'Mesurez au ras du sol, d\'un angle à l\'autre (ou jusqu\'au chambranle, à la baie, à l\'escalier).',
       preview: (v) => { const d = v - tr.len; return Math.abs(d) < 0.5 ? 'Identique au plan.' : `${d > 0 ? '+' : '−'} ${Math.round(Math.abs(d))} mm par rapport au plan : les coupes de ce mur sont recalculées, le plan ne bouge pas.`; },
     });
     if (r === undefined) return;
     App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return; const a = Object.assign({}, rm.plinthLen || {}); if (r.v == null) delete a[mkey]; else a[mkey] = Math.round(r.v); rm.plinthLen = a; });
     App.toast(r.v == null ? 'Longueur remise comme sur le plan' : `Longueur relevée : ${Math.round(r.v)} mm (verrouillée)`);
+    if (r.next) { const nx = W[i + 1]; if (nx) setTimeout(() => K.editLen(id, nx.mkey), 60); }
   };
 })();
