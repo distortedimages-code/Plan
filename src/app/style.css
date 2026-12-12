@@ -354,3 +354,25 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .hint .hseg{display:inline-flex;border:1px solid var(--paper)}
 .hint .hseg button{text-decoration:none;padding:4px 9px;font-weight:600}
 .hint .hseg button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+/* plinthes */
+.plcard{border:1px solid var(--ink);padding:12px;margin:12px 0}
+.plh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.plh b{font-size:17px}
+.plh span{color:#fff;font-size:12px;font-weight:700;padding:3px 8px;white-space:nowrap}
+.plends{margin:4px 0 0;padding-left:18px;font-size:13px}
+.plends li{margin:2px 0}
+.plbars{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.plbh{display:flex;gap:8px;font-size:12px;line-height:1.35}
+.plbh b{flex:none;width:34px;font-size:13px}
+.plbh a{cursor:pointer;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:2px}
+.plbh em{font-style:normal;color:var(--ink-2)}
+.plb{display:flex;height:20px;margin:4px 0 0 42px;border:1px solid var(--ink)}
+.plb span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;border-right:2px solid var(--paper);min-width:0;overflow:hidden}
+.plb em{background:repeating-linear-gradient(45deg,var(--paper) 0 3px,var(--rule) 3px 5px)}
+.plist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.plist button{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--ink);padding:5px 8px;font-size:13px;font-weight:600;min-width:86px;text-align:left}
+.plist button i{font-style:normal;color:#fff;font-size:11px;padding:0 5px;margin-bottom:2px}
+.plist button small{font-weight:400;font-size:11px;color:var(--ink-2)}
+.pltips{margin-top:14px;border-top:1px solid var(--rule);padding-top:8px;font-size:13px}
+.pltips ul{margin:4px 0 0;padding-left:18px}
+.pltips li{margin:3px 0}

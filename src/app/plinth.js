@@ -1,0 +1,251 @@
+/* Calepin — onglet Plinthes du calepinage : tracé numéroté sur le plan, fiche de coupe, plan de débit des barres, réglages. */
+(function () {
+  const PL = globalThis.PL, G = PL.geom, App = globalThis.App, S = App.state;
+  const K = (App.plinth = {});
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const fmt = (v, d = 0) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const mm = (v) => fmt(Math.round(v));
+  const COL = PL.layout.LINK_COLORS;
+  K.state = { open: { debit: true }, sel: null };
+  K.P = () => Object.assign({}, PL.plinth.DEFAULTS, S.p.plinth || {});
+  K.active = () => S.mode === 'calepinage' && S.calView === 'plinthes';
+  K.on = (r) => !!r && r.kind === 'piece' && (r.plinth != null ? !!r.plinth : r.parquet !== false);
+
+  /* ---------- contexte d'une pièce : murets, poteaux, trémies, pièces voisines, ouvertures au sol ---------- */
+  const touches = (r, Q) => Q.some((p) => G.pointInPoly(p, r.pts)) || G.pointInPoly(G.centroid(Q), r.pts) || r.pts.some((p) => G.pointInPoly(p, Q));
+  function ctxFor(r, fid, P) {
+    const shapes = App.shapesOn(fid), rooms = shapes.filter((s) => s.kind === 'piece' && s !== r);
+    const obstacles = shapes.filter((s) => s.kind === 'poteau' && s.pts && s.pts.length > 2 && touches(r, s.pts)).map((s) => s.pts);
+    const holes = shapes.filter((s) => (s.kind === 'escalier' || (s.kind === 'exclusion' && s.lib === 'tremie')) && s.pts && touches(r, s.pts)).map((s) => s.pts);
+    const covers = shapes.filter((s) => s.kind === 'meuble' && s.noPlinth && s.pts && touches(r, s.pts)).map((s) => s.pts);
+    const openings = [];
+    for (const o of r.openings || []) {
+      const g = App.ops.geo(r, o); if (!g) continue;
+      let kind = null;
+      if (App.ops.DOORS.includes(o.type)) kind = 'porte';
+      else if (o.type === 'passage') kind = 'passage';
+      else if (['baie', 'porte-fenetre', 'garage'].includes(o.type)) kind = 'baie';
+      else if (o.type === 'fenetre' && (o.sill || 0) < P.h + 10) kind = 'baie';
+      if (!kind) continue;
+      const out = G.pointInPoly(G.add(g.mid, G.mul(g.nin, 15)), r.pts) ? G.mul(g.nin, -1) : g.nin;
+      const depth = kind === 'passage' ? PL.layout.wallDepth(g.mid, out, rooms) : 0;
+      if (kind === 'passage' && depth < 20) kind = 'baie';
+      openings.push({ wall: o.wall, pos: g.pos, w: g.w, kind, depth, out });
+    }
+    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [] };
+  }
+
+  /* ---------- calcul (mis en cache jusqu'à la prochaine modification du projet) ---------- */
+  K.data = (fid = S.p.floorId) => {
+    const P = K.P(), scope = P.scope, ck = 'plinth|' + scope + '|' + (scope === 'maison' ? '*' : fid);
+    if (S.calc[ck]) return S.calc[ck];
+    const floors = scope === 'maison' ? S.p.floors.slice().sort((a, b) => (b.level || 0) - (a.level || 0)) : S.p.floors.filter((f) => f.id === fid);
+    const rooms = [];
+    for (const f of floors) for (const r of App.rooms(f.id)) {
+      if (!K.on(r)) continue; let res;
+      try { res = PL.plinth.room(ctxFor(r, f.id, P), P); } catch (e) { console.error('plinthes', r.name, e); continue; }
+      res.pieces.forEach((pc) => { pc.room = r; pc.floor = f; });
+      rooms.push({ r, f, res });
+    }
+    const groups = scope === 'piece' ? rooms.map((x) => [x]) : scope === 'etage' ? floors.map((f) => rooms.filter((x) => x.f === f)) : [rooms];
+    const bars = []; for (const g of groups) bars.push(...PL.plinth.pack(g.flatMap((x) => x.res.pieces), P));
+    const ord = new Map(); rooms.forEach((x, i) => x.res.pieces.forEach((pc) => ord.set(pc, i * 10000 + pc.n)));
+    bars.forEach((b) => { b.ord = Math.min(...b.items.map((pc) => ord.get(pc))); b.items.sort((x, y) => ord.get(x) - ord.get(y)); });
+    bars.sort((a, b) => a.ord - b.ord).forEach((b, i) => { b.no = i + 1; b.col = COL[i % COL.length]; b.items.forEach((pc) => { pc.bar = b; }); });
+    const sum = (f) => rooms.reduce((s, x) => s + f(x), 0), pcs = rooms.flatMap((x) => x.res.pieces);
+    const T = { ml: sum((x) => x.res.total) / 1000, bars: bars.length, boxes: Math.ceil(bars.length / (P.perBox || 1)), left: bars.reduce((s, b) => s + b.left, 0), keep: bars.filter((b) => b.left >= P.minOff).map((b) => b.left), cin: sum((x) => x.res.corners.in), cout: sum((x) => x.res.corners.out), pieces: pcs.length, miters: pcs.reduce((s, pc) => s + (pc.e0.k === 'onglet') + (pc.e1.k === 'onglet'), 0), cuts: pcs.reduce((s, pc) => s + pc.cuts, 0) };
+    return (S.calc[ck] = { P, rooms, bars, T, scope, floors });
+  };
+  /* longueur et barres d'un étage (liste de courses) */
+  K.floorTotals = (fid) => { const P = K.P(); const D = K.data(fid); const here = D.rooms.filter((x) => x.f.id === fid); const bars = D.bars.filter((b) => b.items.some((pc) => pc.floor.id === fid)); return { ml: here.reduce((s, x) => s + x.res.total, 0) / 1000, bars: D.scope === 'maison' ? null : bars.length, L: P.L }; };
+
+  /* ---------- géométrie d'un morceau : contour vu de dessus (épaisseur tv, exagérée à l'écran) ---------- */
+  const piecePoly = (pc, tv, t) => {
+    const tr = pc.tr, k = tv / t, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x)), G.mul(tr.n, off));
+    return [at(x0, 0), at(x1, 0), at(x1 + pc.fe * k, tv), at(x0 + pc.fs * k, tv)];
+  };
+  K.solids = (fid) => { const P = K.P(); if (!P.show3d) return []; const D = K.data(fid); return D.rooms.filter((x) => x.f.id === fid).flatMap((x) => x.res.pieces.map((pc) => ({ poly: piecePoly(pc, P.t, P.t), h: P.h }))); };
+  const here = (D) => D.rooms.filter((x) => x.f.id === S.p.floorId);
+  const findSel = (D) => { const s = K.state.sel; if (!s) return null; const x = D.rooms.find((y) => y.r.id === s.id); return x ? x.res.pieces.find((pc) => pc.n === s.n) || null : null; };
+
+  /* ---------- dessin sur le plan ---------- */
+  K.draw = (ctx, rooms, z) => {
+    const D = K.data(), P = D.P, tv = Math.max(P.t, 6 / z), sel = findSel(D), w2s = App.w2s;
+    const poly = (pts) => { ctx.beginPath(); pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); };
+    ctx.save(); ctx.lineJoin = 'miter';
+    for (const x of here(D)) {
+      for (const tr of x.res.excluded) { const a = w2s(G.add(tr.a, G.mul(tr.n, tv / 2))), b = w2s(G.add(tr.b, G.mul(tr.n, tv / 2))); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#9a958c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
+      for (const pc of x.res.pieces) {
+        const isSel = pc === sel; poly(piecePoly(pc, tv, P.t));
+        ctx.globalAlpha = isSel ? 1 : 0.8; ctx.fillStyle = isSel ? '#111' : pc.bar ? pc.bar.col : '#888'; ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = isSel ? '#e2401c' : '#111'; ctx.lineWidth = isSel ? 2 : 0.8; ctx.stroke();
+      }
+    }
+    // numéros (ordre de pose dans la pièce) et barre où couper
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const x of here(D)) for (const pc of x.res.pieces) {
+      const tr = pc.tr, L = (pc.x1 - pc.x0) * z, isSel = pc === sel; if (L < 16 && !isSel) continue;
+      const c = w2s(G.add(G.add(tr.a, G.mul(tr.d, (pc.x0 + pc.x1) / 2)), G.mul(tr.n, tv + 11 / z)));
+      ctx.beginPath(); ctx.arc(c.x, c.y, isSel ? 10 : 8.5, 0, Math.PI * 2); ctx.fillStyle = isSel ? '#e2401c' : pc.bar ? pc.bar.col : '#888'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${pc.n > 99 ? 8 : 10}px "Inter Tight", Helvetica, Arial, sans-serif`; ctx.fillText(String(pc.n), c.x, c.y + 0.5);
+      if (L > 80 && pc.bar) { /* barre et longueur, écrites le long du mur, à côté du numéro */
+        const c2 = w2s(G.add(G.add(tr.a, G.mul(tr.d, (pc.x0 + pc.x1) / 2)), G.mul(tr.n, tv + 11 / z))), sd = G.sub(w2s(tr.b), w2s(tr.a)); let ang = Math.atan2(sd.y, sd.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang <= -Math.PI / 2) ang += Math.PI;
+        ctx.save(); ctx.translate(c2.x, c2.y); ctx.rotate(ang); ctx.font = '600 9px "Inter Tight", Helvetica, Arial, sans-serif'; ctx.fillStyle = pc.bar.col; ctx.textAlign = 'left'; ctx.fillText('B' + pc.bar.no + ' · ' + mm(pc.raw), 13, 0.5); ctx.restore(); }
+    }
+    ctx.restore();
+  };
+  K.hit = (w) => {
+    const D = K.data(), P = D.P, z = S.view.z, tv = Math.max(P.t, 6 / z), lim = tv + 16 / z; let best = null, bd = Infinity;
+    for (const x of here(D)) for (const pc of x.res.pieces) {
+      const tr = pc.tr, a = G.add(tr.a, G.mul(tr.d, pc.x0)), b = G.add(tr.a, G.mul(tr.d, pc.x1)), pr = G.projSeg(w, a, b);
+      const side = G.dot(G.sub(w, pr.p), tr.n); if (side < -6 / z || pr.t < -0.02 || pr.t > 1.02) continue;
+      const dd = G.dist(w, pr.p); if (dd < lim && dd < bd) { bd = dd; best = { id: x.r.id, n: pc.n }; }
+    }
+    return best;
+  };
+  K.select = (hit) => {
+    K.state.sel = hit; S.sel = null; App.ui.refresh(); App.render();
+    const pc = hit && findSel(K.data()); if (pc) App.toast(`${pc.room.name} n° ${pc.n} · ${mm(pc.raw)} mm · ${short(pc.e0)} / ${short(pc.e1)} · barre B${pc.bar ? pc.bar.no : '?'}`, 4500);
+    const pn = document.getElementById('panel'); if (pn) pn.scrollTop = 0;
+  };
+
+  /* ---------- textes ---------- */
+  const where = (pc) => { const tr = pc.tr; if (tr.src === 'obs') return 'muret / poteau'; if (tr.src === 'retour') return 'retour dans le passage'; return 'mur ' + PL.layout.wallName(tr.wall, pc.room.pts.length); };
+  const short = (e) => (e.k === 'onglet' ? `onglet ${String(e.saw).replace('.', ',')}°` : e.k === 'raccord' ? (e.biais ? 'biais 45°' : 'droite') : e.k === 'about' ? 'droite, aboutée' : 'droite');
+  const label = (pc, D) => `${esc(pc.room.name || 'Pièce')}${D.scope === 'maison' && pc.floor.id !== S.p.floorId ? ' (' + esc(pc.floor.name) + ')' : ''} n° ${pc.n}`;
+  K.text = () => {
+    const D = K.data(), P = D.P, T = D.T, L = [];
+    L.push(`Plinthes — ${P.name} ${P.t} × ${P.h} × ${P.L} mm`);
+    L.push(`${fmt(T.ml, 1)} m de plinthe · ${T.bars} barres · ${T.boxes} cartons de ${P.perBox} · ${T.pieces} morceaux`);
+    L.push(''); L.push('PLAN DE DÉBIT (longueurs pointe à pointe, en mm)');
+    for (const b of D.bars) L.push(`Barre ${b.no} : ` + b.items.map((pc) => `${pc.room.name} n°${pc.n} ${Math.round(pc.raw)}`).join(' + ') + (b.left > 0.5 ? ` · chute ${Math.round(b.left)}` : ''));
+    for (const x of D.rooms) {
+      L.push(''); L.push(`${x.r.name.toUpperCase()}${D.scope === 'maison' ? ' (' + x.f.name + ')' : ''} — ${fmt(x.res.total / 1000, 2)} m`);
+      for (const pc of x.res.pieces) L.push(`n°${pc.n} ${where(pc)} : ${Math.round(pc.raw)} mm (côté mur ${Math.round(pc.back)}) — barre ${pc.bar ? pc.bar.no : '?'} — ${PL.plinth.endText(pc.e0, P)} / ${PL.plinth.endText(pc.e1, P)}`);
+    }
+    return L.join('\n');
+  };
+
+  /* croquis d'un morceau vu de dessus : côté mur en haut, côté pièce en bas */
+  function sketch(pc, P) {
+    const W = 320, X0 = 54, len = Math.max(pc.back, 1), sx = 212 / len, th = 30, k = th / P.t;
+    const X1 = X0 + len * sx, F0 = X0 + pc.fs * k, F1 = X1 + pc.fe * k, y0 = 34, y1 = y0 + th;
+    const lab = (x, y, s, a = 'middle', w = 400) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="11" font-weight="${w}" fill="currentColor">${esc(s)}</text>`;
+    return `<svg viewBox="0 0 ${W} 112" width="100%" style="display:block;color:var(--ink);max-width:420px">
+      <line x1="${Math.min(X0, F0) - 10}" y1="${y0 - 1}" x2="${Math.max(X1, F1) + 10}" y2="${y0 - 1}" stroke="currentColor" stroke-width="3" opacity=".25"/>
+      <polygon points="${X0},${y0} ${X1},${y0} ${F1},${y1} ${F0},${y1}" fill="${pc.bar ? pc.bar.col : '#999'}" fill-opacity=".85" stroke="currentColor" stroke-width="1.2"/>
+      ${lab((X0 + X1) / 2, y0 - 10, 'côté mur · ' + mm(pc.back) + ' mm', 'middle', 600)}
+      ${lab((F0 + F1) / 2, y1 + 15, 'côté pièce · ' + mm(pc.front) + ' mm')}
+      ${lab(Math.min(X0, F0) - 4, y1 + 34, short(pc.e0), 'start')}${lab(Math.max(X1, F1) + 4, y1 + 34, short(pc.e1), 'end')}
+    </svg>`;
+  }
+
+  /* ---------- panneau ---------- */
+  const seg = (a, cur, opts) => `<div class="seg sm">${opts.map(([v, t]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
+  const det = (k, title, body) => `<details data-pd="${k}" ${K.state.open[k] ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
+  K.panel = () => {
+    const D = K.data(), P = D.P, T = D.T, f = App.floor(), sel = findSel(D), H = here(D);
+    const scopeTxt = { piece: 'chutes gardées dans chaque pièce', etage: 'chutes partagées sur tout l\'étage', maison: 'chutes partagées dans toute la maison' }[D.scope];
+    let h = `<div class="seg"><button data-a="pl-view" data-v="parquet">Parquet</button><button data-a="pl-view" data-v="plinthes" aria-pressed="true">Plinthes</button></div>${sel ? pieceCard(sel, D) : ''}
+      <h2>Plinthes · ${esc(D.scope === 'maison' ? 'maison' : f.name)}</h2>
+      <p class="lead">${esc(P.name)} — ${P.t} × ${P.h} × ${P.L} mm${P.perBox ? ', cartons de ' + P.perBox : ''}</p>
+      <div class="kpis"><div><b>${fmt(T.ml, 1)}</b><span>m de plinthe</span></div><div><b>${T.bars}</b><span>barres de ${fmt(P.L / 1000, 2)} m</span></div><div><b>${T.boxes}</b><span>carton${T.boxes > 1 ? 's' : ''} de ${P.perBox}</span></div></div>
+      <p>${T.pieces} morceaux, ${T.cin} angles rentrants, ${T.cout} sortants, ${T.miters} coupes d'onglet. Chutes : ${fmt(T.left / 1000, 1)} m (${T.bars ? Math.round((100 * T.left) / (T.bars * P.L)) : 0} %)${T.keep.length ? `, dont ${T.keep.length} de plus de ${fmt(P.minOff / 10)} cm à garder` : ''} — ${scopeTxt}.</p>
+      <div class="field"><label>Optimiser les chutes</label></div>${seg('pl-scope', D.scope, [['piece', 'Par pièce'], ['etage', 'Par étage'], ['maison', 'Toute la maison']])}
+      <p class="hint2"><b style="color:var(--ink)">Sur le plan</b>, chaque morceau porte son numéro de pose dans la pièce, en partant d'une porte ; la couleur et le « B » donnent la barre où le couper. Touchez une plinthe pour sa fiche de coupe.</p>`;
+    if (!sel && S.sel && S.sel.id) { const x = D.rooms.find((y) => y.r.id === S.sel.id); const r = App.byId(S.sel.id); if (r && r.kind === 'piece') h += roomCard(r, x, D); }
+    h += det('debit', `Plan de débit — ${T.bars} barres`, `<div class="plbars">${D.bars.map((b) => barRow(b, D)).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-a="pl-copy">Copier la liste de coupe</button><button class="btn sm ghost" data-a="pl-dl">Télécharger (.txt)</button></div>`);
+    h += det('rooms', 'Pièces avec plinthes', `${App.rooms().map((r) => { const x = D.rooms.find((y) => y.r.id === r.id); return `<div class="field"><label>${esc(r.name || 'Pièce')}${x ? ` <small style="color:var(--ink-2)">${fmt(x.res.total / 1000, 2)} m · ${x.res.pieces.length} morceaux</small>` : ''}</label><input type="checkbox" data-c="pl-room" data-id="${r.id}" ${K.on(r) ? 'checked' : ''}></div>`; }).join('')}
+      ${H.some((x) => x.res.excluded.length) ? `<p style="margin-top:10px"><b>Murs sans plinthe</b></p>${H.flatMap((x) => x.res.excluded.map((tr) => `<div class="field"><label>${esc(x.r.name)} · ${tr.src === 'mur' ? 'mur ' + PL.layout.wallName(tr.wall, x.r.pts.length) : 'muret'} (${fmt(tr.len / 1000, 2)} m)</label><button class="btn sm ghost" data-a="pl-on" data-v="${x.r.id}|${tr.key}">Rétablir</button></div>`)).join('')}` : ''}
+      <p class="hint2">Par défaut, les pièces en parquet. Pour ne pas poser de plinthe sur un mur (derrière un meuble encastré…), touchez-la sur le plan puis « Pas de plinthe sur ce mur ».</p>`);
+    const furn = furnitureAgainstWalls(H);
+    if (furn.length) h += det('furn', 'Meubles contre les murs', `${furn.map((s) => `<div class="field"><label>${esc(s.name || 'Meuble')} <small style="color:var(--ink-2)">${esc((App.byId(s._room) || {}).name || '')}</small></label><input type="checkbox" data-c="pl-furn" data-id="${s.id}" ${s.noPlinth ? '' : 'checked'}></div>`).join('')}<p class="hint2">Coché : la plinthe passe derrière le meuble. Décochez une armoire ou un meuble fixé au mur : la plinthe s'arrête de chaque côté.</p>`);
+    const num = (k, lab, unit) => `<div class="field"><label>${lab}</label><div class="unit"><input data-c="pl-f:${k}" inputmode="decimal" value="${P[k] ?? ''}"><span>${unit}</span></div></div>`;
+    h += det('ref', 'Référence et réglages', `<div class="field"><label>Nom</label><input data-c="pl-f:name" value="${esc(P.name)}"></div>
+      ${num('L', 'Longueur d\'une barre', 'mm')}${num('h', 'Hauteur', 'mm')}${num('t', 'Épaisseur', 'mm')}${num('perBox', 'Barres par carton', '')}
+      <div class="field"><label>Angles rentrants</label></div>${seg('pl-inner', P.inner, [['onglet', 'Onglet 45°'], ['droit', 'Coupe droite aboutée']])}
+      <div class="field"><label>Raccords sur les murs plus longs qu'une barre</label></div>${seg('pl-joint', P.joint, [['biais', 'Biais 45°'], ['droit', 'Coupe droite']])}
+      ${num('kerf', 'Trait de scie', 'mm')}${num('minPiece', 'Plus petit morceau en raccord', 'mm')}${num('minOff', 'Chute à garder à partir de', 'mm')}
+      ${num('chamb', 'Retrait de chaque côté des portes (largeur du chambranle)', 'mm')}
+      <div class="field"><label>Plinthes dans la visite 3D</label><input type="checkbox" data-c="pl-3d" ${P.show3d ? 'checked' : ''}></div>
+      <p class="hint2">Le retrait aux portes : mesurez du bord de l'ouverture au bord extérieur du chambranle, la plinthe s'arrête contre lui. Les angles qui ne font pas 90° sont toujours coupés en onglet (moitié de l'angle).</p>`);
+    h += `<div class="pltips"><p><b>Avant de couper</b></p><ul>${tips(D).map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+    return h;
+  };
+  function pieceCard(pc, D) {
+    const P = D.P, b = pc.bar, others = b ? b.items.filter((x) => x !== pc) : [], x = D.rooms.find((y) => y.r === pc.room), N = x ? x.res.pieces.length : pc.n;
+    const tr = pc.tr, lenTxt = tr.pieces.length > 1 ? ` — mur de ${fmt(tr.len / 1000, 2)} m en ${tr.pieces.length} morceaux` : '';
+    return `<div class="plcard"><div class="plh"><b>${label(pc, D)}</b><span style="background:${b ? b.col : '#999'}">Barre B${b ? b.no : '?'}</span></div>
+      <p class="lead" style="margin:2px 0 6px">${esc(where(pc))}${lenTxt}</p>
+      ${sketch(pc, P)}
+      <p style="margin:6px 0"><b>À couper : ${mm(pc.raw)} mm</b> pointe à pointe</p>
+      <ul class="plends"><li><b>Bout de départ :</b> ${esc(PL.plinth.endText(pc.e0, P))}</li><li><b>Bout d'arrivée :</b> ${esc(PL.plinth.endText(pc.e1, P))}</li></ul>
+      ${b ? `<p class="note">Dans la barre B${b.no}${others.length ? ' avec ' + others.map((o) => `${label(o, D)} (${mm(o.raw)})`).join(', ') : ', seul'}${b.left > 0.5 ? ` — chute ${mm(b.left)} mm` : ''}.</p>` : ''}
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-a="pl-step" data-v="-1" ${pc.n <= 1 ? 'disabled' : ''} style="flex:1">‹ n° ${pc.n - 1 || ''}</button><button class="btn sm" data-a="pl-step" data-v="1" ${pc.n >= N ? 'disabled' : ''} style="flex:1">n° ${pc.n < N ? pc.n + 1 : ''} ›</button></div>
+      <button class="btn sm ghost" data-a="pl-off" data-v="${pc.room.id}|${tr.key}" style="margin-top:6px">Pas de plinthe sur ce mur</button></div>`;
+  }
+  function roomCard(r, x, D) {
+    if (!x) return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b></div><p>Pas de plinthes dans cette pièce.</p><button class="btn sm" data-a="pl-roomon" data-v="${r.id}">Ajouter des plinthes ici</button></div>`;
+    const bars = new Set(x.res.pieces.map((pc) => pc.bar));
+    return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b><span style="background:var(--ink)">${fmt(x.res.total / 1000, 2)} m</span></div>
+      <p style="margin:4px 0">${x.res.pieces.length} morceaux, ${x.res.corners.in} angles rentrants, ${x.res.corners.out} sortants${D.scope === 'piece' ? `, ${bars.size} barres` : ` — dans ${bars.size} barres (chutes partagées)`}.</p>
+      <div class="plist">${x.res.pieces.map((pc) => `<button data-a="pl-sel" data-v="${r.id}|${pc.n}"><i style="background:${pc.bar ? pc.bar.col : '#999'}">${pc.n}</i>${mm(pc.raw)}<small>${esc(short(pc.e0))} · ${esc(short(pc.e1))}</small></button>`).join('')}</div></div>`;
+  }
+  function barRow(b, D) {
+    const P = D.P;
+    return `<div class="plbar"><div class="plbh"><b>B${b.no}</b><span>${b.items.map((pc) => `<a data-a="pl-sel" data-v="${pc.room.id}|${pc.n}">${label(pc, D)} · ${mm(pc.raw)}</a>`).join(' + ')}${b.left > 0.5 ? ` <em>chute ${mm(b.left)}</em>` : ''}</span></div>
+      <div class="plb">${b.items.map((pc) => `<span style="flex:${Math.min(P.L, pc.raw + (pc.raw >= P.L - 0.5 ? 0 : P.kerf))} 0 0;background:${b.col}">${pc.n}</span>`).join('')}${b.left > 0.5 ? `<em style="flex:${b.left} 0 0"></em>` : ''}</div></div>`;
+  }
+  function furnitureAgainstWalls(H) {
+    const out = [];
+    for (const x of H) for (const s of App.shapesOn(S.p.floorId)) {
+      if (s.kind !== 'meuble' || !s.pts || out.includes(s) || !touches(x.r, s.pts)) continue;
+      if (s.pts.some((p) => G.distPointPoly(p, x.r.pts) < 60)) { s._room = x.r.id; out.push(s); }
+    }
+    return out;
+  }
+  function tips(D) {
+    const P = D.P, pq = S.p.parquet || {}, out = [], cal = App.calepinage(), gap = (cal && cal.P && cal.P.gap) || pq.gap || 0;
+    out.push('Mesurez chaque mur avant de couper : les longueurs du plan sont un point de départ, un mur réel varie de quelques millimètres. Coupez les onglets 1 à 2 mm trop longs, puis ajustez.');
+    if (gap) out.push(gap <= P.t ? `Le jeu de dilatation du parquet (${gap} mm) est bien caché par la plinthe de ${P.t} mm.` : `<b>Attention :</b> le jeu de dilatation (${gap} mm) dépasse l'épaisseur de la plinthe (${P.t} mm). Prévoyez un quart-de-rond ou une plinthe plus épaisse.`);
+    if (pq.lay === 'flottante') out.push('Parquet flottant : fixez les plinthes au mur (colle ou clous), jamais au parquet, et sans appuyer dessus, pour qu\'il puisse bouger.');
+    out.push('Collez les onglets sortants entre eux ; un trait de mastic acrylique blanc en haut, le long du mur, cache les petits jours.');
+    const low = (S.p.points || []).filter((q) => q.floor === S.p.floorId && q.kind === 'elec' && q.h != null && q.h * 10 - 40 < P.h);
+    if (low.length) out.push(`<b>Attention :</b> ${low.length} prise${low.length > 1 ? 's' : ''} ou sortie${low.length > 1 ? 's' : ''} à moins de ${fmt((P.h + 40) / 10)} cm du sol : la plinthe de ${fmt(P.h / 10, 1)} cm la touche, il faudra l'entailler.`);
+    return out;
+  }
+  K.bind = (panel) => { panel.querySelectorAll('details[data-pd]').forEach((d) => d.addEventListener('toggle', () => { K.state.open[d.dataset.pd] = d.open; })); };
+
+  /* ---------- actions ---------- */
+  const setP = (o) => App.mutate((Q) => { Q.plinth = Object.assign({}, Q.plinth || {}, o); });
+  K.view = (v) => { S.calView = v; S.boardSel = null; K.state.sel = null; if (S.mode !== 'calepinage') App.ui.setMode('calepinage'); else { S.sel = null; App.ui.refresh(); App.render(); } };
+  K.act = async (a, v) => {
+    const D = K.data();
+    switch (a) {
+      case 'pl-view': K.view(v); break;
+      case 'pl-scope': setP({ scope: v }); break;
+      case 'pl-inner': setP({ inner: v }); break;
+      case 'pl-joint': setP({ joint: v }); break;
+      case 'pl-sel': { const [id, n] = v.split('|'); const r = App.byId(id); if (r && r.floor !== S.p.floorId && App.ui.switchFloor) App.ui.switchFloor(r.floor); K.state.sel = { id, n: +n }; S.sel = null; App.ui.refresh(); App.render(); const pn = document.getElementById('panel'); if (pn) pn.scrollTop = 0; break; }
+      case 'pl-step': { const s = K.state.sel; if (!s) break; const x = D.rooms.find((y) => y.r.id === s.id); if (!x) break; const n = Math.max(1, Math.min(x.res.pieces.length, s.n + +v)); K.state.sel = { id: s.id, n }; App.ui.refresh(); App.render(); break; }
+      case 'pl-off': case 'pl-on': { const [id, key] = v.split('|'); K.state.sel = null; App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === id); if (!r) return; const off = new Set(r.plinthOff || []); if (a === 'pl-off') off.add(key); else off.delete(key); r.plinthOff = [...off]; }); break; }
+      case 'pl-roomon': App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === v); if (r) r.plinth = true; }); break;
+      case 'pl-copy': try { await navigator.clipboard.writeText(K.text()); App.toast('Liste de coupe copiée'); } catch (e) { App.toast('Copie refusée par le navigateur'); } break;
+      case 'pl-dl': App.download(`plinthes-${D.scope === 'maison' ? 'maison' : App.floor().name}.txt`, K.text(), 'text/plain'); break;
+    }
+  };
+  K.change = (c, val, t) => {
+    if (c === 'pl-room') { const id = t.dataset.id; App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === id); if (r) r.plinth = !!val; }); return; }
+    if (c === 'pl-furn') { const id = t.dataset.id; App.mutate((Q) => { const s = Q.shapes.find((x) => x.id === id); if (s) { if (val) delete s.noPlinth; else s.noPlinth = true; } }); return; }
+    if (c === 'pl-3d') { setP({ show3d: !!val }); return; }
+    if (c.startsWith('pl-f:')) {
+      const f = c.slice(5); if (f === 'name') { setP({ name: val }); return; }
+      const v = parseFloat(String(val).replace(',', '.'));
+      const lim = { L: [300, 6000], h: [10, 300], t: [3, 60], perBox: [1, 100], kerf: [0, 10], minPiece: [0, 1500], minOff: [0, 3000], chamb: [0, 200] }[f];
+      if (!lim || !(v >= lim[0] && v <= lim[1])) { App.toast(`Valeur entre ${lim ? lim[0] : 0} et ${lim ? lim[1] : 0}`); App.ui.refresh(true); return; }
+      setP({ [f]: v });
+    }
+  };
+})();

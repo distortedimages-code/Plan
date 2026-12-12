@@ -180,7 +180,9 @@
     }
     const stairs = App.shapesOn(fid).filter((x) => x.kind === 'escalier');
     const t = cal.totals || {};
-    return { area: area / 1e6, boxes: t.boxes, boards: t.boards, perBox: t.perBox, underlay: (area / 1e6) * 1.05, plinth: plinth / 1000, plinthBars: Math.ceil((plinth * 1.1) / 2400), seuils, stairs: stairs.length, stairDown: stairs.filter((x) => x.stair && x.stair.dir === 'descend').length };
+    let pt = null; try { pt = App.plinth && App.plinth.floorTotals(fid); } catch (e) { console.warn('plinthes', e); }
+    if (pt) plinth = pt.ml * 1000;
+    return { area: area / 1e6, boxes: t.boxes, boards: t.boards, perBox: t.perBox, underlay: (area / 1e6) * 1.05, plinth: plinth / 1000, plinthBars: pt && pt.bars != null ? pt.bars : Math.ceil((plinth * 1.1) / ((pt && pt.L) || 2400)), plinthL: (pt && pt.L) || 2400, plinthPlan: !!(pt && pt.bars != null), seuils, stairs: stairs.length, stairDown: stairs.filter((x) => x.stair && x.stair.dir === 'descend').length };
   };
 
   /* ---------- ordre de pose : du plus loin de l'escalier vers la sortie ---------- */

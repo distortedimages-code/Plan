@@ -412,6 +412,7 @@
   function renderPanel() {
     const panel = $('panel'); const sel = App.selected();
     if (S.tab === 'deco' && App.deco) { panel.innerHTML = App.deco.panel(); App.deco.bind(panel); return; }
+    if (S.tab === 'calepinage' && S.calView === 'plinthes' && App.plinth && !S.step && !(sel && (S.sel.oid || S.sel.wall != null || sel.kind !== 'piece'))) { panel.innerHTML = App.plinth.panel(); App.plinth.bind(panel); return; }
     let html = '';
     if (sel && S.sel.oid && App.ops.selected()) html = App.ctx.inspOpening();
     else if (sel && S.sel.wall != null && sel.pts && S.sel.wall < sel.pts.length) html = App.ctx.inspWall();
@@ -564,7 +565,7 @@
     if (S.step) return stepView();
     const cal = App.calepinage(); const P = S.p.parquet; const rooms = App.rooms(); const t = cal.totals;
     const pr = (k, label, unit, step = 'any') => `<div class="field"><label>${label}</label><div class="unit"><input data-c="pq.${k}" inputmode="decimal" value="${P[k] ?? ''}"><span>${unit}</span></div></div>`;
-    let h = `<h2>Calepinage · ${esc(App.floor().name)}</h2><p class="lead">${esc(P.name || 'Parquet')} — ${P.L} × ${P.W} mm, ${P.pattern === 'anglaise' ? 'pose à l\'anglaise' : P.pattern === 'pont12' ? 'pont de bateau ½' : 'pont de bateau ⅓'}</p>
+    let h = `${App.plinth ? '<div class="seg"><button data-a="pl-view" data-v="parquet" aria-pressed="true">Parquet</button><button data-a="pl-view" data-v="plinthes">Plinthes</button></div>' : ''}<h2>Calepinage · ${esc(App.floor().name)}</h2><p class="lead">${esc(P.name || 'Parquet')} — ${P.L} × ${P.W} mm, ${P.pattern === 'anglaise' ? 'pose à l\'anglaise' : P.pattern === 'pont12' ? 'pont de bateau ½' : 'pont de bateau ⅓'}</p>
       <div class="kpis"><div><b>${fmt(t.area, 1)}</b><span>m² de parquet</span></div><div><b>${t.boards}</b><span>lames entamées</span></div><div><b>${t.boxes ?? '—'}</b><span>paquets${t.perBox ? ' de ' + t.perBox : ''}</span></div></div>
       <p>${t.reused} chutes réemployées en début ou fin de rang. Estimation à la surface + ${P.waste} % : ${t.boardsArea} lames${t.boxesArea ? ' (' + t.boxesArea + ' paquets)' : ''}.</p>
       <div class="legend"><span><i style="background:var(--oak)"></i>Lame entière</span><span><i style="background:var(--oak);border-right:3px solid var(--red)"></i>Coupe (trait rouge)</span><span><i style="background:var(--oak-reuse)"></i>Chute réemployée</span>${S.calLinks !== false ? `<span><b class="lk" style="background:${PL.layout.LINK_COLORS[0]};color:#fff">A</b><b class="lk" style="border-color:${PL.layout.LINK_COLORS[0]};color:${PL.layout.LINK_COLORS[0]}">A</b>même lettre, même couleur : la chute (pleine) vient de la lame entamée (cerclée)</span>` : ''}<span style="color:var(--red);font-weight:600">↕ 73 mm</span><span>rang déligné</span></div>
@@ -604,7 +605,7 @@
     h += `<h3>Liste de courses · ${esc(App.floor().name)}</h3><div class="list">
       ${row('Parquet', (sh.boxes ?? '—') + ' paquets', sh.boards + ' lames — ' + esc(P.name || ''))}
       ${row('Sous-couche', fmt(sh.underlay, 1) + ' m²', '+5 % pour les recouvrements')}
-      ${row('Plinthes', fmt(sh.plinth, 1) + ' m', sh.plinthBars + ' barres de 2,40 m, portes déduites, +10 %')}
+      ${row('Plinthes', fmt(sh.plinth, 1) + ' m', sh.plinthBars + ' barres de ' + fmt(sh.plinthL / 1000, 2) + ' m, ' + (sh.plinthPlan ? 'd\'après le plan de débit (Calepinage › Plinthes)' : 'portes déduites, +10 %'))}
       ${row('Barres de seuil', String(sh.seuils.length), sh.seuils.length ? 'largeurs ' + sh.seuils.map((w) => App.fmtCm(w, 0)).join(', ') + ' cm' : '')}
       ${sh.stairDown ? row('Profilé de rive de trémie', String(sh.stairDown), 'ou nez de marche à l\'arrivée de l\'escalier') : ''}
       ${row('Kit de pose', '1', 'cales ' + P.gap + ' mm, cale de frappe, tire-lame, maillet')}</div>`;
@@ -693,6 +694,7 @@
   async function onPanelClick(e) {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v; const s = App.selected();
     if (a.startsWith('dc-') && App.deco) { App.deco.act(a, v, b); return; }
+    if (a.startsWith('pl-') && App.plinth) { App.plinth.act(a, v, b); return; }
     switch (a) {
       case 'tab': ui.setTab(v); break;
       case 'mode': ui.setMode(v); break;
@@ -880,6 +882,7 @@
     const t = e.target, c = t.dataset.c; if (!c) return; const s = App.selected();
     const val = t.type === 'checkbox' ? t.checked : t.value;
     if (c.startsWith('dc-') && App.deco) { App.deco.change(c, val, t); return; }
+    if (c.startsWith('pl-') && App.plinth) { App.plinth.change(c, val, t); return; }
     if (c === 'name') { App.mutate(() => { s.name = val; }); return; }
     if (c === 'pname') { App.mutate((P) => { P.name = val; }); return; }
     if (c === 'kind') { App.mutate(() => { s.kind = val; if (val === 'escalier') s.stair = s.stair || { dir: 'monte' }; }); return; }

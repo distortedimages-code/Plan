@@ -867,6 +867,7 @@
       }
     }
     for (const m of stairs) buildStair(B, m, Hc0, rooms);
+    if (App.plinth) { try { for (const s of App.plinth.solids(fid)) prism(BF, s.poly, 0, s.h, PH ? hexLin('#f3f1ec') : st.C.wall); } catch (e) { console.warn('plinthes 3D', e); } }
     for (const m of stairs) { // appliques accrochées dans la cage, posées depuis l'autre étage : on les voit aussi d'ici
       const k = linkOf(m, fid); if (!k || !k.m2) continue;
       for (const s of App.shapesOn(k.f.id)) { if (s.azRef !== 'marche' || s.kind !== 'meuble') continue; const u = stepAt(s, [k.m2]); if (!u) continue;

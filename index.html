@@ -362,6 +362,28 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .hint .hseg{display:inline-flex;border:1px solid var(--paper)}
 .hint .hseg button{text-decoration:none;padding:4px 9px;font-weight:600}
 .hint .hseg button[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+/* plinthes */
+.plcard{border:1px solid var(--ink);padding:12px;margin:12px 0}
+.plh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.plh b{font-size:17px}
+.plh span{color:#fff;font-size:12px;font-weight:700;padding:3px 8px;white-space:nowrap}
+.plends{margin:4px 0 0;padding-left:18px;font-size:13px}
+.plends li{margin:2px 0}
+.plbars{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.plbh{display:flex;gap:8px;font-size:12px;line-height:1.35}
+.plbh b{flex:none;width:34px;font-size:13px}
+.plbh a{cursor:pointer;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:2px}
+.plbh em{font-style:normal;color:var(--ink-2)}
+.plb{display:flex;height:20px;margin:4px 0 0 42px;border:1px solid var(--ink)}
+.plb span{display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700;border-right:2px solid var(--paper);min-width:0;overflow:hidden}
+.plb em{background:repeating-linear-gradient(45deg,var(--paper) 0 3px,var(--rule) 3px 5px)}
+.plist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.plist button{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--ink);padding:5px 8px;font-size:13px;font-weight:600;min-width:86px;text-align:left}
+.plist button i{font-style:normal;color:#fff;font-size:11px;padding:0 5px;margin-bottom:2px}
+.plist button small{font-weight:400;font-size:11px;color:var(--ink-2)}
+.pltips{margin-top:14px;border-top:1px solid var(--rule);padding-top:8px;font-size:13px}
+.pltips ul{margin:4px 0 0;padding-left:18px}
+.pltips li{margin:3px 0}
 </style></head><body>
 <div class="app" id="app">
   <header class="top">
@@ -1265,6 +1287,197 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   }
 
   PL.layout = { DEFAULTS, computeFloor, computeGroup, recommendDir, boardPolys, wallName, fmt, fmtm, LINK_COLORS, swingSide, doorJointAt, wallDepth };
+})();
+
+/* Calepin — plinthes : tracé le long des murs (pièces, murets, poteaux, trémies), coupes d'angle et de raccord,
+   plan de débit des barres (moins de barres possible, chutes regroupées). Longueurs en mm. */
+(function () {
+  const PL = (globalThis.PL = globalThis.PL || {}), G = PL.geom;
+  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, scope: 'etage', show3d: true };
+  const inAny = (p, polys) => polys.some((Q) => G.pointInPoly(p, Q));
+  const cot = (a) => Math.cos(a) / Math.sin(a);
+  const deg = (r) => (r * 180) / Math.PI;
+  const turn = (d1, d2) => Math.atan2(G.cross(d1, d2), G.dot(d1, d2));
+  const key = (tr) => { const m = G.lerp(tr.a, tr.b, 0.5); return Math.round(m.x / 5) * 5 + ',' + Math.round(m.y / 5) * 5; };
+
+  /* ---------- tracé : segments de plinthe d'une pièce, le sol à gauche (perp(d)) ----------
+     ctx : { room:{pts}, obstacles:[pts] (murets, poteaux), holes:[pts] (escaliers, trémies), neighbors:[pts] (autres pièces),
+             covers:[pts] (meubles sans plinthe derrière), openings:[{wall,pos,w,kind:'porte'|'passage'|'baie',depth,out}], off:[clés] } */
+  function trace(ctx, P) {
+    const R = ctx.room.pts, obst = ctx.obstacles || [], holes = ctx.holes || [], nbrs = ctx.neighbors || [], covers = ctx.covers || [], ops = ctx.openings || [];
+    const inRoom = (p) => G.pointInPoly(p, R);
+    const floorAt = (p) => inRoom(p) && !inAny(p, obst) && !inAny(p, holes);
+    const polys = [R, ...obst, ...holes, ...nbrs];
+    const marks = [], segs = [];
+    const mark = (p, type) => { if (!marks.some((m) => G.dist(m.p, p) < 3 && m.type === type)) marks.push({ p, type }); };
+    const cand = [];
+    R.forEach((a, i) => cand.push({ a, b: R[(i + 1) % R.length], src: 'mur', wall: i }));
+    obst.forEach((Q, k) => Q.forEach((a, i) => cand.push({ a, b: Q[(i + 1) % Q.length], src: 'obs', obs: k })));
+    for (const c of cand) {
+      const el = G.dist(c.a, c.b); if (el < 2) continue;
+      const ts = [0, 1], cut = [];
+      const addT = (t) => { if (t > 1e-6 && t < 1 - 1e-6) ts.push(t); };
+      for (const Q of polys) for (let i = 0; i < Q.length; i++) {
+        const p = Q[i], q = Q[(i + 1) % Q.length], pr = G.projSeg(p, c.a, c.b);
+        if (G.dist(pr.p, p) < 2) addT(pr.t);
+        const X = G.segInter(c.a, c.b, p, q); if (X && X.u > -1e-6 && X.u < 1 + 1e-6) addT(X.t);
+      }
+      for (const Q of covers) for (const p of Q) { const pr = G.projSeg(p, c.a, c.b); if (G.dist(pr.p, p) < 80) addT(pr.t); }
+      if (c.src === 'mur') for (const o of ops) {
+        if (o.wall !== c.wall) continue;
+        const ret = o.kind === 'porte' ? P.chamb || 0 : 0, t0 = Math.max(0, (o.pos - ret) / el), t1 = Math.min(1, (o.pos + o.w + ret) / el);
+        addT(t0); addT(t1); cut.push([t0, t1, o]);
+      }
+      ts.sort((x, y) => x - y);
+      for (let k = 0; k + 1 < ts.length; k++) {
+        const t0 = ts[k], t1 = ts[k + 1]; if ((t1 - t0) * el < 1) continue;
+        const a = G.lerp(c.a, c.b, t0), b = G.lerp(c.a, c.b, t1), tm = (t0 + t1) / 2;
+        const op = cut.find((x) => tm > x[0] && tm < x[1]);
+        if (op) { mark(a, op[2].kind); mark(b, op[2].kind); continue; }
+        const d = G.norm(G.sub(b, a)), n = G.perp(d), m = G.lerp(a, b, 0.5);
+        const pl = G.add(m, G.mul(n, 4)), pr = G.sub(m, G.mul(n, 4)), fl = floorAt(pl), fr = floorAt(pr);
+        if (fl === fr) { if (!fl && (inAny(pl, holes) || inAny(pr, holes))) { mark(a, 'escalier'); mark(b, 'escalier'); } continue; }
+        const other = fl ? pr : pl;
+        if (inAny(other, holes)) { mark(a, 'escalier'); mark(b, 'escalier'); continue; }
+        if (!inRoom(other) && inAny(other, nbrs)) { mark(a, 'ouvert'); mark(b, 'ouvert'); continue; }
+        if (covers.length && inAny(G.add(m, G.mul(fl ? n : G.mul(n, -1), 35)), covers)) { mark(a, 'meuble'); mark(b, 'meuble'); continue; }
+        segs.push(fl ? { a, b, src: c.src, wall: c.wall, obs: c.obs } : { a: b, b: a, src: c.src, wall: c.wall, obs: c.obs });
+      }
+    }
+    /* passages sans porte : la plinthe tourne dans l'embrasure jusqu'au milieu du mur */
+    for (const o of ops) {
+      if (o.kind !== 'passage' || !(o.depth > 20)) continue;
+      const a = R[o.wall], b = R[(o.wall + 1) % R.length], d = G.norm(G.sub(b, a)), ret = o.depth / 2;
+      for (const [p, sg] of [[G.add(a, G.mul(d, o.pos)), 1], [G.add(a, G.mul(d, o.pos + o.w)), -1]]) {
+        const q = G.add(p, G.mul(o.out, ret)), dd = G.norm(G.sub(q, p));
+        segs.push(G.dot(G.perp(dd), G.mul(d, sg)) > 0 ? { a: p, b: q, src: 'retour' } : { a: q, b: p, src: 'retour' }); mark(q, 'passage');
+      }
+    }
+    return { segs, marks };
+  }
+
+  /* ---------- tronçons enchaînés : suites de murs entre deux bouts (porte, escalier…) ou en boucle ---------- */
+  function runs(ctx, P) {
+    const { segs, marks } = trace(ctx, P);
+    const used = segs.map(() => false), N = segs.length;
+    const nextOf = (s) => { let best = -1, bt = Infinity; for (let j = 0; j < N; j++) { if (used[j] || G.dist(segs[j].a, s.b) > 3) continue; const th = -turn(G.sub(s.b, s.a), G.sub(segs[j].b, segs[j].a)); if (th < bt) { bt = th; best = j; } } return best; };
+    const hasPrev = (i) => segs.some((x, j) => j !== i && G.dist(x.b, segs[i].a) < 3);
+    const walk = (i0) => { const ch = []; let i = i0; while (i >= 0 && !used[i]) { used[i] = true; ch.push(segs[i]); i = nextOf(segs[i]); } return ch; };
+    const chains = [];
+    for (let i = 0; i < N; i++) if (!used[i] && !hasPrev(i)) chains.push({ segs: walk(i), closed: false });
+    for (let i = 0; i < N; i++) if (!used[i]) { const ch = walk(i); chains.push({ segs: ch, closed: G.dist(ch[ch.length - 1].b, ch[0].a) < 3 }); }
+    const endType = (p) => { let m = marks.filter((x) => G.dist(x.p, p) < 3); if (!m.length) m = marks.filter((x) => G.dist(x.p, p) < 25); const order = ['porte', 'baie', 'passage', 'escalier', 'meuble', 'ouvert']; for (const t of order) if (m.some((x) => x.type === t)) return t; return 'libre'; };
+    const off = new Set(ctx.off || []), out = [], excluded = [];
+    for (const ch of chains) {
+      let tr = [];
+      for (const s of ch.segs) {
+        const last = tr[tr.length - 1], ds = G.norm(G.sub(s.b, s.a));
+        if (last && G.dist(last.b, s.a) < 3 && Math.abs(turn(last.d, ds)) < 0.01 && last.src === s.src) { last.b = s.b; continue; }
+        tr.push({ a: s.a, b: s.b, d: ds, src: s.src, wall: s.wall, obs: s.obs });
+      }
+      if (ch.closed && tr.length > 1) { const f = tr[0], l = tr[tr.length - 1]; if (Math.abs(turn(l.d, f.d)) < 0.01 && l.src === f.src) { f.a = l.a; tr.pop(); } }
+      tr.forEach((t) => { t.len = G.dist(t.a, t.b); t.d = G.norm(G.sub(t.b, t.a)); t.n = G.perp(t.d); t.key = key(t); });
+      let closed = ch.closed && tr.length > 1;
+      if (!closed) { while (tr.length > 1 && tr[0].len < 15) tr.shift(); while (tr.length > 1 && tr[tr.length - 1].len < 15) tr.pop(); }
+      if (!tr.length || tr.reduce((s, t) => s + t.len, 0) < 100) continue;
+      /* tronçons écartés à la main (derrière un meuble…) : la suite est coupée là */
+      let startT = closed ? null : endType(tr[0].a), endT = closed ? null : endType(tr[tr.length - 1].b);
+      if (tr.some((t) => off.has(t.key))) {
+        if (closed) { const k = tr.findIndex((t) => off.has(t.key)); tr = tr.slice(k).concat(tr.slice(0, k)); closed = false; startT = 'exclu'; endT = 'exclu'; }
+        let cur = [], st = startT;
+        for (const t of tr) {
+          if (off.has(t.key)) { excluded.push(t); if (cur.length) out.push({ tr: cur, closed: false, start: st, end: 'exclu' }); cur = []; st = 'exclu'; continue; }
+          cur.push(t);
+        }
+        if (cur.length) out.push({ tr: cur, closed: false, start: st, end: endT });
+        continue;
+      }
+      out.push({ tr, closed, start: startT, end: endT });
+    }
+    /* ordre de pose : on commence au bord d'une porte */
+    out.sort((x, y) => (y.start === 'porte') - (x.start === 'porte'));
+    return { runs: out, excluded };
+  }
+
+  /* ---------- coupes et morceaux ----------
+     Repère d'un morceau : le long du mur, x0→x1 côté mur ; côté pièce de x0+fs à x1+fe (fs>0 : la face commence plus loin). */
+  const isRight = (al) => Math.abs(deg(al) - 90) < 3;
+  function cornerEnds(alpha, P) {
+    const t = P.t, inner = alpha < Math.PI - 1e-3, saw = Math.round(Math.abs(180 - deg(alpha)) * 5) / 10;
+    if (inner && P.inner === 'droit' && isRight(alpha)) return { end: { shift: 0, delta: 0, e: { k: 'droit' } }, start: { shift: t, k0: 1, delta: 0, e: { k: 'about' } } };
+    const dlt = t * cot(alpha / 2), e = { k: 'onglet', inner, saw, alpha: Math.round(deg(alpha)) };
+    return { end: { shift: 0, delta: dlt, e }, start: { shift: 0, delta: dlt, e } };
+  }
+  function split(len, s0, s1, P) {
+    const L = P.L, je = P.joint === 'biais' ? P.t : 0, out = [];
+    let x0 = s0.shift, fs = s0.delta, e0 = s0.e, k0 = s0.k0 || 0;
+    const xE = len - s1.shift, fE = -s1.delta;
+    for (let guard = 0; guard < 60; guard++) {
+      const raw = Math.max(xE, xE + fE) - Math.min(x0, x0 + fs);
+      if (raw <= L + 0.01) { out.push({ x0, x1: xE, fs, fe: fE, e0, e1: s1.e, k0 }); break; }
+      let xj = L + Math.min(x0, x0 + fs) - je;
+      if (xE - xj < P.minPiece && xE - P.minPiece > x0 + 50) xj = xE - P.minPiece;
+      out.push({ x0, x1: xj, fs, fe: je, e0, e1: { k: 'raccord', biais: !!je }, k0 });
+      x0 = xj; fs = je; e0 = { k: 'raccord', biais: !!je, after: true }; k0 = 0;
+    }
+    for (const pc of out) { pc.back = pc.x1 - pc.x0; pc.front = pc.x1 + pc.fe - (pc.x0 + pc.fs); pc.raw = Math.max(pc.x1, pc.x1 + pc.fe) - Math.min(pc.x0, pc.x0 + pc.fs); }
+    return out;
+  }
+  /* une pièce : tronçons, coupes, morceaux numérotés dans l'ordre de pose */
+  function room(ctx, P) {
+    P = Object.assign({}, DEFAULTS, P);
+    const { runs: R, excluded } = runs(ctx, P), pieces = [];
+    let nIn = 0, nOut = 0, total = 0;
+    for (const run of R) {
+      const T = run.tr, m = T.length;
+      const corner = (k) => { const a = T[k], b = T[(k + 1) % m]; return Math.PI - turn(a.d, b.d); };
+      T.forEach((tr, k) => {
+        const bout = (type) => ({ shift: 0, delta: 0, e: { k: 'bout', type } });
+        let s0, s1;
+        if (k > 0 || run.closed) { const al = corner((k - 1 + m) % m); s0 = cornerEnds(al, P).start; tr.a0 = al; } else s0 = bout(run.start);
+        if (k < m - 1 || run.closed) { const al = corner(k); s1 = cornerEnds(al, P).end; tr.a1 = al; if (al < Math.PI - 1e-3) nIn++; else nOut++; } else s1 = bout(run.end);
+        tr.pieces = split(tr.len, s0, s1, P).map((pc) => Object.assign(pc, { tr, run }));
+        total += tr.len; pieces.push(...tr.pieces);
+      });
+    }
+    pieces.forEach((pc, i) => { pc.n = i + 1; pc.cuts = pc.raw >= P.L - 0.5 && pc.e0.k === 'bout' && pc.e1.k === 'bout' ? 0 : 2; });
+    return { runs: R, excluded, pieces, total, corners: { in: nIn, out: nOut } };
+  }
+
+  /* ---------- plan de débit : moins de barres possible, puis chutes les plus longues (réutilisables) ---------- */
+  function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
+  function pack(items, P) {
+    const L = P.L, k = P.kerf || 0, need = (it) => (it.raw >= L - 0.5 ? L : Math.min(L, it.raw + k));
+    if (!items.length) return [];
+    let best = null, bestScore = Infinity; const rnd = rng(7919 + items.length);
+    for (let a = 0; a < 120; a++) {
+      const ord = items.map((it) => ({ it, w: need(it) * (a ? 1 + (rnd() - 0.5) * 0.35 : 1) })).sort((x, y) => y.w - x.w).map((x) => x.it);
+      const bins = [];
+      for (const it of ord) {
+        const nd = need(it); let bi = -1, br = Infinity;
+        for (let i = 0; i < bins.length; i++) { const r = bins[i].left - nd; if (r > -0.01 && r < br) { br = r; bi = i; } }
+        if (bi < 0) { bins.push({ items: [], left: L }); bi = bins.length - 1; }
+        bins[bi].items.push(it); bins[bi].left -= nd;
+      }
+      const score = bins.length * 1e12 - bins.reduce((s, b) => s + b.left * b.left, 0);
+      if (score < bestScore) { bestScore = score; best = bins; }
+    }
+    for (const b of best) { b.items.sort((x, y) => y.raw - x.raw); b.left = Math.max(0, b.left); }
+    return best;
+  }
+
+  /* textes des coupes */
+  const BOUT = { porte: 'coupe droite contre le chambranle', baie: 'coupe droite contre la menuiserie', passage: 'coupe droite au milieu du passage', escalier: 'coupe droite, bout visible côté escalier', meuble: 'coupe droite contre le meuble', ouvert: 'coupe droite', exclu: 'coupe droite', libre: 'coupe droite' };
+  function endText(e, P) {
+    if (!e) return '';
+    if (e.k === 'onglet') return `onglet ${String(e.saw).replace('.', ',')}° — angle ${e.inner ? 'rentrant' : 'sortant'}${e.alpha !== 90 && e.alpha !== 270 ? ' de ' + e.alpha + '°' : ''}, pointe longue côté ${e.inner ? 'mur' : 'pièce'}`;
+    if (e.k === 'droit') return 'coupe droite, enfoncée dans l\'angle';
+    if (e.k === 'about') return `coupe droite, aboutée contre la plinthe du mur voisin (${P.t} mm en retrait)`;
+    if (e.k === 'raccord') return e.biais ? `biais 45° dans l'épaisseur (raccord), pointe longue côté ${e.after ? 'mur' : 'pièce'}` : 'coupe droite (raccord)';
+    return BOUT[e.type] || 'coupe droite';
+  }
+
+  PL.plinth = { DEFAULTS, trace, runs, room, split, pack, endText, cornerEnds };
 })();
 
 /* Calepin — analyse d'un plan vectoriel : échelle, calques, murs, pièces, ouvertures, escaliers. */
@@ -4553,7 +4766,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       path(r.pts); ctx.fillStyle = r.parquet === false && showCal ? C.ink5 : C.paper; ctx.globalAlpha = S.layers.fond && S.bgs[fid] && S.bgs[fid].img ? roomVeil() : 1; ctx.fill(); ctx.globalAlpha = 1;
     }
     for (const r of rooms) if (r.parquet === false) tiles(r.pts);
-    calShown = !!showCal; if (showCal) drawCalepinage(fid, rooms);
+    const plv = App.plinth && App.plinth.active();
+    calShown = !!showCal && !plv; if (showCal && !plv) drawCalepinage(fid, rooms);
     for (const z of shapes) if (z.kind === 'plafond') drawZone(z);
     // zones et escaliers
     for (const s of shapes) if (s.kind === 'exclusion' || s.kind === 'escalier' || s.kind === 'poteau') drawObstacle(s);
@@ -4562,6 +4776,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     App.opHandles = null; const selOp = App.ops.selected();
     drawOpenings(rooms, selOp);
     if (S.mode === 'deco' && App.deco) App.deco.draw(ctx, rooms, z);
+    if (plv) App.plinth.draw(ctx, rooms, z);
     if (S.mode === 'plan' && z > 0.03) for (const r of rooms) drawWallLocks(r);
     // formes libres et mobilier
     for (const s of shapes) if (s.kind === 'forme') drawFree(s);
@@ -4571,10 +4786,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     // étiquettes
     for (const r of rooms) drawRoomLabel(r, showCal);
     if (S.layers.cotes && S.mode !== 'elec' && !showCal) for (const r of rooms) drawDims(r, false);
-    if (S.step && showCal) drawStep();
+    if (S.step && showCal && !plv) drawStep();
     const sel = App.selected(); const ctxSel = S.sel && (S.sel.oid || S.sel.wall != null);
     if (sel && sel.pts && sel.kind !== 'piece' && S.layers.cotes) drawDims(sel, true);
-    if (sel && sel.kind === 'piece' && !ctxSel && S.mode !== 'deco' && !(App.resize && App.resize.active(sel))) drawDims(sel, true);
+    if (sel && sel.kind === 'piece' && !ctxSel && S.mode !== 'deco' && !plv && !(App.resize && App.resize.active(sel))) drawDims(sel, true);
     // mesures
     for (const m of App.measuresOn(fid)) drawMeasure(m, S.sel && S.sel.id === m.id);
     // électricité
@@ -5553,7 +5768,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       if (h && (h.t === 'opmove' || h.t === 'opend')) return;
       if (h && h.t === 'opening') { S.sel = { id: h.id, oid: h.oid }; App.ui.onSelect(); App.render(); return; }
       if (h && h.t === 'wall') { const same = S.sel && S.sel.id === h.id && S.sel.wall === h.i; S.sel = same ? { id: h.id } : { id: h.id, wall: h.i }; S.wallEnd = null; App.ui.onSelect(); App.render(); return; }
-      if (S.mode === 'calepinage' && !dbl && App.boardAt && (!h || h.t === 'shape')) {
+      if (S.mode === 'calepinage' && S.calView === 'plinthes' && App.plinth && !dbl && (!h || h.t === 'shape')) {
+        const hp = App.plinth.hit(App.s2w(p)); if (hp) { App.plinth.select(hp); return; } App.plinth.state.sel = null;
+      }
+      if (S.mode === 'calepinage' && S.calView !== 'plinthes' && !dbl && App.boardAt && (!h || h.t === 'shape')) {
         // toucher une lame : son numéro, son rang et la coupe à faire
         const w = App.s2w(p); let hit = null;
         for (const r of App.rooms()) { const b = App.boardAt(r.id, w); if (b) { hit = { id: r.id, ...b }; break; } }
@@ -6035,6 +6253,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   function renderPanel() {
     const panel = $('panel'); const sel = App.selected();
     if (S.tab === 'deco' && App.deco) { panel.innerHTML = App.deco.panel(); App.deco.bind(panel); return; }
+    if (S.tab === 'calepinage' && S.calView === 'plinthes' && App.plinth && !S.step && !(sel && (S.sel.oid || S.sel.wall != null || sel.kind !== 'piece'))) { panel.innerHTML = App.plinth.panel(); App.plinth.bind(panel); return; }
     let html = '';
     if (sel && S.sel.oid && App.ops.selected()) html = App.ctx.inspOpening();
     else if (sel && S.sel.wall != null && sel.pts && S.sel.wall < sel.pts.length) html = App.ctx.inspWall();
@@ -6187,7 +6406,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (S.step) return stepView();
     const cal = App.calepinage(); const P = S.p.parquet; const rooms = App.rooms(); const t = cal.totals;
     const pr = (k, label, unit, step = 'any') => `<div class="field"><label>${label}</label><div class="unit"><input data-c="pq.${k}" inputmode="decimal" value="${P[k] ?? ''}"><span>${unit}</span></div></div>`;
-    let h = `<h2>Calepinage · ${esc(App.floor().name)}</h2><p class="lead">${esc(P.name || 'Parquet')} — ${P.L} × ${P.W} mm, ${P.pattern === 'anglaise' ? 'pose à l\'anglaise' : P.pattern === 'pont12' ? 'pont de bateau ½' : 'pont de bateau ⅓'}</p>
+    let h = `${App.plinth ? '<div class="seg"><button data-a="pl-view" data-v="parquet" aria-pressed="true">Parquet</button><button data-a="pl-view" data-v="plinthes">Plinthes</button></div>' : ''}<h2>Calepinage · ${esc(App.floor().name)}</h2><p class="lead">${esc(P.name || 'Parquet')} — ${P.L} × ${P.W} mm, ${P.pattern === 'anglaise' ? 'pose à l\'anglaise' : P.pattern === 'pont12' ? 'pont de bateau ½' : 'pont de bateau ⅓'}</p>
       <div class="kpis"><div><b>${fmt(t.area, 1)}</b><span>m² de parquet</span></div><div><b>${t.boards}</b><span>lames entamées</span></div><div><b>${t.boxes ?? '—'}</b><span>paquets${t.perBox ? ' de ' + t.perBox : ''}</span></div></div>
       <p>${t.reused} chutes réemployées en début ou fin de rang. Estimation à la surface + ${P.waste} % : ${t.boardsArea} lames${t.boxesArea ? ' (' + t.boxesArea + ' paquets)' : ''}.</p>
       <div class="legend"><span><i style="background:var(--oak)"></i>Lame entière</span><span><i style="background:var(--oak);border-right:3px solid var(--red)"></i>Coupe (trait rouge)</span><span><i style="background:var(--oak-reuse)"></i>Chute réemployée</span>${S.calLinks !== false ? `<span><b class="lk" style="background:${PL.layout.LINK_COLORS[0]};color:#fff">A</b><b class="lk" style="border-color:${PL.layout.LINK_COLORS[0]};color:${PL.layout.LINK_COLORS[0]}">A</b>même lettre, même couleur : la chute (pleine) vient de la lame entamée (cerclée)</span>` : ''}<span style="color:var(--red);font-weight:600">↕ 73 mm</span><span>rang déligné</span></div>
@@ -6227,7 +6446,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     h += `<h3>Liste de courses · ${esc(App.floor().name)}</h3><div class="list">
       ${row('Parquet', (sh.boxes ?? '—') + ' paquets', sh.boards + ' lames — ' + esc(P.name || ''))}
       ${row('Sous-couche', fmt(sh.underlay, 1) + ' m²', '+5 % pour les recouvrements')}
-      ${row('Plinthes', fmt(sh.plinth, 1) + ' m', sh.plinthBars + ' barres de 2,40 m, portes déduites, +10 %')}
+      ${row('Plinthes', fmt(sh.plinth, 1) + ' m', sh.plinthBars + ' barres de ' + fmt(sh.plinthL / 1000, 2) + ' m, ' + (sh.plinthPlan ? 'd\'après le plan de débit (Calepinage › Plinthes)' : 'portes déduites, +10 %'))}
       ${row('Barres de seuil', String(sh.seuils.length), sh.seuils.length ? 'largeurs ' + sh.seuils.map((w) => App.fmtCm(w, 0)).join(', ') + ' cm' : '')}
       ${sh.stairDown ? row('Profilé de rive de trémie', String(sh.stairDown), 'ou nez de marche à l\'arrivée de l\'escalier') : ''}
       ${row('Kit de pose', '1', 'cales ' + P.gap + ' mm, cale de frappe, tire-lame, maillet')}</div>`;
@@ -6316,6 +6535,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   async function onPanelClick(e) {
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v; const s = App.selected();
     if (a.startsWith('dc-') && App.deco) { App.deco.act(a, v, b); return; }
+    if (a.startsWith('pl-') && App.plinth) { App.plinth.act(a, v, b); return; }
     switch (a) {
       case 'tab': ui.setTab(v); break;
       case 'mode': ui.setMode(v); break;
@@ -6503,6 +6723,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const t = e.target, c = t.dataset.c; if (!c) return; const s = App.selected();
     const val = t.type === 'checkbox' ? t.checked : t.value;
     if (c.startsWith('dc-') && App.deco) { App.deco.change(c, val, t); return; }
+    if (c.startsWith('pl-') && App.plinth) { App.plinth.change(c, val, t); return; }
     if (c === 'name') { App.mutate(() => { s.name = val; }); return; }
     if (c === 'pname') { App.mutate((P) => { P.name = val; }); return; }
     if (c === 'kind') { App.mutate(() => { s.kind = val; if (val === 'escalier') s.stair = s.stair || { dir: 'monte' }; }); return; }
@@ -7083,7 +7304,9 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     }
     const stairs = App.shapesOn(fid).filter((x) => x.kind === 'escalier');
     const t = cal.totals || {};
-    return { area: area / 1e6, boxes: t.boxes, boards: t.boards, perBox: t.perBox, underlay: (area / 1e6) * 1.05, plinth: plinth / 1000, plinthBars: Math.ceil((plinth * 1.1) / 2400), seuils, stairs: stairs.length, stairDown: stairs.filter((x) => x.stair && x.stair.dir === 'descend').length };
+    let pt = null; try { pt = App.plinth && App.plinth.floorTotals(fid); } catch (e) { console.warn('plinthes', e); }
+    if (pt) plinth = pt.ml * 1000;
+    return { area: area / 1e6, boxes: t.boxes, boards: t.boards, perBox: t.perBox, underlay: (area / 1e6) * 1.05, plinth: plinth / 1000, plinthBars: pt && pt.bars != null ? pt.bars : Math.ceil((plinth * 1.1) / ((pt && pt.L) || 2400)), plinthL: (pt && pt.L) || 2400, plinthPlan: !!(pt && pt.bars != null), seuils, stairs: stairs.length, stairDown: stairs.filter((x) => x.stair && x.stair.dir === 'descend').length };
   };
 
   /* ---------- ordre de pose : du plus loin de l'escalier vers la sortie ---------- */
@@ -8430,6 +8653,258 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (sel && sel.kind === 'piece') {
       if (wsel != null && wsel < sel.pts.length) { const W = wallG(sel, wsel); seg(sel, wsel, 0, W.el, 0, '#e2532d', 3); const m = App.w2s(G.lerp(W.a, W.b, 0.5)); ctx.fillStyle = '#e2532d'; ctx.font = '600 11px var(--sans, sans-serif)'; ctx.textAlign = 'center'; ctx.fillText(`Mur ${wsel + 1}`, m.x, m.y - 10); }
       else { ctx.beginPath(); sel.pts.forEach((w, k) => { const q = App.w2s(w); k ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.strokeStyle = '#e2532d'; ctx.lineWidth = 2.5; ctx.stroke(); }
+    }
+  };
+})();
+
+/* Calepin — onglet Plinthes du calepinage : tracé numéroté sur le plan, fiche de coupe, plan de débit des barres, réglages. */
+(function () {
+  const PL = globalThis.PL, G = PL.geom, App = globalThis.App, S = App.state;
+  const K = (App.plinth = {});
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const fmt = (v, d = 0) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const mm = (v) => fmt(Math.round(v));
+  const COL = PL.layout.LINK_COLORS;
+  K.state = { open: { debit: true }, sel: null };
+  K.P = () => Object.assign({}, PL.plinth.DEFAULTS, S.p.plinth || {});
+  K.active = () => S.mode === 'calepinage' && S.calView === 'plinthes';
+  K.on = (r) => !!r && r.kind === 'piece' && (r.plinth != null ? !!r.plinth : r.parquet !== false);
+
+  /* ---------- contexte d'une pièce : murets, poteaux, trémies, pièces voisines, ouvertures au sol ---------- */
+  const touches = (r, Q) => Q.some((p) => G.pointInPoly(p, r.pts)) || G.pointInPoly(G.centroid(Q), r.pts) || r.pts.some((p) => G.pointInPoly(p, Q));
+  function ctxFor(r, fid, P) {
+    const shapes = App.shapesOn(fid), rooms = shapes.filter((s) => s.kind === 'piece' && s !== r);
+    const obstacles = shapes.filter((s) => s.kind === 'poteau' && s.pts && s.pts.length > 2 && touches(r, s.pts)).map((s) => s.pts);
+    const holes = shapes.filter((s) => (s.kind === 'escalier' || (s.kind === 'exclusion' && s.lib === 'tremie')) && s.pts && touches(r, s.pts)).map((s) => s.pts);
+    const covers = shapes.filter((s) => s.kind === 'meuble' && s.noPlinth && s.pts && touches(r, s.pts)).map((s) => s.pts);
+    const openings = [];
+    for (const o of r.openings || []) {
+      const g = App.ops.geo(r, o); if (!g) continue;
+      let kind = null;
+      if (App.ops.DOORS.includes(o.type)) kind = 'porte';
+      else if (o.type === 'passage') kind = 'passage';
+      else if (['baie', 'porte-fenetre', 'garage'].includes(o.type)) kind = 'baie';
+      else if (o.type === 'fenetre' && (o.sill || 0) < P.h + 10) kind = 'baie';
+      if (!kind) continue;
+      const out = G.pointInPoly(G.add(g.mid, G.mul(g.nin, 15)), r.pts) ? G.mul(g.nin, -1) : g.nin;
+      const depth = kind === 'passage' ? PL.layout.wallDepth(g.mid, out, rooms) : 0;
+      if (kind === 'passage' && depth < 20) kind = 'baie';
+      openings.push({ wall: o.wall, pos: g.pos, w: g.w, kind, depth, out });
+    }
+    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [] };
+  }
+
+  /* ---------- calcul (mis en cache jusqu'à la prochaine modification du projet) ---------- */
+  K.data = (fid = S.p.floorId) => {
+    const P = K.P(), scope = P.scope, ck = 'plinth|' + scope + '|' + (scope === 'maison' ? '*' : fid);
+    if (S.calc[ck]) return S.calc[ck];
+    const floors = scope === 'maison' ? S.p.floors.slice().sort((a, b) => (b.level || 0) - (a.level || 0)) : S.p.floors.filter((f) => f.id === fid);
+    const rooms = [];
+    for (const f of floors) for (const r of App.rooms(f.id)) {
+      if (!K.on(r)) continue; let res;
+      try { res = PL.plinth.room(ctxFor(r, f.id, P), P); } catch (e) { console.error('plinthes', r.name, e); continue; }
+      res.pieces.forEach((pc) => { pc.room = r; pc.floor = f; });
+      rooms.push({ r, f, res });
+    }
+    const groups = scope === 'piece' ? rooms.map((x) => [x]) : scope === 'etage' ? floors.map((f) => rooms.filter((x) => x.f === f)) : [rooms];
+    const bars = []; for (const g of groups) bars.push(...PL.plinth.pack(g.flatMap((x) => x.res.pieces), P));
+    const ord = new Map(); rooms.forEach((x, i) => x.res.pieces.forEach((pc) => ord.set(pc, i * 10000 + pc.n)));
+    bars.forEach((b) => { b.ord = Math.min(...b.items.map((pc) => ord.get(pc))); b.items.sort((x, y) => ord.get(x) - ord.get(y)); });
+    bars.sort((a, b) => a.ord - b.ord).forEach((b, i) => { b.no = i + 1; b.col = COL[i % COL.length]; b.items.forEach((pc) => { pc.bar = b; }); });
+    const sum = (f) => rooms.reduce((s, x) => s + f(x), 0), pcs = rooms.flatMap((x) => x.res.pieces);
+    const T = { ml: sum((x) => x.res.total) / 1000, bars: bars.length, boxes: Math.ceil(bars.length / (P.perBox || 1)), left: bars.reduce((s, b) => s + b.left, 0), keep: bars.filter((b) => b.left >= P.minOff).map((b) => b.left), cin: sum((x) => x.res.corners.in), cout: sum((x) => x.res.corners.out), pieces: pcs.length, miters: pcs.reduce((s, pc) => s + (pc.e0.k === 'onglet') + (pc.e1.k === 'onglet'), 0), cuts: pcs.reduce((s, pc) => s + pc.cuts, 0) };
+    return (S.calc[ck] = { P, rooms, bars, T, scope, floors });
+  };
+  /* longueur et barres d'un étage (liste de courses) */
+  K.floorTotals = (fid) => { const P = K.P(); const D = K.data(fid); const here = D.rooms.filter((x) => x.f.id === fid); const bars = D.bars.filter((b) => b.items.some((pc) => pc.floor.id === fid)); return { ml: here.reduce((s, x) => s + x.res.total, 0) / 1000, bars: D.scope === 'maison' ? null : bars.length, L: P.L }; };
+
+  /* ---------- géométrie d'un morceau : contour vu de dessus (épaisseur tv, exagérée à l'écran) ---------- */
+  const piecePoly = (pc, tv, t) => {
+    const tr = pc.tr, k = tv / t, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x)), G.mul(tr.n, off));
+    return [at(x0, 0), at(x1, 0), at(x1 + pc.fe * k, tv), at(x0 + pc.fs * k, tv)];
+  };
+  K.solids = (fid) => { const P = K.P(); if (!P.show3d) return []; const D = K.data(fid); return D.rooms.filter((x) => x.f.id === fid).flatMap((x) => x.res.pieces.map((pc) => ({ poly: piecePoly(pc, P.t, P.t), h: P.h }))); };
+  const here = (D) => D.rooms.filter((x) => x.f.id === S.p.floorId);
+  const findSel = (D) => { const s = K.state.sel; if (!s) return null; const x = D.rooms.find((y) => y.r.id === s.id); return x ? x.res.pieces.find((pc) => pc.n === s.n) || null : null; };
+
+  /* ---------- dessin sur le plan ---------- */
+  K.draw = (ctx, rooms, z) => {
+    const D = K.data(), P = D.P, tv = Math.max(P.t, 6 / z), sel = findSel(D), w2s = App.w2s;
+    const poly = (pts) => { ctx.beginPath(); pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); };
+    ctx.save(); ctx.lineJoin = 'miter';
+    for (const x of here(D)) {
+      for (const tr of x.res.excluded) { const a = w2s(G.add(tr.a, G.mul(tr.n, tv / 2))), b = w2s(G.add(tr.b, G.mul(tr.n, tv / 2))); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#9a958c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
+      for (const pc of x.res.pieces) {
+        const isSel = pc === sel; poly(piecePoly(pc, tv, P.t));
+        ctx.globalAlpha = isSel ? 1 : 0.8; ctx.fillStyle = isSel ? '#111' : pc.bar ? pc.bar.col : '#888'; ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = isSel ? '#e2401c' : '#111'; ctx.lineWidth = isSel ? 2 : 0.8; ctx.stroke();
+      }
+    }
+    // numéros (ordre de pose dans la pièce) et barre où couper
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const x of here(D)) for (const pc of x.res.pieces) {
+      const tr = pc.tr, L = (pc.x1 - pc.x0) * z, isSel = pc === sel; if (L < 16 && !isSel) continue;
+      const c = w2s(G.add(G.add(tr.a, G.mul(tr.d, (pc.x0 + pc.x1) / 2)), G.mul(tr.n, tv + 11 / z)));
+      ctx.beginPath(); ctx.arc(c.x, c.y, isSel ? 10 : 8.5, 0, Math.PI * 2); ctx.fillStyle = isSel ? '#e2401c' : pc.bar ? pc.bar.col : '#888'; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = `700 ${pc.n > 99 ? 8 : 10}px "Inter Tight", Helvetica, Arial, sans-serif`; ctx.fillText(String(pc.n), c.x, c.y + 0.5);
+      if (L > 80 && pc.bar) { /* barre et longueur, écrites le long du mur, à côté du numéro */
+        const c2 = w2s(G.add(G.add(tr.a, G.mul(tr.d, (pc.x0 + pc.x1) / 2)), G.mul(tr.n, tv + 11 / z))), sd = G.sub(w2s(tr.b), w2s(tr.a)); let ang = Math.atan2(sd.y, sd.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang <= -Math.PI / 2) ang += Math.PI;
+        ctx.save(); ctx.translate(c2.x, c2.y); ctx.rotate(ang); ctx.font = '600 9px "Inter Tight", Helvetica, Arial, sans-serif'; ctx.fillStyle = pc.bar.col; ctx.textAlign = 'left'; ctx.fillText('B' + pc.bar.no + ' · ' + mm(pc.raw), 13, 0.5); ctx.restore(); }
+    }
+    ctx.restore();
+  };
+  K.hit = (w) => {
+    const D = K.data(), P = D.P, z = S.view.z, tv = Math.max(P.t, 6 / z), lim = tv + 16 / z; let best = null, bd = Infinity;
+    for (const x of here(D)) for (const pc of x.res.pieces) {
+      const tr = pc.tr, a = G.add(tr.a, G.mul(tr.d, pc.x0)), b = G.add(tr.a, G.mul(tr.d, pc.x1)), pr = G.projSeg(w, a, b);
+      const side = G.dot(G.sub(w, pr.p), tr.n); if (side < -6 / z || pr.t < -0.02 || pr.t > 1.02) continue;
+      const dd = G.dist(w, pr.p); if (dd < lim && dd < bd) { bd = dd; best = { id: x.r.id, n: pc.n }; }
+    }
+    return best;
+  };
+  K.select = (hit) => {
+    K.state.sel = hit; S.sel = null; App.ui.refresh(); App.render();
+    const pc = hit && findSel(K.data()); if (pc) App.toast(`${pc.room.name} n° ${pc.n} · ${mm(pc.raw)} mm · ${short(pc.e0)} / ${short(pc.e1)} · barre B${pc.bar ? pc.bar.no : '?'}`, 4500);
+    const pn = document.getElementById('panel'); if (pn) pn.scrollTop = 0;
+  };
+
+  /* ---------- textes ---------- */
+  const where = (pc) => { const tr = pc.tr; if (tr.src === 'obs') return 'muret / poteau'; if (tr.src === 'retour') return 'retour dans le passage'; return 'mur ' + PL.layout.wallName(tr.wall, pc.room.pts.length); };
+  const short = (e) => (e.k === 'onglet' ? `onglet ${String(e.saw).replace('.', ',')}°` : e.k === 'raccord' ? (e.biais ? 'biais 45°' : 'droite') : e.k === 'about' ? 'droite, aboutée' : 'droite');
+  const label = (pc, D) => `${esc(pc.room.name || 'Pièce')}${D.scope === 'maison' && pc.floor.id !== S.p.floorId ? ' (' + esc(pc.floor.name) + ')' : ''} n° ${pc.n}`;
+  K.text = () => {
+    const D = K.data(), P = D.P, T = D.T, L = [];
+    L.push(`Plinthes — ${P.name} ${P.t} × ${P.h} × ${P.L} mm`);
+    L.push(`${fmt(T.ml, 1)} m de plinthe · ${T.bars} barres · ${T.boxes} cartons de ${P.perBox} · ${T.pieces} morceaux`);
+    L.push(''); L.push('PLAN DE DÉBIT (longueurs pointe à pointe, en mm)');
+    for (const b of D.bars) L.push(`Barre ${b.no} : ` + b.items.map((pc) => `${pc.room.name} n°${pc.n} ${Math.round(pc.raw)}`).join(' + ') + (b.left > 0.5 ? ` · chute ${Math.round(b.left)}` : ''));
+    for (const x of D.rooms) {
+      L.push(''); L.push(`${x.r.name.toUpperCase()}${D.scope === 'maison' ? ' (' + x.f.name + ')' : ''} — ${fmt(x.res.total / 1000, 2)} m`);
+      for (const pc of x.res.pieces) L.push(`n°${pc.n} ${where(pc)} : ${Math.round(pc.raw)} mm (côté mur ${Math.round(pc.back)}) — barre ${pc.bar ? pc.bar.no : '?'} — ${PL.plinth.endText(pc.e0, P)} / ${PL.plinth.endText(pc.e1, P)}`);
+    }
+    return L.join('\n');
+  };
+
+  /* croquis d'un morceau vu de dessus : côté mur en haut, côté pièce en bas */
+  function sketch(pc, P) {
+    const W = 320, X0 = 54, len = Math.max(pc.back, 1), sx = 212 / len, th = 30, k = th / P.t;
+    const X1 = X0 + len * sx, F0 = X0 + pc.fs * k, F1 = X1 + pc.fe * k, y0 = 34, y1 = y0 + th;
+    const lab = (x, y, s, a = 'middle', w = 400) => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="11" font-weight="${w}" fill="currentColor">${esc(s)}</text>`;
+    return `<svg viewBox="0 0 ${W} 112" width="100%" style="display:block;color:var(--ink);max-width:420px">
+      <line x1="${Math.min(X0, F0) - 10}" y1="${y0 - 1}" x2="${Math.max(X1, F1) + 10}" y2="${y0 - 1}" stroke="currentColor" stroke-width="3" opacity=".25"/>
+      <polygon points="${X0},${y0} ${X1},${y0} ${F1},${y1} ${F0},${y1}" fill="${pc.bar ? pc.bar.col : '#999'}" fill-opacity=".85" stroke="currentColor" stroke-width="1.2"/>
+      ${lab((X0 + X1) / 2, y0 - 10, 'côté mur · ' + mm(pc.back) + ' mm', 'middle', 600)}
+      ${lab((F0 + F1) / 2, y1 + 15, 'côté pièce · ' + mm(pc.front) + ' mm')}
+      ${lab(Math.min(X0, F0) - 4, y1 + 34, short(pc.e0), 'start')}${lab(Math.max(X1, F1) + 4, y1 + 34, short(pc.e1), 'end')}
+    </svg>`;
+  }
+
+  /* ---------- panneau ---------- */
+  const seg = (a, cur, opts) => `<div class="seg sm">${opts.map(([v, t]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
+  const det = (k, title, body) => `<details data-pd="${k}" ${K.state.open[k] ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
+  K.panel = () => {
+    const D = K.data(), P = D.P, T = D.T, f = App.floor(), sel = findSel(D), H = here(D);
+    const scopeTxt = { piece: 'chutes gardées dans chaque pièce', etage: 'chutes partagées sur tout l\'étage', maison: 'chutes partagées dans toute la maison' }[D.scope];
+    let h = `<div class="seg"><button data-a="pl-view" data-v="parquet">Parquet</button><button data-a="pl-view" data-v="plinthes" aria-pressed="true">Plinthes</button></div>${sel ? pieceCard(sel, D) : ''}
+      <h2>Plinthes · ${esc(D.scope === 'maison' ? 'maison' : f.name)}</h2>
+      <p class="lead">${esc(P.name)} — ${P.t} × ${P.h} × ${P.L} mm${P.perBox ? ', cartons de ' + P.perBox : ''}</p>
+      <div class="kpis"><div><b>${fmt(T.ml, 1)}</b><span>m de plinthe</span></div><div><b>${T.bars}</b><span>barres de ${fmt(P.L / 1000, 2)} m</span></div><div><b>${T.boxes}</b><span>carton${T.boxes > 1 ? 's' : ''} de ${P.perBox}</span></div></div>
+      <p>${T.pieces} morceaux, ${T.cin} angles rentrants, ${T.cout} sortants, ${T.miters} coupes d'onglet. Chutes : ${fmt(T.left / 1000, 1)} m (${T.bars ? Math.round((100 * T.left) / (T.bars * P.L)) : 0} %)${T.keep.length ? `, dont ${T.keep.length} de plus de ${fmt(P.minOff / 10)} cm à garder` : ''} — ${scopeTxt}.</p>
+      <div class="field"><label>Optimiser les chutes</label></div>${seg('pl-scope', D.scope, [['piece', 'Par pièce'], ['etage', 'Par étage'], ['maison', 'Toute la maison']])}
+      <p class="hint2"><b style="color:var(--ink)">Sur le plan</b>, chaque morceau porte son numéro de pose dans la pièce, en partant d'une porte ; la couleur et le « B » donnent la barre où le couper. Touchez une plinthe pour sa fiche de coupe.</p>`;
+    if (!sel && S.sel && S.sel.id) { const x = D.rooms.find((y) => y.r.id === S.sel.id); const r = App.byId(S.sel.id); if (r && r.kind === 'piece') h += roomCard(r, x, D); }
+    h += det('debit', `Plan de débit — ${T.bars} barres`, `<div class="plbars">${D.bars.map((b) => barRow(b, D)).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-a="pl-copy">Copier la liste de coupe</button><button class="btn sm ghost" data-a="pl-dl">Télécharger (.txt)</button></div>`);
+    h += det('rooms', 'Pièces avec plinthes', `${App.rooms().map((r) => { const x = D.rooms.find((y) => y.r.id === r.id); return `<div class="field"><label>${esc(r.name || 'Pièce')}${x ? ` <small style="color:var(--ink-2)">${fmt(x.res.total / 1000, 2)} m · ${x.res.pieces.length} morceaux</small>` : ''}</label><input type="checkbox" data-c="pl-room" data-id="${r.id}" ${K.on(r) ? 'checked' : ''}></div>`; }).join('')}
+      ${H.some((x) => x.res.excluded.length) ? `<p style="margin-top:10px"><b>Murs sans plinthe</b></p>${H.flatMap((x) => x.res.excluded.map((tr) => `<div class="field"><label>${esc(x.r.name)} · ${tr.src === 'mur' ? 'mur ' + PL.layout.wallName(tr.wall, x.r.pts.length) : 'muret'} (${fmt(tr.len / 1000, 2)} m)</label><button class="btn sm ghost" data-a="pl-on" data-v="${x.r.id}|${tr.key}">Rétablir</button></div>`)).join('')}` : ''}
+      <p class="hint2">Par défaut, les pièces en parquet. Pour ne pas poser de plinthe sur un mur (derrière un meuble encastré…), touchez-la sur le plan puis « Pas de plinthe sur ce mur ».</p>`);
+    const furn = furnitureAgainstWalls(H);
+    if (furn.length) h += det('furn', 'Meubles contre les murs', `${furn.map((s) => `<div class="field"><label>${esc(s.name || 'Meuble')} <small style="color:var(--ink-2)">${esc((App.byId(s._room) || {}).name || '')}</small></label><input type="checkbox" data-c="pl-furn" data-id="${s.id}" ${s.noPlinth ? '' : 'checked'}></div>`).join('')}<p class="hint2">Coché : la plinthe passe derrière le meuble. Décochez une armoire ou un meuble fixé au mur : la plinthe s'arrête de chaque côté.</p>`);
+    const num = (k, lab, unit) => `<div class="field"><label>${lab}</label><div class="unit"><input data-c="pl-f:${k}" inputmode="decimal" value="${P[k] ?? ''}"><span>${unit}</span></div></div>`;
+    h += det('ref', 'Référence et réglages', `<div class="field"><label>Nom</label><input data-c="pl-f:name" value="${esc(P.name)}"></div>
+      ${num('L', 'Longueur d\'une barre', 'mm')}${num('h', 'Hauteur', 'mm')}${num('t', 'Épaisseur', 'mm')}${num('perBox', 'Barres par carton', '')}
+      <div class="field"><label>Angles rentrants</label></div>${seg('pl-inner', P.inner, [['onglet', 'Onglet 45°'], ['droit', 'Coupe droite aboutée']])}
+      <div class="field"><label>Raccords sur les murs plus longs qu'une barre</label></div>${seg('pl-joint', P.joint, [['biais', 'Biais 45°'], ['droit', 'Coupe droite']])}
+      ${num('kerf', 'Trait de scie', 'mm')}${num('minPiece', 'Plus petit morceau en raccord', 'mm')}${num('minOff', 'Chute à garder à partir de', 'mm')}
+      ${num('chamb', 'Retrait de chaque côté des portes (largeur du chambranle)', 'mm')}
+      <div class="field"><label>Plinthes dans la visite 3D</label><input type="checkbox" data-c="pl-3d" ${P.show3d ? 'checked' : ''}></div>
+      <p class="hint2">Le retrait aux portes : mesurez du bord de l'ouverture au bord extérieur du chambranle, la plinthe s'arrête contre lui. Les angles qui ne font pas 90° sont toujours coupés en onglet (moitié de l'angle).</p>`);
+    h += `<div class="pltips"><p><b>Avant de couper</b></p><ul>${tips(D).map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+    return h;
+  };
+  function pieceCard(pc, D) {
+    const P = D.P, b = pc.bar, others = b ? b.items.filter((x) => x !== pc) : [], x = D.rooms.find((y) => y.r === pc.room), N = x ? x.res.pieces.length : pc.n;
+    const tr = pc.tr, lenTxt = tr.pieces.length > 1 ? ` — mur de ${fmt(tr.len / 1000, 2)} m en ${tr.pieces.length} morceaux` : '';
+    return `<div class="plcard"><div class="plh"><b>${label(pc, D)}</b><span style="background:${b ? b.col : '#999'}">Barre B${b ? b.no : '?'}</span></div>
+      <p class="lead" style="margin:2px 0 6px">${esc(where(pc))}${lenTxt}</p>
+      ${sketch(pc, P)}
+      <p style="margin:6px 0"><b>À couper : ${mm(pc.raw)} mm</b> pointe à pointe</p>
+      <ul class="plends"><li><b>Bout de départ :</b> ${esc(PL.plinth.endText(pc.e0, P))}</li><li><b>Bout d'arrivée :</b> ${esc(PL.plinth.endText(pc.e1, P))}</li></ul>
+      ${b ? `<p class="note">Dans la barre B${b.no}${others.length ? ' avec ' + others.map((o) => `${label(o, D)} (${mm(o.raw)})`).join(', ') : ', seul'}${b.left > 0.5 ? ` — chute ${mm(b.left)} mm` : ''}.</p>` : ''}
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-a="pl-step" data-v="-1" ${pc.n <= 1 ? 'disabled' : ''} style="flex:1">‹ n° ${pc.n - 1 || ''}</button><button class="btn sm" data-a="pl-step" data-v="1" ${pc.n >= N ? 'disabled' : ''} style="flex:1">n° ${pc.n < N ? pc.n + 1 : ''} ›</button></div>
+      <button class="btn sm ghost" data-a="pl-off" data-v="${pc.room.id}|${tr.key}" style="margin-top:6px">Pas de plinthe sur ce mur</button></div>`;
+  }
+  function roomCard(r, x, D) {
+    if (!x) return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b></div><p>Pas de plinthes dans cette pièce.</p><button class="btn sm" data-a="pl-roomon" data-v="${r.id}">Ajouter des plinthes ici</button></div>`;
+    const bars = new Set(x.res.pieces.map((pc) => pc.bar));
+    return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b><span style="background:var(--ink)">${fmt(x.res.total / 1000, 2)} m</span></div>
+      <p style="margin:4px 0">${x.res.pieces.length} morceaux, ${x.res.corners.in} angles rentrants, ${x.res.corners.out} sortants${D.scope === 'piece' ? `, ${bars.size} barres` : ` — dans ${bars.size} barres (chutes partagées)`}.</p>
+      <div class="plist">${x.res.pieces.map((pc) => `<button data-a="pl-sel" data-v="${r.id}|${pc.n}"><i style="background:${pc.bar ? pc.bar.col : '#999'}">${pc.n}</i>${mm(pc.raw)}<small>${esc(short(pc.e0))} · ${esc(short(pc.e1))}</small></button>`).join('')}</div></div>`;
+  }
+  function barRow(b, D) {
+    const P = D.P;
+    return `<div class="plbar"><div class="plbh"><b>B${b.no}</b><span>${b.items.map((pc) => `<a data-a="pl-sel" data-v="${pc.room.id}|${pc.n}">${label(pc, D)} · ${mm(pc.raw)}</a>`).join(' + ')}${b.left > 0.5 ? ` <em>chute ${mm(b.left)}</em>` : ''}</span></div>
+      <div class="plb">${b.items.map((pc) => `<span style="flex:${Math.min(P.L, pc.raw + (pc.raw >= P.L - 0.5 ? 0 : P.kerf))} 0 0;background:${b.col}">${pc.n}</span>`).join('')}${b.left > 0.5 ? `<em style="flex:${b.left} 0 0"></em>` : ''}</div></div>`;
+  }
+  function furnitureAgainstWalls(H) {
+    const out = [];
+    for (const x of H) for (const s of App.shapesOn(S.p.floorId)) {
+      if (s.kind !== 'meuble' || !s.pts || out.includes(s) || !touches(x.r, s.pts)) continue;
+      if (s.pts.some((p) => G.distPointPoly(p, x.r.pts) < 60)) { s._room = x.r.id; out.push(s); }
+    }
+    return out;
+  }
+  function tips(D) {
+    const P = D.P, pq = S.p.parquet || {}, out = [], cal = App.calepinage(), gap = (cal && cal.P && cal.P.gap) || pq.gap || 0;
+    out.push('Mesurez chaque mur avant de couper : les longueurs du plan sont un point de départ, un mur réel varie de quelques millimètres. Coupez les onglets 1 à 2 mm trop longs, puis ajustez.');
+    if (gap) out.push(gap <= P.t ? `Le jeu de dilatation du parquet (${gap} mm) est bien caché par la plinthe de ${P.t} mm.` : `<b>Attention :</b> le jeu de dilatation (${gap} mm) dépasse l'épaisseur de la plinthe (${P.t} mm). Prévoyez un quart-de-rond ou une plinthe plus épaisse.`);
+    if (pq.lay === 'flottante') out.push('Parquet flottant : fixez les plinthes au mur (colle ou clous), jamais au parquet, et sans appuyer dessus, pour qu\'il puisse bouger.');
+    out.push('Collez les onglets sortants entre eux ; un trait de mastic acrylique blanc en haut, le long du mur, cache les petits jours.');
+    const low = (S.p.points || []).filter((q) => q.floor === S.p.floorId && q.kind === 'elec' && q.h != null && q.h * 10 - 40 < P.h);
+    if (low.length) out.push(`<b>Attention :</b> ${low.length} prise${low.length > 1 ? 's' : ''} ou sortie${low.length > 1 ? 's' : ''} à moins de ${fmt((P.h + 40) / 10)} cm du sol : la plinthe de ${fmt(P.h / 10, 1)} cm la touche, il faudra l'entailler.`);
+    return out;
+  }
+  K.bind = (panel) => { panel.querySelectorAll('details[data-pd]').forEach((d) => d.addEventListener('toggle', () => { K.state.open[d.dataset.pd] = d.open; })); };
+
+  /* ---------- actions ---------- */
+  const setP = (o) => App.mutate((Q) => { Q.plinth = Object.assign({}, Q.plinth || {}, o); });
+  K.view = (v) => { S.calView = v; S.boardSel = null; K.state.sel = null; if (S.mode !== 'calepinage') App.ui.setMode('calepinage'); else { S.sel = null; App.ui.refresh(); App.render(); } };
+  K.act = async (a, v) => {
+    const D = K.data();
+    switch (a) {
+      case 'pl-view': K.view(v); break;
+      case 'pl-scope': setP({ scope: v }); break;
+      case 'pl-inner': setP({ inner: v }); break;
+      case 'pl-joint': setP({ joint: v }); break;
+      case 'pl-sel': { const [id, n] = v.split('|'); const r = App.byId(id); if (r && r.floor !== S.p.floorId && App.ui.switchFloor) App.ui.switchFloor(r.floor); K.state.sel = { id, n: +n }; S.sel = null; App.ui.refresh(); App.render(); const pn = document.getElementById('panel'); if (pn) pn.scrollTop = 0; break; }
+      case 'pl-step': { const s = K.state.sel; if (!s) break; const x = D.rooms.find((y) => y.r.id === s.id); if (!x) break; const n = Math.max(1, Math.min(x.res.pieces.length, s.n + +v)); K.state.sel = { id: s.id, n }; App.ui.refresh(); App.render(); break; }
+      case 'pl-off': case 'pl-on': { const [id, key] = v.split('|'); K.state.sel = null; App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === id); if (!r) return; const off = new Set(r.plinthOff || []); if (a === 'pl-off') off.add(key); else off.delete(key); r.plinthOff = [...off]; }); break; }
+      case 'pl-roomon': App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === v); if (r) r.plinth = true; }); break;
+      case 'pl-copy': try { await navigator.clipboard.writeText(K.text()); App.toast('Liste de coupe copiée'); } catch (e) { App.toast('Copie refusée par le navigateur'); } break;
+      case 'pl-dl': App.download(`plinthes-${D.scope === 'maison' ? 'maison' : App.floor().name}.txt`, K.text(), 'text/plain'); break;
+    }
+  };
+  K.change = (c, val, t) => {
+    if (c === 'pl-room') { const id = t.dataset.id; App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === id); if (r) r.plinth = !!val; }); return; }
+    if (c === 'pl-furn') { const id = t.dataset.id; App.mutate((Q) => { const s = Q.shapes.find((x) => x.id === id); if (s) { if (val) delete s.noPlinth; else s.noPlinth = true; } }); return; }
+    if (c === 'pl-3d') { setP({ show3d: !!val }); return; }
+    if (c.startsWith('pl-f:')) {
+      const f = c.slice(5); if (f === 'name') { setP({ name: val }); return; }
+      const v = parseFloat(String(val).replace(',', '.'));
+      const lim = { L: [300, 6000], h: [10, 300], t: [3, 60], perBox: [1, 100], kerf: [0, 10], minPiece: [0, 1500], minOff: [0, 3000], chamb: [0, 200] }[f];
+      if (!lim || !(v >= lim[0] && v <= lim[1])) { App.toast(`Valeur entre ${lim ? lim[0] : 0} et ${lim ? lim[1] : 0}`); App.ui.refresh(true); return; }
+      setP({ [f]: v });
     }
   };
 })();
@@ -10225,6 +10700,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       }
     }
     for (const m of stairs) buildStair(B, m, Hc0, rooms);
+    if (App.plinth) { try { for (const s of App.plinth.solids(fid)) prism(BF, s.poly, 0, s.h, PH ? hexLin('#f3f1ec') : st.C.wall); } catch (e) { console.warn('plinthes 3D', e); } }
     for (const m of stairs) { // appliques accrochées dans la cage, posées depuis l'autre étage : on les voit aussi d'ici
       const k = linkOf(m, fid); if (!k || !k.m2) continue;
       for (const s of App.shapesOn(k.f.id)) { if (s.azRef !== 'marche' || s.kind !== 'meuble') continue; const u = stepAt(s, [k.m2]); if (!u) continue;

@@ -75,7 +75,8 @@
       path(r.pts); ctx.fillStyle = r.parquet === false && showCal ? C.ink5 : C.paper; ctx.globalAlpha = S.layers.fond && S.bgs[fid] && S.bgs[fid].img ? roomVeil() : 1; ctx.fill(); ctx.globalAlpha = 1;
     }
     for (const r of rooms) if (r.parquet === false) tiles(r.pts);
-    calShown = !!showCal; if (showCal) drawCalepinage(fid, rooms);
+    const plv = App.plinth && App.plinth.active();
+    calShown = !!showCal && !plv; if (showCal && !plv) drawCalepinage(fid, rooms);
     for (const z of shapes) if (z.kind === 'plafond') drawZone(z);
     // zones et escaliers
     for (const s of shapes) if (s.kind === 'exclusion' || s.kind === 'escalier' || s.kind === 'poteau') drawObstacle(s);
@@ -84,6 +85,7 @@
     App.opHandles = null; const selOp = App.ops.selected();
     drawOpenings(rooms, selOp);
     if (S.mode === 'deco' && App.deco) App.deco.draw(ctx, rooms, z);
+    if (plv) App.plinth.draw(ctx, rooms, z);
     if (S.mode === 'plan' && z > 0.03) for (const r of rooms) drawWallLocks(r);
     // formes libres et mobilier
     for (const s of shapes) if (s.kind === 'forme') drawFree(s);
@@ -93,10 +95,10 @@
     // étiquettes
     for (const r of rooms) drawRoomLabel(r, showCal);
     if (S.layers.cotes && S.mode !== 'elec' && !showCal) for (const r of rooms) drawDims(r, false);
-    if (S.step && showCal) drawStep();
+    if (S.step && showCal && !plv) drawStep();
     const sel = App.selected(); const ctxSel = S.sel && (S.sel.oid || S.sel.wall != null);
     if (sel && sel.pts && sel.kind !== 'piece' && S.layers.cotes) drawDims(sel, true);
-    if (sel && sel.kind === 'piece' && !ctxSel && S.mode !== 'deco' && !(App.resize && App.resize.active(sel))) drawDims(sel, true);
+    if (sel && sel.kind === 'piece' && !ctxSel && S.mode !== 'deco' && !plv && !(App.resize && App.resize.active(sel))) drawDims(sel, true);
     // mesures
     for (const m of App.measuresOn(fid)) drawMeasure(m, S.sel && S.sel.id === m.id);
     // électricité
