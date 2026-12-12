@@ -447,6 +447,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .plwbox>*{flex-shrink:0}
 .plwnav{position:sticky;bottom:0;background:var(--paper);padding:8px 0 2px;margin-top:auto;z-index:1}
 .plwbody{padding-bottom:4px}
+.plpick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.plpick button{min-height:46px;border:1px solid #111;font-size:18px;font-weight:700}
+.plstk{font-size:14px!important;margin:2px 0!important;color:var(--ink)!important;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.plstk button{border:0;background:none;text-decoration:underline;font-size:13px}
+.plsc{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;font-style:normal;font-size:11px;font-weight:700;border:1px solid #111;margin-right:2px}
+.pladd button[disabled]{opacity:.35}
 </style></head><body>
 <div class="app" id="app">
   <header class="top">
@@ -1510,12 +1516,13 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     for (const run of R) for (const tr of run.tr) {
       const old = rel(G.lerp(tr.a, tr.b, 0.5)); tr.mkey = tr.wkey || old; tr.okey = old; tr.shim = +(shims[tr.mkey] || 0) || 0;
       const lv = lenOv[tr.mkey] > 0 ? lenOv[tr.mkey] : lenOv[tr.okey]; if (lv > 0) tr.lenM = +lv;
-      const len = tr.lenM || tr.len, loc = (spts[tr.mkey] || []).filter((q) => q.s > 0).map((q) => ({ x: Math.max(0, Math.min(len, +q.x)), s: +q.s })).sort((a, b) => a.x - b.x);
+      const len = tr.lenM || tr.len, loc = (spts[tr.mkey] || []).filter((q) => q.s > 0).map((q) => ({ x: Math.max(0, Math.min(len, +q.x)), s: +q.s, st: q.st })).sort((a, b) => a.x - b.x);
       tr.spts = loc;
-      const pts = loc.slice(); if (!pts.length || pts[0].x > 50) pts.unshift({ x: 0, s: 0 }); if (pts[pts.length - 1].x < len - 50) pts.push({ x: len, s: 0 });
+      /* épaisseur réelle derrière la plinthe : cale ponctuelle à son endroit, sinon la cale posée sur toute la longueur (ou rien) */
+      const base = tr.shim, pts = loc.map((q) => ({ x: q.x, s: Math.max(base, q.s) })); if (!pts.length || pts[0].x > 50) pts.unshift({ x: 0, s: base }); if (pts[pts.length - 1].x < len - 50) pts.push({ x: len, s: base });
       if (pts[0].x > 0) pts.unshift({ x: 0, s: pts[0].s }); if (pts[pts.length - 1].x < len) pts.push({ x: len, s: pts[pts.length - 1].s });
       tr.prof = pts;
-      tr.off = (u) => { let i = 0; while (i < pts.length - 2 && u > pts[i + 1].x) i++; const a = pts[i], b = pts[i + 1], t = b.x > a.x ? (u - a.x) / (b.x - a.x) : 0; return tr.shim + a.s + (b.s - a.s) * Math.max(0, Math.min(1, t)); };
+      tr.off = (u) => { let i = 0; while (i < pts.length - 2 && u > pts[i + 1].x) i++; const a = pts[i], b = pts[i + 1], t = b.x > a.x ? (u - a.x) / (b.x - a.x) : 0; return a.s + (b.s - a.s) * Math.max(0, Math.min(1, t)); };
       const sl = (a, b) => (b.x > a.x ? Math.atan((b.s - a.s) / (b.x - a.x)) : 0);
       tr.f0 = tr.off(0); tr.f1 = tr.off(len); tr.r0 = loc.length ? sl(pts[0], pts[1]) : 0; tr.r1 = loc.length ? sl(pts[pts.length - 2], pts[pts.length - 1]) : 0;
     }
@@ -8775,6 +8782,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   const mm = (v) => fmt(Math.round(v));
   const COL = PL.layout.LINK_COLORS;
   K.state = { open: { debit: true }, sel: null };
+  K.SHIMS = [{ s: 1, c: '#e4e3df', t: '#222', n: 'blanche' }, { s: 2, c: '#2e3c47', t: '#fff', n: 'bleue' }, { s: 3, c: '#6e2b22', t: '#fff', n: 'marron' }, { s: 4, c: '#e9d46c', t: '#222', n: 'jaune' }, { s: 5, c: '#3e6b55', t: '#fff', n: 'verte' }, { s: 6, c: '#2a2a2a', t: '#fff', n: 'noire' }];
+  /* épaisseur → cales à empiler (les plus épaisses d'abord) */
+  K.shimStack = (s) => { const out = []; let r = Math.round(s * 10) / 10; while (r >= 1 - 1e-6 && out.length < 12) { const k = Math.min(6, Math.floor(r + 1e-6)); out.push(k); r = Math.round((r - k) * 10) / 10; } return r > 0.05 ? null : out; };
+  K.shimCol = (k) => K.SHIMS[k - 1] || { c: '#999', t: '#fff', n: '' };
+  K.shimChips = (st) => (st || []).map((k) => `<i class="plsc" style="background:${K.shimCol(k).c};color:${K.shimCol(k).t}">${k}</i>`).join('');
+  K.shimName = (s, st) => { const L = st || K.shimStack(s); return L && L.length ? L.map((k) => `${K.shimCol(k).n} (${k})`).join(' + ') : fmt(s, 1) + ' mm'; };
   K.P = () => Object.assign({}, PL.plinth.DEFAULTS, S.p.plinth || {});
   K.active = () => S.mode === 'calepinage' && S.calView === 'plinthes';
   K.on = (r) => !!r && r.kind === 'piece' && (r.plinth != null ? !!r.plinth : r.parquet !== false);
@@ -8859,6 +8872,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const poly = (pts) => { ctx.beginPath(); pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); };
     ctx.save(); ctx.lineJoin = 'miter';
     for (const x of here(D)) {
+      for (const tr of x.res.walls) { /* cales : pastilles de couleur entre la plinthe et le mur */
+        const len = tr.lenM || tr.len, sc = tr.sc || 1, mk = (u, s, st) => { const L = st || K.shimStack(s) || [], q = w2s(G.add(G.add(tr.a, G.mul(tr.d, u * sc)), G.mul(tr.n, 2 / z))); L.slice(0, 3).forEach((k, i) => { ctx.fillStyle = K.shimCol(k).c; ctx.strokeStyle = '#111'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.rect(q.x - 4 + i * 2, q.y - 4 - i * 2, 8, 8); ctx.fill(); ctx.stroke(); }); };
+        if (z > 0.02) { if (tr.shim) for (let u = 50; u < len; u += 400) mk(u, tr.shim); for (const q of tr.spts || []) mk(q.x, q.s, q.st); }
+      }
       for (const tr of x.res.excluded) { const a = w2s(G.add(tr.a, G.mul(tr.n, tv / 2))), b = w2s(G.add(tr.b, G.mul(tr.n, tv / 2))); ctx.setLineDash([5, 4]); ctx.strokeStyle = '#9a958c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
       for (const pc of x.res.pieces) {
         const isSel = pc === sel; poly(piecePoly(pc, tv, P.t));
@@ -9054,6 +9071,13 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (pc === tr.pieces[tr.pieces.length - 1]) { const c = L.find((y) => y.A === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
     return `<div class="plms">${out.join('')}</div>${tr.spts && tr.spts.length ? `<p class="hint2">Cales à un endroit : ${tr.spts.map((q) => `${fmt(q.s, q.s % 1 ? 1 : 0)} mm à ${fmt(q.x / 10, q.x % 10 ? 1 : 0)} cm du début du mur`).join(', ')} (modifiables dans « Relever la pièce pas à pas »).</p>` : ''}`;
   }
+  /* cales à préparer pour la pièce, par couleur */
+  function shimNeeds(x) {
+    const n = {}; let odd = 0; const add = (s, st, k = 1) => { const L = st || K.shimStack(s); if (!L) { odd += k; return; } L.forEach((c) => { n[c] = (n[c] || 0) + k; }); };
+    for (const tr of x.res.walls) { const len = tr.lenM || tr.len; if (tr.shim) add(tr.shim, null, Math.floor(Math.max(0, len - 50) / 400) + 1); for (const q of tr.spts || []) add(q.s, q.st); }
+    const ks = Object.keys(n).sort((a, b) => a - b); if (!ks.length && !odd) return '';
+    return `<p style="margin:10px 0 0"><b>Cales à préparer</b> — ${ks.map((k) => `${K.shimChips([+k])}${n[k]} ${K.shimCol(+k).n}${n[k] > 1 && K.shimCol(+k).n !== 'marron' ? 's' : ''} (${k} mm)`).join(' · ')}${odd ? ` · ${odd} d'une autre épaisseur` : ''}</p>`;
+  }
   function roomCard(r, x, D) {
     if (!x) return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b></div><p>Pas de plinthes dans cette pièce.</p><button class="btn sm" data-a="pl-roomon" data-v="${r.id}">Ajouter des plinthes ici</button></div>`;
     const bars = new Set(x.res.pieces.map((pc) => pc.bar)), done = (r.plinthDone || []).length;
@@ -9062,6 +9086,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       <p style="margin:4px 0">${x.res.pieces.length} morceaux, ${x.res.corners.in} angles rentrants, ${x.res.corners.out} sortants${D.scope === 'piece' ? `, ${bars.size} barres` : ` — dans ${bars.size} barres (chutes partagées)`}.</p>
       <p style="margin:10px 0 0"><b>Relevé des angles</b> — ${x.res.cornerList.filter((c) => c.measured).length} sur ${x.res.cornerList.length}</p>
       <div class="plms">${x.res.cornerList.map((c) => angBtn(c, r, `n° ${c.nA}/${c.nB} · ${c.inner ? 'rentrant' : 'sortant'}`)).join('')}</div>
+      ${shimNeeds(x)}
       <p style="margin:10px 0 0"><b>Relevé des murs</b> — ${x.res.walls.filter((t) => t.lenM).length} sur ${x.res.walls.length}</p>
       <div class="plms">${x.res.walls.map((t) => lenBtn(t, r, `n° ${t.pieces[0].n}${t.pieces.length > 1 ? '–' + t.pieces[t.pieces.length - 1].n : ''}`)).join('')}</div>
       <p style="margin:10px 0 0"><b>Morceaux</b></p>
@@ -9230,7 +9255,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   const deg = (v) => fmt(Math.round(v * 10) / 10, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1);
   const num = (s) => parseFloat(String(s).replace(',', '.').replace(/[^\d.]/g, ''));
   const RED = '#e2401c', GREEN = '#1f9d55', GREY = '#a9a49a';
-  const W = (K.wz = { id: null, mode: 'releve', i: 0 });
+  const W = (K.wz = { id: null, mode: 'releve', i: 0, stack: [] });
   const data = () => { const D = K.data(); return { D, x: D.rooms.find((y) => y.r.id === W.id) }; };
   const nums = (tr) => { const a = tr.pieces[0].n, b = tr.pieces[tr.pieces.length - 1].n; return a === b ? 'n° ' + a : 'n° ' + a + '–' + b; };
   const relSteps = (x) => { const out = [{ t: 'intro' }]; for (const run of x.res.runs) for (const tr of run.tr) { out.push({ t: 'len', key: tr.mkey }); const c = x.res.cornerList.find((y) => y.A === tr); if (c) out.push({ t: 'ang', key: c.key }); } out.push({ t: 'finrel' }); return out; };
@@ -9309,15 +9334,19 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       const tr = x.res.walls.find((t) => t.mkey === st.key); if (!tr) { W.i++; return render(focus); }
       const from = { porte: 'du chambranle', baie: 'de la menuiserie', passage: 'du milieu du passage', escalier: 'du bord de l\'escalier', meuble: 'du meuble', exclu: 'de la fin de la plinthe' };
       const run = tr.pieces[0].run, k = run.tr.indexOf(tr), a0 = k > 0 || run.closed ? (tr.a0 < Math.PI ? 'de l\'angle' : 'de l\'arête du coin') : from[run.start] || 'du bout', a1 = k < run.tr.length - 1 || run.closed ? (tr.a1 < Math.PI ? 'à l\'angle' : 'à l\'arête du coin') : (from[run.end] || 'du bout').replace(/^du /, 'au ').replace(/^de la /, 'à la ').replace(/^de l'/, 'à l\'');
-      const shOpts = [0, 2, 3, 5, 8, 10], cur = tr.shim || 0, keepV = W.keep && W.keep.key === st.key ? W.keep.v : null;
+      if (W.stackKey !== st.key) { W.stack = []; W.stackKey = st.key; }
+      const cur = tr.shim || 0, keepV = W.keep && W.keep.key === st.key ? W.keep.v : null;
       const cA = x.res.cornerList.find((y) => y.B === tr), cB = x.res.cornerList.find((y) => y.A === tr), saw = (c) => fmt(Math.round(Math.abs(90 - (c.inner ? c.cut : 360 - c.cut) / 2) * 10) / 10, 1);
       const locs = tr.spts || [];
       body = `<h3>Mur ${nums(tr)} : la longueur</h3><p class="lead">${a0.charAt(0).toUpperCase() + a0.slice(1)} ${a1}. Plan : ${mm(tr.len)} mm${tr.lenM ? ' · relevé verrouillé' : ''}.</p>${input(keepV != null ? keepV : Math.round(tr.lenM || tr.len), 'mm', [-10, -1, 1, 10])}
-        <div class="plshim"><span>Cale sur toute la longueur</span><div>${[...new Set([...shOpts, cur])].sort((a, b) => a - b).map((v) => `<button data-wsh="${v}" aria-pressed="${v === cur}">${v ? fmt(v, v % 1 ? 1 : 0) + ' mm' : 'aucune'}</button>`).join('')}</div><small>${esc(K.shimHint(x))}</small></div>
-        <div class="plshim"><span>Cale à un endroit précis</span>
-          ${locs.map((q, i) => `<div class="plloc"><b>${fmt(q.s, q.s % 1 ? 1 : 0)} mm</b> à ${fmt(q.x / 10, q.x % 10 ? 1 : 0)} cm du départ<button data-wdl="${i}" aria-label="Retirer">✕</button></div>`).join('')}
-          <div class="pladd"><label>à <input id="plwx" inputmode="decimal" placeholder="30"> cm du départ</label><label><input id="plws" inputmode="decimal" placeholder="5"> mm</label><button data-w="addloc">Ajouter</button></div>
-          <small>Le départ est le bout marqué d'un point noir sur le schéma. La plinthe touche le mur aux deux bouts (sauf cale au bout) et passe en ligne droite d'un appui à l'autre : près d'un coin, elle part en biais et l'onglet change.</small>
+        <div class="plshim"><span>Cales derrière la plinthe</span>
+          ${cur ? `<div class="plloc">${K.shimChips(K.shimStack(cur))}<b>${fmt(cur, cur % 1 ? 1 : 0)} mm</b> sur toute la longueur<button data-wdu="1" aria-label="Retirer">✕</button></div>` : ''}
+          ${locs.map((q, i) => `<div class="plloc">${K.shimChips(q.st || K.shimStack(q.s))}<b>${fmt(q.s, q.s % 1 ? 1 : 0)} mm</b> à ${fmt(q.x / 10, q.x % 10 ? 1 : 0)} cm du départ<button data-wdl="${i}" aria-label="Retirer">✕</button></div>`).join('')}
+          <div class="plpick">${K.SHIMS.map((c) => `<button data-wck="${c.s}" style="background:${c.c};color:${c.t}">${c.s}</button>`).join('')}</div>
+          <p class="plstk">${W.stack.length ? `Épaisseur : ${K.shimChips(W.stack)} <b>${W.stack.join(' + ')}${W.stack.length > 1 ? ' = ' + W.stack.reduce((a, b) => a + b, 0) : ''} mm</b> <button data-wck="0">effacer</button>` : 'Touchez une cale ; touchez-en d\'autres pour les empiler.'}</p>
+          <div class="pladd"><button data-w="shimall" ${W.stack.length ? '' : 'disabled'}>Sur toute la longueur</button><label>ou à <input id="plwx" inputmode="decimal" placeholder="30" value="${esc(W.keep && W.keep.key === st.key ? W.keep.x || '' : '')}"> cm du départ</label><button data-w="addloc" ${W.stack.length ? '' : 'disabled'}>Ajouter</button></div>
+          <small>${esc(K.shimHint(x))}</small>
+          <small>Le départ est le bout marqué d'un point noir sur le schéma. Entre deux cales, la plinthe passe en ligne droite : une cale près d'un coin la met en biais, l'onglet et la plinthe voisine sont recalculés. Sur toute la longueur : une cale tous les 40 cm.</small>
           ${cA || cB ? `<p class="plfx">Onglets de ce mur : ${cA ? `au départ <b>${saw(cA)}°</b>` : ''}${cA && cB ? ' · ' : ''}${cB ? `à l'arrivée <b>${saw(cB)}°</b>` : ''}</p>` : ''}
         </div>`;
       curPrev = (v) => { const d = v - tr.len; return Math.abs(d) < 0.5 ? 'Identique au plan.' : `${d > 0 ? '+' : '−'} ${Math.round(Math.abs(d))} mm par rapport au plan.`; };
@@ -9392,14 +9421,15 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     if (k === 'prev') { W.i--; return render(); }
     if (k === 'next' || k === 'skip') { W.i++; return render(); }
     if (k === 'ok') { const i = document.getElementById('plwv'); if (!save(st, num(i && i.value))) { i && i.focus(); return; } W.i++; return render(); }
-    if (k === 'addloc') { const xx = num((document.getElementById('plwx') || {}).value) * 10, ss = num((document.getElementById('plws') || {}).value); const { x } = data(); const tr = x && x.res.walls.find((t) => t.mkey === st.key); const len = tr ? tr.lenM || tr.len : 0; if (!(xx >= 0 && xx <= len) || !(ss > 0 && ss <= 60)) { App.toast(`Position entre 0 et ${fmt(len / 10, 0)} cm, cale entre 0,5 et 60 mm`); return; } shimEdit(null, (L) => L.push({ x: Math.round(xx), s: Math.round(ss * 10) / 10 })); return; }
+    if (k === 'addloc') { const xx = num((document.getElementById('plwx') || {}).value) * 10, stk = W.stack.slice(), ss = stk.reduce((a, b) => a + b, 0); const { x } = data(); const tr = x && x.res.walls.find((t) => t.mkey === st.key); const len = tr ? tr.lenM || tr.len : 0; if (!(xx >= 0 && xx <= len) || !(ss > 0)) { App.toast(ss > 0 ? `Position entre 0 et ${fmt(len / 10, 0)} cm du départ` : 'Choisissez d\'abord une cale'); return; } W.stack = []; shimEdit(null, (L) => L.push({ x: Math.round(xx), s: ss, st: stk })); return; }
+    if (k === 'shimall') { const ss = W.stack.reduce((a, b) => a + b, 0); if (!ss) return; W.stack = []; shimEdit((a) => { a[st.key] = ss; }); return; }
     if (k === 'cut') { if (st.last !== false) { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) { const d = new Set(rm.plinthDone || []); d.add(st.n); rm.plinthDone = [...d]; } }); } W.i++; return render(false); }
     if (k === 'reset') { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) delete rm.plinthDone; }); W.i = 0; return render(false); }
   }
   /* cales : enregistrées tout de suite, la longueur tapée et pas encore validée est gardée */
   function shimEdit(fa, fl) {
     const st = curStep, id = W.id, i = document.getElementById('plwv'); if (!st || st.t !== 'len') return;
-    W.keep = { key: st.key, v: i ? i.value : null };
+    W.keep = { key: st.key, v: i ? i.value : null, x: '' };
     App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return;
       if (fa) { const a = Object.assign({}, rm.plinthShim || {}); fa(a); rm.plinthShim = a; }
       if (fl) { const all = Object.assign({}, rm.plinthShims || {}), L = (all[st.key] || []).slice(); fl(L); if (L.length) all[st.key] = L; else delete all[st.key]; rm.plinthShims = all; } });
@@ -9409,7 +9439,8 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   function onClick(e) {
     const o = document.getElementById('plw');
     if (e.target === o) return act('close');
-    const sb = e.target.closest('[data-wsh]'); if (sb) { shimEdit((a, L) => { const v = +sb.dataset.wsh; if (v) a[curStep.key] = v; else delete a[curStep.key]; }); return; }
+    const ck = e.target.closest('[data-wck]'); if (ck) { const v = +ck.dataset.wck; if (v) { if (W.stack.length < 6) W.stack.push(v); } else W.stack = []; const i = document.getElementById('plwv'), px = document.getElementById('plwx'); W.keep = { key: curStep.key, v: i ? i.value : null, x: px ? px.value : '' }; render(false); return; }
+    const du = e.target.closest('[data-wdu]'); if (du) { shimEdit((a) => { delete a[curStep.key]; }); return; }
     const dl = e.target.closest('[data-wdl]'); if (dl) { shimEdit(null, (L) => L.splice(+dl.dataset.wdl, 1)); return; }
     const s = e.target.closest('[data-ws]'); if (s) { const i = document.getElementById('plwv'); const v = (num(i.value) || 0) + +s.dataset.ws; i.value = curStep.t === 'ang' ? deg(Math.max(30, Math.min(179.9, Math.round(v * 10) / 10))) : String(Math.max(20, Math.round(v))); preview(); return; }
     const b = e.target.closest('[data-w]'); if (b) act(b.dataset.w, b.dataset.v);

@@ -156,12 +156,13 @@
     for (const run of R) for (const tr of run.tr) {
       const old = rel(G.lerp(tr.a, tr.b, 0.5)); tr.mkey = tr.wkey || old; tr.okey = old; tr.shim = +(shims[tr.mkey] || 0) || 0;
       const lv = lenOv[tr.mkey] > 0 ? lenOv[tr.mkey] : lenOv[tr.okey]; if (lv > 0) tr.lenM = +lv;
-      const len = tr.lenM || tr.len, loc = (spts[tr.mkey] || []).filter((q) => q.s > 0).map((q) => ({ x: Math.max(0, Math.min(len, +q.x)), s: +q.s })).sort((a, b) => a.x - b.x);
+      const len = tr.lenM || tr.len, loc = (spts[tr.mkey] || []).filter((q) => q.s > 0).map((q) => ({ x: Math.max(0, Math.min(len, +q.x)), s: +q.s, st: q.st })).sort((a, b) => a.x - b.x);
       tr.spts = loc;
-      const pts = loc.slice(); if (!pts.length || pts[0].x > 50) pts.unshift({ x: 0, s: 0 }); if (pts[pts.length - 1].x < len - 50) pts.push({ x: len, s: 0 });
+      /* épaisseur réelle derrière la plinthe : cale ponctuelle à son endroit, sinon la cale posée sur toute la longueur (ou rien) */
+      const base = tr.shim, pts = loc.map((q) => ({ x: q.x, s: Math.max(base, q.s) })); if (!pts.length || pts[0].x > 50) pts.unshift({ x: 0, s: base }); if (pts[pts.length - 1].x < len - 50) pts.push({ x: len, s: base });
       if (pts[0].x > 0) pts.unshift({ x: 0, s: pts[0].s }); if (pts[pts.length - 1].x < len) pts.push({ x: len, s: pts[pts.length - 1].s });
       tr.prof = pts;
-      tr.off = (u) => { let i = 0; while (i < pts.length - 2 && u > pts[i + 1].x) i++; const a = pts[i], b = pts[i + 1], t = b.x > a.x ? (u - a.x) / (b.x - a.x) : 0; return tr.shim + a.s + (b.s - a.s) * Math.max(0, Math.min(1, t)); };
+      tr.off = (u) => { let i = 0; while (i < pts.length - 2 && u > pts[i + 1].x) i++; const a = pts[i], b = pts[i + 1], t = b.x > a.x ? (u - a.x) / (b.x - a.x) : 0; return a.s + (b.s - a.s) * Math.max(0, Math.min(1, t)); };
       const sl = (a, b) => (b.x > a.x ? Math.atan((b.s - a.s) / (b.x - a.x)) : 0);
       tr.f0 = tr.off(0); tr.f1 = tr.off(len); tr.r0 = loc.length ? sl(pts[0], pts[1]) : 0; tr.r1 = loc.length ? sl(pts[pts.length - 2], pts[pts.length - 1]) : 0;
     }
