@@ -1305,7 +1305,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
    plan de débit des barres (moins de barres possible, chutes regroupées). Longueurs en mm. */
 (function () {
   const PL = (globalThis.PL = globalThis.PL || {}), G = PL.geom;
-  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, doorEnd: 'retour', freeEnd: 'droit', scope: 'etage', show3d: true };
+  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, doorEnd: 'droit', freeEnd: 'droit', scope: 'etage', show3d: true };
   const inAny = (p, polys) => polys.some((Q) => G.pointInPoly(p, Q));
   const cot = (a) => Math.cos(a) / Math.sin(a);
   const deg = (r) => (r * 180) / Math.PI;
