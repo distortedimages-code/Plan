@@ -30,11 +30,21 @@
       const out = G.pointInPoly(G.add(g.mid, G.mul(g.nin, 15)), r.pts) ? G.mul(g.nin, -1) : g.nin;
       const depth = kind === 'passage' ? PL.layout.wallDepth(g.mid, out, rooms) : 0;
       if (kind === 'passage' && depth < 20) kind = 'baie';
-      openings.push({ wall: o.wall, pos: g.pos, w: g.w, kind, depth, out });
+      /* portes de 73 / 83 : la plinthe s'arrête au bord extérieur du chambranle, d'après la largeur hors chambranles relevée */
+      const cls = K.doorClass(o), outer = cls && P.doorOuter ? +P.doorOuter[cls] : 0;
+      const ret = kind === 'porte' && outer > 0 ? Math.max(0, Math.min(400, (outer - g.w) / 2)) : null;
+      openings.push({ wall: o.wall, pos: g.pos, w: g.w, kind, depth, out, ret });
     }
     return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [], angles: r.plinthAng || {}, lengths: r.plinthLen || {} };
   }
 
+  /* classes de portes : vantaux de 73 et de 83 cm (d'après la largeur dessinée sur le plan) */
+  K.doorClass = (o) => (o.type !== 'porte' ? null : o.width < 780 ? '73' : o.width <= 900 ? '83' : null);
+  K.doorCount = () => {
+    const seen = new Set(), n = { 73: 0, 83: 0 };
+    for (const s of S.p.shapes) if (s.kind === 'piece') for (const o of s.openings || []) { const c = K.doorClass(o); if (!c) continue; const k = o.link || o.oid; if (seen.has(k)) continue; seen.add(k); n[c]++; }
+    return n;
+  };
   /* ---------- calcul (mis en cache jusqu'à la prochaine modification du projet) ---------- */
   K.data = (fid = S.p.floorId) => {
     const P = K.P(), scope = P.scope, ck = 'plinth|' + scope + '|' + (scope === 'maison' ? '*' : fid);
@@ -181,6 +191,7 @@
       <p class="lead">${esc(P.name)} — ${P.t} × ${P.h} × ${P.L} mm${P.perBox ? ', cartons de ' + P.perBox : ''}</p>
       <div class="kpis"><div><b>${fmt(T.ml, 1)}</b><span>m de plinthe</span></div><div><b>${T.bars}</b><span>barres de ${fmt(P.L / 1000, 2)} m</span></div><div><b>${T.boxes}</b><span>carton${T.boxes > 1 ? 's' : ''} de ${P.perBox}</span></div></div>
       <p>${T.pieces} morceaux, ${T.cin} angles rentrants, ${T.cout} sortants, ${T.miters} coupes d'onglet${T.returns ? `, ${T.returns} retours d'onglet (petits morceaux de ${P.t} mm à couper dans les chutes)` : ''}. Chutes : ${fmt(T.left / 1000, 1)} m (${T.bars ? Math.round((100 * T.left) / (T.bars * P.L)) : 0} %)${T.keep.length ? `, dont ${T.keep.length} de plus de ${fmt(P.minOff / 10)} cm à garder` : ''} — ${scopeTxt}.</p>
+      ${doorBlock(P)}
       <div class="field"><label>Optimiser les chutes</label></div>${seg('pl-scope', D.scope, [['piece', 'Par pièce'], ['etage', 'Par étage'], ['maison', 'Toute la maison']])}
       <p class="hint2"><b style="color:var(--ink)">Sur le plan</b>, chaque morceau porte son numéro de pose dans la pièce, en partant d'une porte ; la couleur et le « B » donnent la barre où le couper. Touchez une plinthe pour sa fiche de coupe.</p>`;
     if (!sel && S.sel && S.sel.id) { const x = D.rooms.find((y) => y.r.id === S.sel.id); const r = App.byId(S.sel.id); if (r && r.kind === 'piece') h += roomCard(r, x, D); }
@@ -200,12 +211,17 @@
       <p class="hint2">Retour d'onglet : le bout de la plinthe est coupé à 45°, et un petit morceau de ${P.t} mm, coupé lui aussi à 45°, revient vers le mur pour cacher la tranche. Utile quand la plinthe est plus épaisse que le chambranle.</p>
       <div class="field"><label>Raccords sur les murs plus longs qu'une barre</label></div>${seg('pl-joint', P.joint, [['biais', 'Biais 45°'], ['droit', 'Coupe droite']])}
       ${num('kerf', 'Trait de scie', 'mm')}${num('minPiece', 'Plus petit morceau en raccord', 'mm')}${num('minOff', 'Chute à garder à partir de', 'mm')}
-      ${num('chamb', 'Retrait de chaque côté des portes (largeur du chambranle)', 'mm')}
+      ${num('chamb', 'Retrait aux autres portes (entrée, coulissantes…), de chaque côté', 'mm')}
       <div class="field"><label>Plinthes dans la visite 3D</label><input type="checkbox" data-c="pl-3d" ${P.show3d ? 'checked' : ''}></div>
-      <p class="hint2">Le retrait aux portes : mesurez du bord de l'ouverture au bord extérieur du chambranle, la plinthe s'arrête contre lui. Les angles qui ne font pas 90° sont toujours coupés en onglet (moitié de l'angle).</p>`);
+      <p class="hint2">Les portes de 73 et de 83 se règlent avec leur largeur hors chambranles, en haut du panneau ; ce retrait ne sert qu'aux autres portes. Les angles qui ne font pas 90° sont toujours coupés en onglet (moitié de l'angle).</p>`);
     h += `<div class="pltips"><p><b>Avant de couper</b></p><ul>${tips(D).map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
     return h;
   };
+  function doorBlock(P) {
+    const n = K.doorCount(), o = P.doorOuter || {}; if (!n[73] && !n[83]) return '';
+    const btn = (c) => n[c] ? `<button class="plm${o[c] > 0 ? ' on' : ''}" data-a="pl-door-w" data-v="${c}"><small>portes de ${c} · ${n[c]} porte${n[c] > 1 ? 's' : ''}</small><b>${o[c] > 0 ? '🔒 ' + mm(o[c]) + ' mm' : 'à mesurer'}</b><small>${o[c] > 0 ? 'hors chambranles' : 'largeur hors chambranles'}</small></button>` : '';
+    return `<p style="margin:12px 0 0"><b>Chambranles</b> — ${P.doorEnd === 'retour' ? 'retour d\'onglet' : 'coupe droite'} contre chaque chambranle</p><div class="plms">${btn('73')}${btn('83')}</div>`;
+  }
   function pieceCard(pc, D) {
     const P = D.P, b = pc.bar, others = b ? b.items.filter((x) => x !== pc) : [], x = D.rooms.find((y) => y.r === pc.room), N = x ? x.res.pieces.length : pc.n;
     const tr = pc.tr, lenTxt = tr.pieces.length > 1 ? ` — mur de ${fmt(tr.len / 1000, 2)} m en ${tr.pieces.length} morceaux` : '';
@@ -279,6 +295,7 @@
       case 'pl-sel': { const [id, n] = v.split('|'); const r = App.byId(id); if (r && r.floor !== S.p.floorId && App.ui.switchFloor) App.ui.switchFloor(r.floor); K.state.sel = { id, n: +n }; S.sel = null; App.ui.refresh(); App.render(); const pn = document.getElementById('panel'); if (pn) pn.scrollTop = 0; break; }
       case 'pl-step': { const s = K.state.sel; if (!s) break; const x = D.rooms.find((y) => y.r.id === s.id); if (!x) break; const n = Math.max(1, Math.min(x.res.pieces.length, s.n + +v)); K.state.sel = { id: s.id, n }; App.ui.refresh(); App.render(); break; }
       case 'pl-off': case 'pl-on': { const [id, key] = v.split('|'); K.state.sel = null; App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === id); if (!r) return; const off = new Set(r.plinthOff || []); if (a === 'pl-off') off.add(key); else off.delete(key); r.plinthOff = [...off]; }); break; }
+      case 'pl-door-w': K.editDoor(v); break;
       case 'pl-ang': { const [id, k] = v.split('|'); K.editAngle(id, k); break; }
       case 'pl-len': { const [id, k] = v.split('|'); K.editLen(id, k); break; }
       case 'pl-roomon': App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === v); if (r) r.plinth = true; }); break;
@@ -341,6 +358,19 @@
     App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return; const a = Object.assign({}, rm.plinthAng || {}); if (r.v == null) delete a[key]; else a[key] = Math.round((c.inner ? r.v : 360 - r.v) * 10) / 10; rm.plinthAng = a; });
     App.toast(r.v == null ? 'Angle remis comme sur le plan' : `Angle relevé : ${fmt(r.v, 1)}° (verrouillé)`);
     if (r.next) { const nx = L[i + 1]; if (nx) setTimeout(() => K.editAngle(id, nx.key), 60); }
+  };
+  K.editDoor = async (cls) => {
+    const P = K.P(), n = K.doorCount()[cls] || 0, cur = P.doorOuter && P.doorOuter[cls] > 0 ? +P.doorOuter[cls] : null;
+    const leaf = +cls * 10, guess = cur || leaf + 170;
+    const r = await sheet({
+      title: `Portes de ${cls} · chambranles`, sub: `${n} porte${n > 1 ? 's' : ''} sur le plan${cur ? ' · relevé actuel verrouillé' : ''}.`,
+      value: guess, unit: 'mm', steps: [-10, -1, 1, 10], dec: 0, min: leaf, max: leaf + 600, canReset: !!cur, next: false,
+      help: 'Mesurez au ras du sol, du bord extérieur d\'un chambranle au bord extérieur de l\'autre (largeur hors chambranles). Une seule mesure suffit pour toutes les portes de cette largeur.',
+      preview: (v) => `La plinthe s'arrêtera contre le chambranle, à ${Math.round((v - leaf) / 2)} mm environ du bord du vantail de chaque côté.`,
+    });
+    if (r === undefined) return;
+    App.mutate((Q) => { const o = Object.assign({}, (Q.plinth && Q.plinth.doorOuter) || {}); if (r.v == null) delete o[cls]; else o[cls] = Math.round(r.v); Q.plinth = Object.assign({}, Q.plinth || {}, { doorOuter: o }); });
+    App.toast(r.v == null ? 'Mesure retirée' : `Portes de ${cls} : ${Math.round(r.v)} mm hors chambranles (verrouillé)`);
   };
   K.editLen = async (id, mkey) => {
     const x = find(id); if (!x) return; const tr = x.res.walls.find((t) => t.mkey === mkey); if (!tr) return;

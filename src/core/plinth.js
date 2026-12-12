@@ -35,7 +35,7 @@
       for (const Q of covers) for (const p of Q) { const pr = G.projSeg(p, c.a, c.b); if (G.dist(pr.p, p) < 80) addT(pr.t); }
       if (c.src === 'mur') for (const o of ops) {
         if (o.wall !== c.wall) continue;
-        const ret = o.kind === 'porte' ? P.chamb || 0 : 0, t0 = Math.max(0, (o.pos - ret) / el), t1 = Math.min(1, (o.pos + o.w + ret) / el);
+        const ret = o.ret != null ? o.ret : o.kind === 'porte' ? P.chamb || 0 : 0, t0 = Math.max(0, (o.pos - ret) / el), t1 = Math.min(1, (o.pos + o.w + ret) / el);
         addT(t0); addT(t1); cut.push([t0, t1, o]);
       }
       ts.sort((x, y) => x - y);
