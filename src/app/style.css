@@ -430,3 +430,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .plshim button{border:1px solid var(--ink);background:var(--paper);padding:0 12px;min-height:40px;font-size:15px;font-weight:600}
 .plshim button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .plshim small{font-size:12px;color:var(--ink-2)}
+.plloc{display:flex;align-items:center;gap:8px;font-size:14px;border-bottom:1px solid var(--rule);padding:4px 0}
+.plloc button{margin-left:auto;border:0;background:none;font-size:16px;width:36px;height:32px}
+.pladd{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.pladd input{width:64px;border:1px solid var(--ink);padding:6px 8px;font-size:16px;background:var(--paper)}
+.pladd button{border:1px solid var(--ink);background:var(--ink);color:var(--paper);min-height:38px;padding:0 12px;font-weight:600}
+.plfx{font-size:14px!important;margin:4px 0 0!important;color:var(--ink)!important}
+.plwbox>*{flex-shrink:0}
+.plwnav{position:sticky;bottom:0;background:var(--paper);padding:8px 0 2px;margin-top:auto;z-index:1}
+.plwbody{padding-bottom:4px}

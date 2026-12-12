@@ -149,32 +149,47 @@
     /* cales entre plinthe et mur (ctx.shims {clé du mur: mm}) : la plinthe est décalée du mur ; les angles de coupe
        ne changent pas (même épaisseur des deux côtés), mais la plinthe voisine raccourcit (angle rentrant) ou s'allonge
        (angle sortant) de l'épaisseur de la cale. */
-    const shims = ctx.shims || {};
-    for (const run of R) for (const tr of run.tr) { const old = rel(G.lerp(tr.a, tr.b, 0.5)); tr.mkey = tr.wkey || old; tr.okey = old; tr.shim = +(shims[tr.mkey] || 0) || 0; }
+    /* Cales ponctuelles (ctx.shimPts {clé du mur: [{x: mm depuis le début, s: mm}]}) : la plinthe touche le mur aux deux
+       bouts sauf cale au bout, et passe d'un appui à l'autre en ligne droite. Près d'un coin, elle s'écarte du mur en biais :
+       l'angle entre les deux plinthes change (l'onglet est recalculé) et le point de rencontre aussi. */
+    const shims = ctx.shims || {}, spts = ctx.shimPts || {};
+    for (const run of R) for (const tr of run.tr) {
+      const old = rel(G.lerp(tr.a, tr.b, 0.5)); tr.mkey = tr.wkey || old; tr.okey = old; tr.shim = +(shims[tr.mkey] || 0) || 0;
+      const lv = lenOv[tr.mkey] > 0 ? lenOv[tr.mkey] : lenOv[tr.okey]; if (lv > 0) tr.lenM = +lv;
+      const len = tr.lenM || tr.len, loc = (spts[tr.mkey] || []).filter((q) => q.s > 0).map((q) => ({ x: Math.max(0, Math.min(len, +q.x)), s: +q.s })).sort((a, b) => a.x - b.x);
+      tr.spts = loc;
+      const pts = loc.slice(); if (!pts.length || pts[0].x > 50) pts.unshift({ x: 0, s: 0 }); if (pts[pts.length - 1].x < len - 50) pts.push({ x: len, s: 0 });
+      if (pts[0].x > 0) pts.unshift({ x: 0, s: pts[0].s }); if (pts[pts.length - 1].x < len) pts.push({ x: len, s: pts[pts.length - 1].s });
+      tr.prof = pts;
+      tr.off = (u) => { let i = 0; while (i < pts.length - 2 && u > pts[i + 1].x) i++; const a = pts[i], b = pts[i + 1], t = b.x > a.x ? (u - a.x) / (b.x - a.x) : 0; return tr.shim + a.s + (b.s - a.s) * Math.max(0, Math.min(1, t)); };
+      const sl = (a, b) => (b.x > a.x ? Math.atan((b.s - a.s) / (b.x - a.x)) : 0);
+      tr.f0 = tr.off(0); tr.f1 = tr.off(len); tr.r0 = loc.length ? sl(pts[0], pts[1]) : 0; tr.r1 = loc.length ? sl(pts[pts.length - 2], pts[pts.length - 1]) : 0;
+    }
     const shimShift = (A, B) => { /* décalage du point de rencontre le long de A (fin) et de B (début) */
       const nn = G.dot(A.n, B.n), da = G.dot(A.d, B.n), db = G.dot(B.d, A.n);
-      return { endA: Math.abs(da) > 1e-6 ? -(B.shim - A.shim * nn) / da : 0, startB: Math.abs(db) > 1e-6 ? (A.shim - B.shim * nn) / db : 0 };
+      return { endA: Math.abs(da) > 1e-6 ? -(B.f0 - A.f1 * nn) / da : 0, startB: Math.abs(db) > 1e-6 ? (A.f1 - B.f0 * nn) / db : 0 };
     };
     for (const run of R) {
       const T = run.tr, m = T.length;
       const plan = (k) => Math.PI - turn(T[k].d, T[(k + 1) % m].d);
-      const corner = (k) => { const ov = angOv[rel(T[k].b)]; return ov > 0 && ov < 360 ? (ov * Math.PI) / 180 : plan(k); };
+      const wallAng = (k) => { const ov = angOv[rel(T[k].b)]; return ov > 0 && ov < 360 ? (ov * Math.PI) / 180 : plan(k); };
+      /* angle entre les deux plinthes : celui des murs, corrigé de l'inclinaison des plinthes calées en biais */
+      const corner = (k) => wallAng(k) + T[k].r1 - T[(k + 1) % m].r0;
       T.forEach((tr, k) => {
-        const lv = lenOv[tr.mkey] > 0 ? lenOv[tr.mkey] : lenOv[tr.okey]; if (lv > 0) tr.lenM = +lv;
         const len = tr.lenM || tr.len; tr.sc = tr.len / len;
         /* bout : coupe droite, ou retour d'onglet (aux chambranles, aux bouts visibles) : la face va jusqu'au bout,
            le dos s'arrête une épaisseur avant, et un petit retour coupé à 45° revient vers le mur */
         const bout = (type) => ((type === 'porte' && P.doorEnd === 'retour') || ((type === 'escalier' || type === 'libre') && P.freeEnd === 'retour')
           ? { shift: P.t, k0: 1, k1: 1, delta: -P.t, e: { k: 'retour', type } } : { shift: 0, delta: 0, e: { k: 'bout', type } });
         let s0, s1;
-        if (k > 0 || run.closed) { const al = corner((k - 1 + m) % m); s0 = cornerEnds(al, P).start; tr.a0 = al; const pv = T[(k - 1 + m) % m]; if (pv.shim || tr.shim) s0.shift += shimShift(pv, tr).startB; } else s0 = bout(run.start);
-        if (k < m - 1 || run.closed) { const al = corner(k); s1 = cornerEnds(al, P).end; tr.a1 = al; if (al < Math.PI - 1e-3) nIn++; else nOut++; const nx = T[(k + 1) % m]; if (nx.shim || tr.shim) s1.shift += shimShift(tr, nx).endA; } else s1 = bout(run.end);
+        if (k > 0 || run.closed) { const al = corner((k - 1 + m) % m); s0 = cornerEnds(al, P).start; tr.a0 = al; const pv = T[(k - 1 + m) % m]; if (pv.f1 || tr.f0) s0.shift += shimShift(pv, tr).startB; } else s0 = bout(run.start);
+        if (k < m - 1 || run.closed) { const al = corner(k); s1 = cornerEnds(al, P).end; tr.a1 = al; if (al < Math.PI - 1e-3) nIn++; else nOut++; const nx = T[(k + 1) % m]; if (nx.f0 || tr.f1) s1.shift += shimShift(tr, nx).endA; } else s1 = bout(run.end);
         tr.pieces = split(len, s0, s1, P).map((pc) => Object.assign(pc, { tr, run }));
         total += len; pieces.push(...tr.pieces);
       });
       for (let k = 0; k < (run.closed ? m : m - 1); k++) {
-        const ck = rel(T[k].b), pl = deg(plan(k)), al = deg(corner(k));
-        cornerList.push({ key: ck, p: T[k].b, A: T[k], B: T[(k + 1) % m], plan: pl, alpha: al, measured: angOv[ck] > 0, inner: pl < 180 - 0.05 });
+        const ck = rel(T[k].b), pl = deg(plan(k)), al = deg(wallAng(k)), cut = deg(corner(k));
+        cornerList.push({ key: ck, p: T[k].b, A: T[k], B: T[(k + 1) % m], plan: pl, alpha: al, cut, measured: angOv[ck] > 0, inner: pl < 180 - 0.05 });
       }
     }
     pieces.forEach((pc, i) => { pc.n = i + 1; pc.cuts = pc.raw >= P.L - 0.5 && pc.e0.k === 'bout' && pc.e1.k === 'bout' ? 0 : 2; pc.ret = (pc.e0.k === 'retour') + (pc.e1.k === 'retour'); });

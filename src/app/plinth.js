@@ -35,7 +35,7 @@
       const ret = kind === 'porte' && outer > 0 ? Math.max(0, Math.min(400, (outer - g.w) / 2)) : null;
       openings.push({ wall: o.wall, pos: g.pos, w: g.w, kind, depth, out, ret });
     }
-    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [], angles: r.plinthAng || {}, lengths: r.plinthLen || {}, shims: r.plinthShim || {} };
+    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [], angles: r.plinthAng || {}, lengths: r.plinthLen || {}, shims: r.plinthShim || {}, shimPts: r.plinthShims || {} };
   }
 
   /* classes de portes : vantaux de 73 et de 83 cm (d'après la largeur dessinée sur le plan) */
@@ -71,12 +71,12 @@
 
   /* ---------- géométrie d'un morceau : contour vu de dessus (épaisseur tv, exagérée à l'écran) ---------- */
   const piecePoly = (pc, tv, t) => {
-    const tr = pc.tr, k = tv / t, sc = tr.sc || 1, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1 - (pc.k1 || 0) * (tv - t), sh = (tr.shim || 0) * k, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off + sh));
+    const tr = pc.tr, k = tv / t, sc = tr.sc || 1, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1 - (pc.k1 || 0) * (tv - t), sh = (x) => (tr.off ? tr.off(x) : tr.shim || 0) * k, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off + sh(x)));
     return [at(x0, 0), at(x1, 0), at(x1 + pc.fe * k, tv), at(x0 + pc.fs * k, tv)];
   };
   /* petits retours d'onglet : triangle au bout, de la face au mur */
   const returnPolys = (pc, tv, t) => {
-    const tr = pc.tr, sc = tr.sc || 1, sh = (tr.shim || 0) * (tv / t), at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off + sh)), out = [];
+    const tr = pc.tr, sc = tr.sc || 1, sh = (x) => (tr.off ? tr.off(x) : tr.shim || 0) * (tv / t), at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off + sh(x))), out = [];
     if (pc.e0.k === 'retour') { const x0 = pc.x0 + (pc.k0 || 0) * (tv - t); out.push([at(x0 - tv, 0), at(x0, 0), at(x0 - tv, tv)]); }
     if (pc.e1.k === 'retour') { const x1 = pc.x1 - (pc.k1 || 0) * (tv - t); out.push([at(x1, 0), at(x1 + tv, 0), at(x1 + tv, tv)]); }
     return out;
@@ -276,7 +276,7 @@
       <button class="btn sm ghost" data-a="pl-off" data-v="${pc.room.id}|${tr.key}" style="margin-top:6px">Pas de plinthe sur ce mur</button></div>`;
   }
   /* relevés sur place : angle de chaque bout en coin, longueur réelle du mur */
-  const angBtn = (c, r, lab) => { const v = c.inner ? c.alpha : 360 - c.alpha; return `<button class="plm${c.measured ? ' on' : ''}" data-a="pl-ang" data-v="${r.id}|${c.key}"><small>${lab}</small><b>${c.measured ? '🔒 ' : ''}${fmtDeg(v)}°</b><small>${c.measured ? 'relevé' : 'plan · toucher pour saisir'}</small></button>`; };
+  const angBtn = (c, r, lab) => { const v = c.inner ? c.alpha : 360 - c.alpha, cv = c.inner ? c.cut : 360 - c.cut, tilt = c.cut != null && Math.abs(c.cut - c.alpha) > 0.05; return `<button class="plm${c.measured ? ' on' : ''}" data-a="pl-ang" data-v="${r.id}|${c.key}"><small>${lab}</small><b>${c.measured ? '🔒 ' : ''}${fmtDeg(v)}°</b><small>${tilt ? `plinthes à ${fmtDeg(cv)}° (cales)` : c.measured ? 'relevé' : 'plan · toucher pour saisir'}</small></button>`; };
   const lenBtn = (tr, r, lab) => `<button class="plm${tr.lenM ? ' on' : ''}" data-a="pl-len" data-v="${r.id}|${tr.mkey}"><small>${lab}</small><b>${tr.lenM ? '🔒 ' : ''}${mm(tr.lenM || tr.len)}</b><small>${tr.lenM ? 'relevée' : 'plan · toucher pour saisir'}${tr.shim ? ` · cale ${fmt(tr.shim, tr.shim % 1 ? 1 : 0)}` : ''}</small></button>`;
   function measureRow(pc, x) {
     if (!x) return ''; const tr = pc.tr, L = x.res.cornerList, r = x.r, out = [];
@@ -284,7 +284,7 @@
     out.push(lenBtn(tr, r, 'longueur du mur'));
     out.push(`<button class="plm${tr.shim ? ' on' : ''}" data-a="pl-shim" data-v="${r.id}|${tr.mkey}"><small>cale derrière</small><b>${tr.shim ? '🔒 ' + fmt(tr.shim, tr.shim % 1 ? 1 : 0) + ' mm' : 'aucune'}</b><small>${tr.shim ? 'plinthe décollée du mur' : 'toucher pour en déclarer une'}</small></button>`);
     if (pc === tr.pieces[tr.pieces.length - 1]) { const c = L.find((y) => y.A === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
-    return `<div class="plms">${out.join('')}</div>`;
+    return `<div class="plms">${out.join('')}</div>${tr.spts && tr.spts.length ? `<p class="hint2">Cales à un endroit : ${tr.spts.map((q) => `${fmt(q.s, q.s % 1 ? 1 : 0)} mm à ${fmt(q.x / 10, q.x % 10 ? 1 : 0)} cm du début du mur`).join(', ')} (modifiables dans « Relever la pièce pas à pas »).</p>` : ''}`;
   }
   function roomCard(r, x, D) {
     if (!x) return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b></div><p>Pas de plinthes dans cette pièce.</p><button class="btn sm" data-a="pl-roomon" data-v="${r.id}">Ajouter des plinthes ici</button></div>`;
@@ -506,7 +506,8 @@
           if (isCur) { const m = P(G.add(G.lerp(a, bb, 0.5), G.mul(tr.n, 22 / s))); label = `<text x="${m[0]}" y="${m[1] + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${RED}">n° ${pc.n}</text>`; } }
       } else {
         const isCur = st.t === 'len' && st.key === tr.mkey; h += line(tr.a, tr.b, tr.n, isCur ? RED : tr.lenM ? GREEN : GREY, isCur ? 6 : 3.5);
-        if (isCur) { const m = P(G.add(G.lerp(tr.a, tr.b, 0.5), G.mul(tr.n, 22 / s))); label = `<text x="${m[0]}" y="${m[1] + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${RED}">${mm(tr.lenM || tr.len)}</text>`; }
+        if (isCur) { const m = P(G.add(G.lerp(tr.a, tr.b, 0.5), G.mul(tr.n, 22 / s))), d0 = P(G.add(tr.a, G.mul(tr.n, inset))), d1 = P(G.add(G.add(tr.a, G.mul(tr.n, 18 / s)), G.mul(tr.d, 14 / s)));
+          label = `<text x="${m[0]}" y="${m[1] + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="${RED}">${mm(tr.lenM || tr.len)}</text><circle cx="${d0[0]}" cy="${d0[1]}" r="5" fill="#111" stroke="#fff" stroke-width="1.5"/><text x="${d1[0]}" y="${d1[1] + 3}" text-anchor="middle" font-size="10" font-weight="700" fill="#111">départ</text>`; }
       }
     }
     if (W.mode !== 'coupe') for (const c of x.res.cornerList) {
@@ -540,9 +541,17 @@
       const tr = x.res.walls.find((t) => t.mkey === st.key); if (!tr) { W.i++; return render(focus); }
       const from = { porte: 'du chambranle', baie: 'de la menuiserie', passage: 'du milieu du passage', escalier: 'du bord de l\'escalier', meuble: 'du meuble', exclu: 'de la fin de la plinthe' };
       const run = tr.pieces[0].run, k = run.tr.indexOf(tr), a0 = k > 0 || run.closed ? (tr.a0 < Math.PI ? 'de l\'angle' : 'de l\'arête du coin') : from[run.start] || 'du bout', a1 = k < run.tr.length - 1 || run.closed ? (tr.a1 < Math.PI ? 'à l\'angle' : 'à l\'arête du coin') : (from[run.end] || 'du bout').replace(/^du /, 'au ').replace(/^de la /, 'à la ').replace(/^de l'/, 'à l\'');
-      const shOpts = [0, 2, 3, 5, 8, 10], cur = tr.shim || 0; W.shim = cur;
-      body = `<h3>Mur ${nums(tr)} : la longueur</h3><p class="lead">${a0.charAt(0).toUpperCase() + a0.slice(1)} ${a1}. Plan : ${mm(tr.len)} mm${tr.lenM ? ' · relevé verrouillé' : ''}.</p>${input(Math.round(tr.lenM || tr.len), 'mm', [-10, -1, 1, 10])}
-        <div class="plshim"><span>Cale derrière la plinthe</span><div>${[...new Set([...shOpts, cur])].sort((a, b) => a - b).map((v) => `<button data-wsh="${v}" aria-pressed="${v === cur}">${v ? fmt(v, v % 1 ? 1 : 0) + ' mm' : 'aucune'}</button>`).join('')}</div><small>${esc(K.shimHint(x))}</small></div>`;
+      const shOpts = [0, 2, 3, 5, 8, 10], cur = tr.shim || 0, keepV = W.keep && W.keep.key === st.key ? W.keep.v : null;
+      const cA = x.res.cornerList.find((y) => y.B === tr), cB = x.res.cornerList.find((y) => y.A === tr), saw = (c) => fmt(Math.round(Math.abs(90 - (c.inner ? c.cut : 360 - c.cut) / 2) * 10) / 10, 1);
+      const locs = tr.spts || [];
+      body = `<h3>Mur ${nums(tr)} : la longueur</h3><p class="lead">${a0.charAt(0).toUpperCase() + a0.slice(1)} ${a1}. Plan : ${mm(tr.len)} mm${tr.lenM ? ' · relevé verrouillé' : ''}.</p>${input(keepV != null ? keepV : Math.round(tr.lenM || tr.len), 'mm', [-10, -1, 1, 10])}
+        <div class="plshim"><span>Cale sur toute la longueur</span><div>${[...new Set([...shOpts, cur])].sort((a, b) => a - b).map((v) => `<button data-wsh="${v}" aria-pressed="${v === cur}">${v ? fmt(v, v % 1 ? 1 : 0) + ' mm' : 'aucune'}</button>`).join('')}</div><small>${esc(K.shimHint(x))}</small></div>
+        <div class="plshim"><span>Cale à un endroit précis</span>
+          ${locs.map((q, i) => `<div class="plloc"><b>${fmt(q.s, q.s % 1 ? 1 : 0)} mm</b> à ${fmt(q.x / 10, q.x % 10 ? 1 : 0)} cm du départ<button data-wdl="${i}" aria-label="Retirer">✕</button></div>`).join('')}
+          <div class="pladd"><label>à <input id="plwx" inputmode="decimal" placeholder="30"> cm du départ</label><label><input id="plws" inputmode="decimal" placeholder="5"> mm</label><button data-w="addloc">Ajouter</button></div>
+          <small>Le départ est le bout marqué d'un point noir sur le schéma. La plinthe touche le mur aux deux bouts (sauf cale au bout) et passe en ligne droite d'un appui à l'autre : près d'un coin, elle part en biais et l'onglet change.</small>
+          ${cA || cB ? `<p class="plfx">Onglets de ce mur : ${cA ? `au départ <b>${saw(cA)}°</b>` : ''}${cA && cB ? ' · ' : ''}${cB ? `à l'arrivée <b>${saw(cB)}°</b>` : ''}</p>` : ''}
+        </div>`;
       curPrev = (v) => { const d = v - tr.len; return Math.abs(d) < 0.5 ? 'Identique au plan.' : `${d > 0 ? '+' : '−'} ${Math.round(Math.abs(d))} mm par rapport au plan.`; };
       nav = `<button class="btn ghost" data-w="prev">‹</button><button class="btn ghost" data-w="skip">Passer</button><button class="btn red" data-w="ok">Valider ›</button>`;
     } else if (st.t === 'ang') {
@@ -603,7 +612,7 @@
   function close() { const o = document.getElementById('plw'); if (o) { o.hidden = true; o.innerHTML = ''; } W.id = null; App.ui.refresh(); App.render(); }
   function save(st, v) {
     const { x } = data(); if (!x) return false; const id = x.r.id;
-    if (st.t === 'len') { if (!(v >= 20 && v <= 20000)) return false; const sh = +W.shim || 0; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return; rm.plinthLen = Object.assign({}, rm.plinthLen || {}, { [st.key]: Math.round(v) }); const a = Object.assign({}, rm.plinthShim || {}); if (sh) a[st.key] = sh; else delete a[st.key]; rm.plinthShim = a; }); return true; }
+    if (st.t === 'len') { if (!(v >= 20 && v <= 20000)) return false; W.keep = null; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) rm.plinthLen = Object.assign({}, rm.plinthLen || {}, { [st.key]: Math.round(v) }); }); return true; }
     if (st.t === 'ang') { if (!(v >= 30 && v < 180)) return false; const c = x.res.cornerList.find((y) => y.key === st.key); App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) rm.plinthAng = Object.assign({}, rm.plinthAng || {}, { [st.key]: Math.round((c.inner ? v : 360 - v) * 10) / 10 }); }); return true; }
     return true;
   }
@@ -615,14 +624,25 @@
     if (k === 'prev') { W.i--; return render(); }
     if (k === 'next' || k === 'skip') { W.i++; return render(); }
     if (k === 'ok') { const i = document.getElementById('plwv'); if (!save(st, num(i && i.value))) { i && i.focus(); return; } W.i++; return render(); }
+    if (k === 'addloc') { const xx = num((document.getElementById('plwx') || {}).value) * 10, ss = num((document.getElementById('plws') || {}).value); const { x } = data(); const tr = x && x.res.walls.find((t) => t.mkey === st.key); const len = tr ? tr.lenM || tr.len : 0; if (!(xx >= 0 && xx <= len) || !(ss > 0 && ss <= 60)) { App.toast(`Position entre 0 et ${fmt(len / 10, 0)} cm, cale entre 0,5 et 60 mm`); return; } shimEdit(null, (L) => L.push({ x: Math.round(xx), s: Math.round(ss * 10) / 10 })); return; }
     if (k === 'cut') { if (st.last !== false) { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) { const d = new Set(rm.plinthDone || []); d.add(st.n); rm.plinthDone = [...d]; } }); } W.i++; return render(false); }
     if (k === 'reset') { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) delete rm.plinthDone; }); W.i = 0; return render(false); }
+  }
+  /* cales : enregistrées tout de suite, la longueur tapée et pas encore validée est gardée */
+  function shimEdit(fa, fl) {
+    const st = curStep, id = W.id, i = document.getElementById('plwv'); if (!st || st.t !== 'len') return;
+    W.keep = { key: st.key, v: i ? i.value : null };
+    App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return;
+      if (fa) { const a = Object.assign({}, rm.plinthShim || {}); fa(a); rm.plinthShim = a; }
+      if (fl) { const all = Object.assign({}, rm.plinthShims || {}), L = (all[st.key] || []).slice(); fl(L); if (L.length) all[st.key] = L; else delete all[st.key]; rm.plinthShims = all; } });
+    render(false);
   }
   function firstUncut() { const { x } = data(); if (!x) return 0; const L = cutSteps(x), d = new Set(x.r.plinthDone || []); const i = L.findIndex((s) => s.t === 'cut' && !d.has(s.n)); return i < 0 ? L.length - 1 : i; }
   function onClick(e) {
     const o = document.getElementById('plw');
     if (e.target === o) return act('close');
-    const sb = e.target.closest('[data-wsh]'); if (sb) { W.shim = +sb.dataset.wsh; sb.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === sb))); return; }
+    const sb = e.target.closest('[data-wsh]'); if (sb) { shimEdit((a, L) => { const v = +sb.dataset.wsh; if (v) a[curStep.key] = v; else delete a[curStep.key]; }); return; }
+    const dl = e.target.closest('[data-wdl]'); if (dl) { shimEdit(null, (L) => L.splice(+dl.dataset.wdl, 1)); return; }
     const s = e.target.closest('[data-ws]'); if (s) { const i = document.getElementById('plwv'); const v = (num(i.value) || 0) + +s.dataset.ws; i.value = curStep.t === 'ang' ? deg(Math.max(30, Math.min(179.9, Math.round(v * 10) / 10))) : String(Math.max(20, Math.round(v))); preview(); return; }
     const b = e.target.closest('[data-w]'); if (b) act(b.dataset.w, b.dataset.v);
   }
