@@ -35,7 +35,7 @@
       const ret = kind === 'porte' && outer > 0 ? Math.max(0, Math.min(400, (outer - g.w) / 2)) : null;
       openings.push({ wall: o.wall, pos: g.pos, w: g.w, kind, depth, out, ret });
     }
-    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [], angles: r.plinthAng || {}, lengths: r.plinthLen || {} };
+    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [], angles: r.plinthAng || {}, lengths: r.plinthLen || {}, shims: r.plinthShim || {} };
   }
 
   /* classes de portes : vantaux de 73 et de 83 cm (d'après la largeur dessinée sur le plan) */
@@ -71,12 +71,12 @@
 
   /* ---------- géométrie d'un morceau : contour vu de dessus (épaisseur tv, exagérée à l'écran) ---------- */
   const piecePoly = (pc, tv, t) => {
-    const tr = pc.tr, k = tv / t, sc = tr.sc || 1, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1 - (pc.k1 || 0) * (tv - t), at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off));
+    const tr = pc.tr, k = tv / t, sc = tr.sc || 1, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1 - (pc.k1 || 0) * (tv - t), sh = (tr.shim || 0) * k, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off + sh));
     return [at(x0, 0), at(x1, 0), at(x1 + pc.fe * k, tv), at(x0 + pc.fs * k, tv)];
   };
   /* petits retours d'onglet : triangle au bout, de la face au mur */
   const returnPolys = (pc, tv, t) => {
-    const tr = pc.tr, sc = tr.sc || 1, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off)), out = [];
+    const tr = pc.tr, sc = tr.sc || 1, sh = (tr.shim || 0) * (tv / t), at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off + sh)), out = [];
     if (pc.e0.k === 'retour') { const x0 = pc.x0 + (pc.k0 || 0) * (tv - t); out.push([at(x0 - tv, 0), at(x0, 0), at(x0 - tv, tv)]); }
     if (pc.e1.k === 'retour') { const x1 = pc.x1 - (pc.k1 || 0) * (tv - t); out.push([at(x1, 0), at(x1 + tv, 0), at(x1 + tv, tv)]); }
     return out;
@@ -277,11 +277,12 @@
   }
   /* relevés sur place : angle de chaque bout en coin, longueur réelle du mur */
   const angBtn = (c, r, lab) => { const v = c.inner ? c.alpha : 360 - c.alpha; return `<button class="plm${c.measured ? ' on' : ''}" data-a="pl-ang" data-v="${r.id}|${c.key}"><small>${lab}</small><b>${c.measured ? '🔒 ' : ''}${fmtDeg(v)}°</b><small>${c.measured ? 'relevé' : 'plan · toucher pour saisir'}</small></button>`; };
-  const lenBtn = (tr, r, lab) => `<button class="plm${tr.lenM ? ' on' : ''}" data-a="pl-len" data-v="${r.id}|${tr.mkey}"><small>${lab}</small><b>${tr.lenM ? '🔒 ' : ''}${mm(tr.lenM || tr.len)}</b><small>${tr.lenM ? 'relevée' : 'plan · toucher pour saisir'}</small></button>`;
+  const lenBtn = (tr, r, lab) => `<button class="plm${tr.lenM ? ' on' : ''}" data-a="pl-len" data-v="${r.id}|${tr.mkey}"><small>${lab}</small><b>${tr.lenM ? '🔒 ' : ''}${mm(tr.lenM || tr.len)}</b><small>${tr.lenM ? 'relevée' : 'plan · toucher pour saisir'}${tr.shim ? ` · cale ${fmt(tr.shim, tr.shim % 1 ? 1 : 0)}` : ''}</small></button>`;
   function measureRow(pc, x) {
     if (!x) return ''; const tr = pc.tr, L = x.res.cornerList, r = x.r, out = [];
     if (pc === tr.pieces[0]) { const c = L.find((y) => y.B === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
     out.push(lenBtn(tr, r, 'longueur du mur'));
+    out.push(`<button class="plm${tr.shim ? ' on' : ''}" data-a="pl-shim" data-v="${r.id}|${tr.mkey}"><small>cale derrière</small><b>${tr.shim ? '🔒 ' + fmt(tr.shim, tr.shim % 1 ? 1 : 0) + ' mm' : 'aucune'}</b><small>${tr.shim ? 'plinthe décollée du mur' : 'toucher pour en déclarer une'}</small></button>`);
     if (pc === tr.pieces[tr.pieces.length - 1]) { const c = L.find((y) => y.A === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
     return `<div class="plms">${out.join('')}</div>`;
   }
@@ -342,6 +343,7 @@
       case 'pl-door-w': K.editDoor(v); break;
       case 'pl-wz': { const [id, mode] = v.split('|'); K.wizard(id, mode); break; }
       case 'pl-ang': { const [id, k] = v.split('|'); K.editAngle(id, k); break; }
+      case 'pl-shim': { const [id, k] = v.split('|'); K.editShim(id, k); break; }
       case 'pl-len': { const [id, k] = v.split('|'); K.editLen(id, k); break; }
       case 'pl-roomon': App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === v); if (r) r.plinth = true; }); break;
       case 'pl-copy': try { await navigator.clipboard.writeText(K.text()); App.toast('Liste de coupe copiée'); } catch (e) { App.toast('Copie refusée par le navigateur'); } break;
@@ -416,6 +418,23 @@
     if (r === undefined) return;
     App.mutate((Q) => { const o = Object.assign({}, (Q.plinth && Q.plinth.doorOuter) || {}); if (r.v == null) delete o[cls]; else o[cls] = Math.round(r.v); Q.plinth = Object.assign({}, Q.plinth || {}, { doorOuter: o }); });
     App.toast(r.v == null ? 'Mesure retirée' : `Portes de ${cls} : ${Math.round(r.v)} mm hors chambranles (verrouillé)`);
+  };
+  K.shimHint = (x) => {
+    const P = K.P(); let gap = 0; try { const c = App.calepinage(x.f.id); gap = (c.results[x.r.id] || {}).gap || (c.P || {}).gap || 0; } catch (e) { gap = 0; }
+    if (!gap) return ''; const need = Math.ceil(gap + 3 - P.t);
+    return need > 0 ? `Jeu de dilatation de cette pièce : ${gap} mm. Pour que la plinthe de ${P.t} mm le recouvre d'au moins 3 mm, il faut une cale d'au moins ${need} mm là où le parquet arrive au jeu complet.` : `Jeu de dilatation de cette pièce : ${gap} mm : la plinthe de ${P.t} mm le recouvre sans cale.`;
+  };
+  K.editShim = async (id, mkey) => {
+    const x = find(id); if (!x) return; const tr = x.res.walls.find((t) => t.mkey === mkey); if (!tr) return; const nA = tr.pieces[0].n, nB = tr.pieces[tr.pieces.length - 1].n;
+    const r = await sheet({
+      title: `Cale derrière la plinthe · ${x.r.name}`, sub: `Mur des plinthe${nA === nB ? ' n° ' + nA : 's n° ' + nA + ' à ' + nB}${tr.shim ? ' · cale actuelle verrouillée' : ''}.`,
+      value: tr.shim || 3, unit: 'mm', steps: [-1, -0.5, 0.5, 1], dec: 1, min: 0.5, max: 60, canReset: !!tr.shim, next: false,
+      help: `Épaisseur de la cale entre le mur et la plinthe, sur toute la longueur de ce mur. ${K.shimHint(x)}`,
+      preview: () => 'Les angles de coupe ne changent pas. Les plinthes des murs voisins raccourcissent (angle rentrant) ou s\'allongent (angle sortant) de l\'épaisseur de la cale : c\'est recalculé.',
+    });
+    if (r === undefined) return;
+    App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return; const a = Object.assign({}, rm.plinthShim || {}); if (r.v == null || r.v === 0) delete a[mkey]; else a[mkey] = Math.round(r.v * 10) / 10; rm.plinthShim = a; });
+    App.toast(r.v == null ? 'Cale retirée' : `Cale de ${fmt(r.v, r.v % 1 ? 1 : 0)} mm (verrouillée)`);
   };
   K.editLen = async (id, mkey) => {
     const x = find(id); if (!x) return; const W = x.res.walls, i = W.findIndex((t) => t.mkey === mkey), tr = W[i]; if (!tr) return;
@@ -521,7 +540,9 @@
       const tr = x.res.walls.find((t) => t.mkey === st.key); if (!tr) { W.i++; return render(focus); }
       const from = { porte: 'du chambranle', baie: 'de la menuiserie', passage: 'du milieu du passage', escalier: 'du bord de l\'escalier', meuble: 'du meuble', exclu: 'de la fin de la plinthe' };
       const run = tr.pieces[0].run, k = run.tr.indexOf(tr), a0 = k > 0 || run.closed ? (tr.a0 < Math.PI ? 'de l\'angle' : 'de l\'arête du coin') : from[run.start] || 'du bout', a1 = k < run.tr.length - 1 || run.closed ? (tr.a1 < Math.PI ? 'à l\'angle' : 'à l\'arête du coin') : (from[run.end] || 'du bout').replace(/^du /, 'au ').replace(/^de la /, 'à la ').replace(/^de l'/, 'à l\'');
-      body = `<h3>Mur ${nums(tr)} : la longueur</h3><p class="lead">${a0.charAt(0).toUpperCase() + a0.slice(1)} ${a1}. Plan : ${mm(tr.len)} mm${tr.lenM ? ' · relevé verrouillé' : ''}.</p>${input(Math.round(tr.lenM || tr.len), 'mm', [-10, -1, 1, 10])}`;
+      const shOpts = [0, 2, 3, 5, 8, 10], cur = tr.shim || 0; W.shim = cur;
+      body = `<h3>Mur ${nums(tr)} : la longueur</h3><p class="lead">${a0.charAt(0).toUpperCase() + a0.slice(1)} ${a1}. Plan : ${mm(tr.len)} mm${tr.lenM ? ' · relevé verrouillé' : ''}.</p>${input(Math.round(tr.lenM || tr.len), 'mm', [-10, -1, 1, 10])}
+        <div class="plshim"><span>Cale derrière la plinthe</span><div>${[...new Set([...shOpts, cur])].sort((a, b) => a - b).map((v) => `<button data-wsh="${v}" aria-pressed="${v === cur}">${v ? fmt(v, v % 1 ? 1 : 0) + ' mm' : 'aucune'}</button>`).join('')}</div><small>${esc(K.shimHint(x))}</small></div>`;
       curPrev = (v) => { const d = v - tr.len; return Math.abs(d) < 0.5 ? 'Identique au plan.' : `${d > 0 ? '+' : '−'} ${Math.round(Math.abs(d))} mm par rapport au plan.`; };
       nav = `<button class="btn ghost" data-w="prev">‹</button><button class="btn ghost" data-w="skip">Passer</button><button class="btn red" data-w="ok">Valider ›</button>`;
     } else if (st.t === 'ang') {
@@ -582,7 +603,7 @@
   function close() { const o = document.getElementById('plw'); if (o) { o.hidden = true; o.innerHTML = ''; } W.id = null; App.ui.refresh(); App.render(); }
   function save(st, v) {
     const { x } = data(); if (!x) return false; const id = x.r.id;
-    if (st.t === 'len') { if (!(v >= 20 && v <= 20000)) return false; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) rm.plinthLen = Object.assign({}, rm.plinthLen || {}, { [st.key]: Math.round(v) }); }); return true; }
+    if (st.t === 'len') { if (!(v >= 20 && v <= 20000)) return false; const sh = +W.shim || 0; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return; rm.plinthLen = Object.assign({}, rm.plinthLen || {}, { [st.key]: Math.round(v) }); const a = Object.assign({}, rm.plinthShim || {}); if (sh) a[st.key] = sh; else delete a[st.key]; rm.plinthShim = a; }); return true; }
     if (st.t === 'ang') { if (!(v >= 30 && v < 180)) return false; const c = x.res.cornerList.find((y) => y.key === st.key); App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) rm.plinthAng = Object.assign({}, rm.plinthAng || {}, { [st.key]: Math.round((c.inner ? v : 360 - v) * 10) / 10 }); }); return true; }
     return true;
   }
@@ -601,6 +622,7 @@
   function onClick(e) {
     const o = document.getElementById('plw');
     if (e.target === o) return act('close');
+    const sb = e.target.closest('[data-wsh]'); if (sb) { W.shim = +sb.dataset.wsh; sb.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === sb))); return; }
     const s = e.target.closest('[data-ws]'); if (s) { const i = document.getElementById('plwv'); const v = (num(i.value) || 0) + +s.dataset.ws; i.value = curStep.t === 'ang' ? deg(Math.max(30, Math.min(179.9, Math.round(v * 10) / 10))) : String(Math.max(20, Math.round(v))); preview(); return; }
     const b = e.target.closest('[data-w]'); if (b) act(b.dataset.w, b.dataset.v);
   }
