@@ -2,7 +2,7 @@
    plan de débit des barres (moins de barres possible, chutes regroupées). Longueurs en mm. */
 (function () {
   const PL = (globalThis.PL = globalThis.PL || {}), G = PL.geom;
-  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, scope: 'etage', show3d: true };
+  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, doorEnd: 'retour', freeEnd: 'droit', scope: 'etage', show3d: true };
   const inAny = (p, polys) => polys.some((Q) => G.pointInPoly(p, Q));
   const cot = (a) => Math.cos(a) / Math.sin(a);
   const deg = (r) => (r * 180) / Math.PI;
@@ -124,7 +124,7 @@
     const xE = len - s1.shift, fE = -s1.delta;
     for (let guard = 0; guard < 60; guard++) {
       const raw = Math.max(xE, xE + fE) - Math.min(x0, x0 + fs);
-      if (raw <= L + 0.01) { out.push({ x0, x1: xE, fs, fe: fE, e0, e1: s1.e, k0 }); break; }
+      if (raw <= L + 0.01) { out.push({ x0, x1: xE, fs, fe: fE, e0, e1: s1.e, k0, k1: s1.k1 || 0 }); break; }
       let xj = L + Math.min(x0, x0 + fs) - je;
       if (xE - xj < P.minPiece && xE - P.minPiece > x0 + 50) xj = xE - P.minPiece;
       out.push({ x0, x1: xj, fs, fe: je, e0, e1: { k: 'raccord', biais: !!je }, k0 });
@@ -148,7 +148,10 @@
       T.forEach((tr, k) => {
         tr.mkey = rel(G.lerp(tr.a, tr.b, 0.5)); if (lenOv[tr.mkey] > 0) tr.lenM = +lenOv[tr.mkey];
         const len = tr.lenM || tr.len; tr.sc = tr.len / len;
-        const bout = (type) => ({ shift: 0, delta: 0, e: { k: 'bout', type } });
+        /* bout : coupe droite, ou retour d'onglet (aux chambranles, aux bouts visibles) : la face va jusqu'au bout,
+           le dos s'arrête une épaisseur avant, et un petit retour coupé à 45° revient vers le mur */
+        const bout = (type) => ((type === 'porte' && P.doorEnd === 'retour') || ((type === 'escalier' || type === 'libre') && P.freeEnd === 'retour')
+          ? { shift: P.t, k0: 1, k1: 1, delta: -P.t, e: { k: 'retour', type } } : { shift: 0, delta: 0, e: { k: 'bout', type } });
         let s0, s1;
         if (k > 0 || run.closed) { const al = corner((k - 1 + m) % m); s0 = cornerEnds(al, P).start; tr.a0 = al; } else s0 = bout(run.start);
         if (k < m - 1 || run.closed) { const al = corner(k); s1 = cornerEnds(al, P).end; tr.a1 = al; if (al < Math.PI - 1e-3) nIn++; else nOut++; } else s1 = bout(run.end);
@@ -160,9 +163,9 @@
         cornerList.push({ key: ck, p: T[k].b, A: T[k], B: T[(k + 1) % m], plan: pl, alpha: al, measured: angOv[ck] > 0, inner: pl < 180 - 0.05 });
       }
     }
-    pieces.forEach((pc, i) => { pc.n = i + 1; pc.cuts = pc.raw >= P.L - 0.5 && pc.e0.k === 'bout' && pc.e1.k === 'bout' ? 0 : 2; });
+    pieces.forEach((pc, i) => { pc.n = i + 1; pc.cuts = pc.raw >= P.L - 0.5 && pc.e0.k === 'bout' && pc.e1.k === 'bout' ? 0 : 2; pc.ret = (pc.e0.k === 'retour') + (pc.e1.k === 'retour'); });
     cornerList.forEach((c) => { c.nA = c.A.pieces[c.A.pieces.length - 1].n; c.nB = c.B.pieces[0].n; });
-    return { runs: R, excluded, pieces, total, corners: { in: nIn, out: nOut }, cornerList, walls: R.flatMap((r) => r.tr) };
+    return { runs: R, excluded, pieces, total, returns: pieces.reduce((s, pc) => s + pc.ret, 0), corners: { in: nIn, out: nOut }, cornerList, walls: R.flatMap((r) => r.tr) };
   }
 
   /* ---------- plan de débit : moins de barres possible, puis chutes les plus longues (réutilisables) ---------- */
@@ -194,6 +197,7 @@
     if (e.k === 'onglet') { const a = e.inner ? e.alpha : Math.round((360 - e.alpha) * 10) / 10; return `onglet ${String(e.saw).replace('.', ',')}° — angle ${e.inner ? 'rentrant' : 'sortant'}${a !== 90 ? ' de ' + String(a).replace('.', ',') + '°' : ''}, pointe longue côté ${e.inner ? 'mur' : 'pièce'}`; }
     if (e.k === 'droit') return 'coupe droite, enfoncée dans l\'angle';
     if (e.k === 'about') return `coupe droite, aboutée contre la plinthe du mur voisin (${P.t} mm en retrait)`;
+    if (e.k === 'retour') return `onglet 45° pour un retour d'onglet ${e.type === 'porte' ? 'contre le chambranle' : e.type === 'escalier' ? 'côté escalier' : 'en bout'}, pointe longue côté pièce — plus un petit retour de ${P.t} mm coupé à 45° dans une chute`;
     if (e.k === 'raccord') return e.biais ? `biais 45° dans l'épaisseur (raccord), pointe longue côté ${e.after ? 'mur' : 'pièce'}` : 'coupe droite (raccord)';
     return BOUT[e.type] || 'coupe droite';
   }
