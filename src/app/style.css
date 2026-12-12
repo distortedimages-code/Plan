@@ -414,3 +414,13 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .plev figcaption{font-size:12px;margin-bottom:2px}
 .plev svg{display:block}
 .plev p{font-size:12px;line-height:1.3;margin:2px 0 0}
+.plset{display:flex;flex-direction:column;padding:10px 12px;margin:8px 0 2px;border:2px solid var(--ink)}
+.plset small{font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.plset b{font-size:24px;line-height:1.15}
+.plset.chg{background:#e2401c;border-color:#e2401c;color:#fff}
+.plset.same{background:#e6f4ec;border-color:#1f9d55;color:#145c34}
+.plev1{max-width:340px}
+.plev1 .plev{border-width:1px}
+.plnext{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:8px 0 0!important}
+.plnext span{display:inline-flex;flex-direction:column;border:1px solid var(--ink);padding:2px 8px;font-weight:700;line-height:1.15}
+.plnext small{font-weight:400;font-size:10px;color:var(--ink-2)}

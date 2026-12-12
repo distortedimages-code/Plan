@@ -217,6 +217,7 @@
     const set = c.bevel ? `Lame inclinée <b>${String(c.bevel).replace('.', ',')}°</b>, plateau 0° · pointe longue <b>${c.long === 'dos' ? 'dessous (dos)' : 'dessus (décor)'}</b>${c.retour ? ' + petit retour' : ''}` : '<b>Coupe droite</b> : lame et plateau à 0°';
     return `<figure class="plev"><figcaption><b>${title}</b></figcaption><svg viewBox="0 0 ${W} ${H}" width="100%">${shape}${labs}</svg><p>${set}</p></figure>`;
   }
+  K.cutOf = cutOf; K.endView = endView;
   K.endViews = (pc) => `<div class="plevs">${endView(pc.e0, 'left')}${endView(pc.e1, 'right')}</div><p class="hint2" style="margin-top:2px">Plinthe à plat sur la scie, décor dessus. Point rouge : la pointe longue, celle qu'on mesure. Avec une scie qui s'incline vers la gauche, gardez la plinthe à gauche de la lame quand la pointe longue est dessous, à droite quand elle est dessus.</p>`;
   /* ---------- panneau ---------- */
   const seg = (a, cur, opts) => `<div class="seg sm">${opts.map(([v, t]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
@@ -447,7 +448,27 @@
   const nums = (tr) => { const a = tr.pieces[0].n, b = tr.pieces[tr.pieces.length - 1].n; return a === b ? 'n° ' + a : 'n° ' + a + '–' + b; };
   const relSteps = (x) => { const out = [{ t: 'intro' }]; for (const run of x.res.runs) for (const tr of run.tr) { out.push({ t: 'len', key: tr.mkey }); const c = x.res.cornerList.find((y) => y.A === tr); if (c) out.push({ t: 'ang', key: c.key }); } out.push({ t: 'finrel' }); return out; };
   const cutOrder = (x) => x.res.pieces.slice().sort((a, b) => (a.bar ? a.bar.no : 0) - (b.bar ? b.bar.no : 0) || (a.bar ? a.bar.items.indexOf(a) - a.bar.items.indexOf(b) : 0) || a.n - b.n);
-  const cutSteps = (x) => [...cutOrder(x).map((pc) => ({ t: 'cut', n: pc.n })), { t: 'fincut' }];
+  /* séquence des coupes de la pièce : barre par barre, un bout après l'autre. Dans une barre, on enchaîne
+     les plinthes et on choisit le bout à couper en premier pour garder le réglage de la lame le plus longtemps possible. */
+  const isSquare = (e) => !K.cutOf(e).bevel;
+  const cutSteps = (x) => {
+    const P = K.P(), r = x.r, out = [], bars = []; let cur = null;
+    for (const pc of cutOrder(x)) if (!bars.includes(pc.bar)) bars.push(pc.bar);
+    for (const b of bars) {
+      const rest = cutOrder(x).filter((p) => p.bar === b); let firstOfBar = true;
+      while (rest.length) {
+        const ends = (p) => [0, 1].filter((k) => !(p.raw >= P.L - 0.5 && isSquare(k ? p.e1 : p.e0))); /* bout d'usine : rien à couper */
+        const bev = (p, k) => K.cutOf(k ? p.e1 : p.e0).bevel;
+        let pi = rest.findIndex((p) => cur != null && ends(p).some((k) => bev(p, k) === cur)); if (pi < 0) pi = 0;
+        const pc = rest.splice(pi, 1)[0]; let E = ends(pc);
+        if (E.length === 2 && cur != null && bev(pc, 1) === cur && bev(pc, 0) !== cur) E = [1, 0];
+        E.forEach((k, j) => { const c = K.cutOf(k ? pc.e1 : pc.e0); out.push({ t: 'cut', n: pc.n, end: k, first: j === 0, last: j === E.length - 1, single: E.length === 1, bevel: c.bevel, long: c.long, newBar: firstOfBar && j === 0 && b && b.items[0] === pc, bar: b }); cur = c.bevel; });
+        if (!E.length) out.push({ t: 'cut', n: pc.n, end: -1, first: true, last: true, none: true, bevel: cur, bar: b });
+        firstOfBar = false;
+      }
+    }
+    out.push({ t: 'fincut' }); return out;
+  };
   const steps = (x) => (W.mode === 'coupe' ? cutSteps(x) : relSteps(x));
 
   /* ---------- schéma de la pièce ---------- */
@@ -487,7 +508,8 @@
     const L = steps(x); W.i = Math.max(0, Math.min(L.length - 1, W.i)); const st = (curStep = L[W.i]), P = K.P(), r = x.r;
     const meas = L.filter((s) => s.t === 'len' || s.t === 'ang'), mdone = meas.filter((s) => (s.t === 'len' ? (x.res.walls.find((t) => t.mkey === s.key) || {}).lenM : (x.res.cornerList.find((c) => c.key === s.key) || {}).measured)).length;
     const cutDone = (r.plinthDone || []).length, N = x.res.pieces.length;
-    const progTxt = W.mode === 'coupe' ? `Coupes · ${cutDone} / ${N}` : `Relevé · ${mdone} / ${meas.length}`, prog = W.mode === 'coupe' ? cutDone / Math.max(N, 1) : mdone / Math.max(meas.length, 1);
+    const cutIdx = L.slice(0, W.i + 1).filter((s) => s.t === 'cut' && !s.none).length, cutTot = L.filter((s) => s.t === 'cut' && !s.none).length;
+    const progTxt = W.mode === 'coupe' ? `Coupe ${Math.min(cutIdx, cutTot)} / ${cutTot} · ${cutDone} / ${N} plinthes` : `Relevé · ${mdone} / ${meas.length}`, prog = W.mode === 'coupe' ? cutDone / Math.max(N, 1) : mdone / Math.max(meas.length, 1);
     let body = '', nav = '';
     const input = (v, unit, steps) => `<div class="plin"><input id="plwv" inputmode="decimal" enterkeyhint="next" autocomplete="off" value="${v}"><span>${unit}</span></div><div class="plst">${steps.map((s) => `<button class="btn" data-ws="${s}">${s > 0 ? '+' : '−'} ${fmt(Math.abs(s), Math.abs(s) < 1 ? 1 : 0)}</button>`).join('')}</div><p class="plpv" id="plwp"></p>`;
     curPrev = null;
@@ -511,6 +533,27 @@
     } else if (st.t === 'finrel') {
       body = `<h3>Relevé terminé</h3><p>${mdone} relevé${mdone > 1 ? 's' : ''} sur ${meas.length}${mdone < meas.length ? ' (les autres gardent la valeur du plan)' : ''}. Les coupes de ${esc(r.name)} sont recalculées : ${N} plinthes, ${fmt(x.res.total / 1000, 2)} m.</p><p>Conseil : écrivez au crayon, au dos de chaque plinthe coupée, son numéro. Vous les poserez ensuite dans l'ordre, en partant de la porte.</p>`;
       nav = `<button class="btn ghost" data-w="prev">‹</button><button class="btn red" data-w="tocut">Voir les coupes une par une ›</button>`;
+    } else if (st.t === 'cut' && W.mode === 'coupe') {
+      const pc = x.res.pieces.find((p) => p.n === st.n); if (!pc) { W.i++; return render(focus); }
+      const b = pc.bar, isDone = (r.plinthDone || []).includes(pc.n), prev = L.slice(0, W.i).reverse().find((s) => s.t === 'cut' && !s.none);
+      const A = (v) => (v ? `${fmt(Math.round(v * 10) / 10, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1)}° inclinée` : '0° (droite)');
+      const endName = st.end === 0 ? 'le bout de départ' : 'le bout d\'arrivée', e = st.end === 0 ? pc.e0 : pc.e1;
+      const nextCuts = L.slice(W.i + 1).filter((s) => s.t === 'cut' && !s.none).slice(0, 3);
+      let banner, how;
+      if (st.none) { banner = `<div class="plset same"><small>Rien à couper</small><b>Barre entière</b></div>`; how = `La plinthe n° ${pc.n} est une barre entière avec ses bouts d'usine : écrivez « ${pc.n} » au dos et passez à la suivante.`; }
+      else {
+        const changed = prev && Math.abs(prev.bevel - st.bevel) > 0.01;
+        banner = !prev ? `<div class="plset chg"><small>Réglez la lame</small><b>${A(st.bevel)}</b></div>` : changed ? `<div class="plset chg"><small>Changez le réglage</small><b>${A(prev.bevel)} → ${A(st.bevel)}</b></div>` : `<div class="plset same"><small>Même réglage</small><b>${A(st.bevel)}</b></div>`;
+        const where = st.bevel ? ` Pointe longue ${st.long === 'dos' ? 'dessous (dos)' : 'dessus (décor)'} : avec une scie qui s'incline à gauche, plinthe à ${st.long === 'dos' ? 'gauche' : 'droite'} de la lame.` : '';
+        how = st.first && !st.single ? `${st.newBar ? `Prenez une barre neuve (B${b ? b.no : '?'})` : `Reprenez la barre B${b ? b.no : '?'}`} et coupez ${endName} de la plinthe n° ${pc.n} au bout de la barre.${where}`
+          : `Mesurez <b>${mm(pc.raw)} mm</b> pointe à pointe${st.single ? ' depuis le bout d\'usine de la barre' : ' depuis la première coupe'}, puis coupez ${endName}.${where}${st.last ? ` Écrivez « ${pc.n} » au dos.` : ''}`;
+      }
+      body = `<h3>Plinthe n° ${pc.n} · ${st.none ? 'barre entière' : st.end === 0 ? 'bout de départ' : 'bout d\'arrivée'}</h3>
+        <p class="lead">${mm(pc.raw)} mm pointe à pointe · barre B${b ? b.no : '?'}${isDone ? ' · déjà coupée' : ''}</p>
+        ${banner}<p style="margin:6px 0">${how}</p>
+        ${st.none ? '' : `<div class="plev1">${K.endView(e, st.end === 0 ? 'left' : 'right')}</div>`}
+        ${nextCuts.length ? `<p class="plnext">Ensuite : ${nextCuts.map((s) => `<span>${A(s.bevel).replace(' inclinée', '')}<small>n° ${s.n}</small></span>`).join('')}</p>` : ''}`;
+      nav = `<button class="btn ghost" data-w="prev">‹</button><button class="btn red" data-w="cut">${st.last ? (st.none ? 'Suivante ›' : 'Coupée, plinthe suivante ›') : 'Coupé, bout suivant ›'}</button>`;
     } else if (st.t === 'cut') {
       const pc = x.res.pieces.find((p) => p.n === st.n); if (!pc) { W.i++; return render(focus); }
       const b = pc.bar, mine = b ? b.items.filter((p) => p.room === r) : [pc], others = b ? b.items.filter((p) => p.room !== r) : [], isDone = (r.plinthDone || []).includes(pc.n);
@@ -551,7 +594,7 @@
     if (k === 'prev') { W.i--; return render(); }
     if (k === 'next' || k === 'skip') { W.i++; return render(); }
     if (k === 'ok') { const i = document.getElementById('plwv'); if (!save(st, num(i && i.value))) { i && i.focus(); return; } W.i++; return render(); }
-    if (k === 'cut') { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) { const d = new Set(rm.plinthDone || []); d.add(st.n); rm.plinthDone = [...d]; } }); W.i++; return render(false); }
+    if (k === 'cut') { if (st.last !== false) { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) { const d = new Set(rm.plinthDone || []); d.add(st.n); rm.plinthDone = [...d]; } }); } W.i++; return render(false); }
     if (k === 'reset') { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) delete rm.plinthDone; }); W.i = 0; return render(false); }
   }
   function firstUncut() { const { x } = data(); if (!x) return 0; const L = cutSteps(x), d = new Set(x.r.plinthDone || []); const i = L.findIndex((s) => s.t === 'cut' && !d.has(s.n)); return i < 0 ? L.length - 1 : i; }
