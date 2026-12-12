@@ -291,7 +291,7 @@
       if (h && h.t === 'opening') { S.sel = { id: h.id, oid: h.oid }; App.ui.onSelect(); App.render(); return; }
       if (h && h.t === 'wall') { const same = S.sel && S.sel.id === h.id && S.sel.wall === h.i; S.sel = same ? { id: h.id } : { id: h.id, wall: h.i }; S.wallEnd = null; App.ui.onSelect(); App.render(); return; }
       if (S.mode === 'calepinage' && S.calView === 'plinthes' && App.plinth && !dbl && (!h || h.t === 'shape')) {
-        const hp = App.plinth.hit(App.s2w(p)); if (hp) { App.plinth.select(hp); return; } App.plinth.state.sel = null;
+        if (App.plinth.tap(App.s2w(p))) return;
       }
       if (S.mode === 'calepinage' && S.calView !== 'plinthes' && !dbl && App.boardAt && (!h || h.t === 'shape')) {
         // toucher une lame : son numéro, son rang et la coupe à faire

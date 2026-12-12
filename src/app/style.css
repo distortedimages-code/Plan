@@ -376,3 +376,15 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 .pltips{margin-top:14px;border-top:1px solid var(--rule);padding-top:8px;font-size:13px}
 .pltips ul{margin:4px 0 0;padding-left:18px}
 .pltips li{margin:3px 0}
+.plms{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.plm{display:flex;flex-direction:column;align-items:flex-start;border:1px dashed var(--ink);padding:6px 9px;min-width:96px;text-align:left;background:var(--paper)}
+.plm b{font-size:16px}
+.plm small{font-size:11px;color:var(--ink-2)}
+.plm.on{border-style:solid;background:var(--ink);color:var(--paper)}
+.plm.on small{color:var(--paper);opacity:.75}
+.plin{display:flex;align-items:baseline;gap:8px;border-bottom:2px solid var(--ink);padding:2px 0}
+.plin input{flex:1;min-width:0;border:0;background:transparent;font:700 40px/1.1 "Inter Tight",Helvetica,Arial,sans-serif;color:var(--ink);padding:0;outline:none}
+.plin span{font-size:22px;font-weight:700}
+.plst{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.plst .btn{min-height:46px;font-size:16px;padding:0}
+.plpv{color:var(--ink)!important;font-size:15px!important;margin:12px 0 4px!important}

@@ -32,7 +32,7 @@
       if (kind === 'passage' && depth < 20) kind = 'baie';
       openings.push({ wall: o.wall, pos: g.pos, w: g.w, kind, depth, out });
     }
-    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [] };
+    return { room: r, obstacles, holes, neighbors: rooms.map((x) => x.pts), covers, openings, off: r.plinthOff || [], angles: r.plinthAng || {}, lengths: r.plinthLen || {} };
   }
 
   /* ---------- calcul (mis en cache jusqu'à la prochaine modification du projet) ---------- */
@@ -61,7 +61,7 @@
 
   /* ---------- géométrie d'un morceau : contour vu de dessus (épaisseur tv, exagérée à l'écran) ---------- */
   const piecePoly = (pc, tv, t) => {
-    const tr = pc.tr, k = tv / t, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x)), G.mul(tr.n, off));
+    const tr = pc.tr, k = tv / t, sc = tr.sc || 1, x0 = pc.x0 + (pc.k0 || 0) * (tv - t), x1 = pc.x1, at = (x, off) => G.add(G.add(tr.a, G.mul(tr.d, x * sc)), G.mul(tr.n, off));
     return [at(x0, 0), at(x1, 0), at(x1 + pc.fe * k, tv), at(x0 + pc.fs * k, tv)];
   };
   K.solids = (fid) => { const P = K.P(); if (!P.show3d) return []; const D = K.data(fid); return D.rooms.filter((x) => x.f.id === fid).flatMap((x) => x.res.pieces.map((pc) => ({ poly: piecePoly(pc, P.t, P.t), h: P.h }))); };
@@ -85,20 +85,40 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const x of here(D)) for (const pc of x.res.pieces) {
       const tr = pc.tr, L = (pc.x1 - pc.x0) * z, isSel = pc === sel; if (L < 16 && !isSel) continue;
-      const c = w2s(G.add(G.add(tr.a, G.mul(tr.d, (pc.x0 + pc.x1) / 2)), G.mul(tr.n, tv + 11 / z)));
+      const c = w2s(G.add(G.add(tr.a, G.mul(tr.d, ((pc.x0 + pc.x1) / 2) * (tr.sc || 1))), G.mul(tr.n, tv + 11 / z)));
       ctx.beginPath(); ctx.arc(c.x, c.y, isSel ? 10 : 8.5, 0, Math.PI * 2); ctx.fillStyle = isSel ? '#e2401c' : pc.bar ? pc.bar.col : '#888'; ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.font = `700 ${pc.n > 99 ? 8 : 10}px "Inter Tight", Helvetica, Arial, sans-serif`; ctx.fillText(String(pc.n), c.x, c.y + 0.5);
       if (L > 80 && pc.bar) { /* barre et longueur, écrites le long du mur, à côté du numéro */
-        const c2 = w2s(G.add(G.add(tr.a, G.mul(tr.d, (pc.x0 + pc.x1) / 2)), G.mul(tr.n, tv + 11 / z))), sd = G.sub(w2s(tr.b), w2s(tr.a)); let ang = Math.atan2(sd.y, sd.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang <= -Math.PI / 2) ang += Math.PI;
+        const c2 = c, sd = G.sub(w2s(tr.b), w2s(tr.a)); let ang = Math.atan2(sd.y, sd.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang <= -Math.PI / 2) ang += Math.PI;
         ctx.save(); ctx.translate(c2.x, c2.y); ctx.rotate(ang); ctx.font = '600 9px "Inter Tight", Helvetica, Arial, sans-serif'; ctx.fillStyle = pc.bar.col; ctx.textAlign = 'left'; ctx.fillText('B' + pc.bar.no + ' · ' + mm(pc.raw), 13, 0.5); ctx.restore(); }
+    }
+    /* boutons d'angle : un rond « ∠ » par coin, ou la valeur relevée sur place */
+    if (z >= ANGZ) for (const x of here(D)) for (const c of x.res.cornerList) {
+      const q = w2s(cornerPos(c, tv, z)), v = c.inner ? c.alpha : 360 - c.alpha;
+      if (c.measured) {
+        const s = fmtDeg(v) + '°'; ctx.font = '700 10px "Inter Tight", Helvetica, Arial, sans-serif'; const w = ctx.measureText(s).width + 19, x0 = q.x - w / 2;
+        ctx.fillStyle = '#111'; ctx.fillRect(x0, q.y - 8, w, 16); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(s, x0 + 14, q.y + 0.5);
+        ctx.fillRect(x0 + 4, q.y - 1, 7, 5); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x0 + 7.5, q.y - 1, 2.3, Math.PI, 0); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.arc(q.x, q.y, 8, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = '#111'; ctx.font = '700 11px "Inter Tight", Helvetica, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('∠', q.x, q.y + 1);
+      }
     }
     ctx.restore();
   };
+  const ANGZ = 0.028, fmtDeg = (v) => fmt(Math.round(v * 10) / 10, Math.abs(v - Math.round(v)) < 0.05 ? 0 : 1);
+  const cornerPos = (c, tv, z) => { let b = G.add(c.A.n, c.B.n); const l = G.len(b); b = l > 1e-6 ? G.mul(b, 1 / l) : c.A.n; return G.add(c.p, G.mul(b, (tv + 17 / z) * (c.inner ? 1.25 : 1))); };
+  K.cornerAt = (w) => {
+    const D = K.data(), P = D.P, z = S.view.z; if (z < ANGZ) return null; const tv = Math.max(P.t, 6 / z); let best = null, bd = 20 / z;
+    for (const x of here(D)) for (const c of x.res.cornerList) { const d = G.dist(w, cornerPos(c, tv, z)); if (d < bd) { bd = d; best = { id: x.r.id, key: c.key }; } }
+    return best;
+  };
+  K.tap = (w) => { const c = K.cornerAt(w); if (c) { K.editAngle(c.id, c.key); return true; } const h = K.hit(w); if (h) { K.select(h); return true; } K.state.sel = null; return false; };
   K.hit = (w) => {
     const D = K.data(), P = D.P, z = S.view.z, tv = Math.max(P.t, 6 / z), lim = tv + 16 / z; let best = null, bd = Infinity;
     for (const x of here(D)) for (const pc of x.res.pieces) {
-      const tr = pc.tr, a = G.add(tr.a, G.mul(tr.d, pc.x0)), b = G.add(tr.a, G.mul(tr.d, pc.x1)), pr = G.projSeg(w, a, b);
+      const tr = pc.tr, sc = tr.sc || 1, a = G.add(tr.a, G.mul(tr.d, pc.x0 * sc)), b = G.add(tr.a, G.mul(tr.d, pc.x1 * sc)), pr = G.projSeg(w, a, b);
       const side = G.dot(G.sub(w, pr.p), tr.n); if (side < -6 / z || pr.t < -0.02 || pr.t > 1.02) continue;
       const dd = G.dist(w, pr.p); if (dd < lim && dd < bd) { bd = dd; best = { id: x.r.id, n: pc.n }; }
     }
@@ -182,15 +202,28 @@
       ${sketch(pc, P)}
       <p style="margin:6px 0"><b>À couper : ${mm(pc.raw)} mm</b> pointe à pointe</p>
       <ul class="plends"><li><b>Bout de départ :</b> ${esc(PL.plinth.endText(pc.e0, P))}</li><li><b>Bout d'arrivée :</b> ${esc(PL.plinth.endText(pc.e1, P))}</li></ul>
+      ${measureRow(pc, x)}
       ${b ? `<p class="note">Dans la barre B${b.no}${others.length ? ' avec ' + others.map((o) => `${label(o, D)} (${mm(o.raw)})`).join(', ') : ', seul'}${b.left > 0.5 ? ` — chute ${mm(b.left)} mm` : ''}.</p>` : ''}
       <div class="row" style="margin-top:8px"><button class="btn sm" data-a="pl-step" data-v="-1" ${pc.n <= 1 ? 'disabled' : ''} style="flex:1">‹ n° ${pc.n - 1 || ''}</button><button class="btn sm" data-a="pl-step" data-v="1" ${pc.n >= N ? 'disabled' : ''} style="flex:1">n° ${pc.n < N ? pc.n + 1 : ''} ›</button></div>
       <button class="btn sm ghost" data-a="pl-off" data-v="${pc.room.id}|${tr.key}" style="margin-top:6px">Pas de plinthe sur ce mur</button></div>`;
+  }
+  /* relevés sur place : angle de chaque bout en coin, longueur réelle du mur */
+  const angBtn = (c, r, lab) => { const v = c.inner ? c.alpha : 360 - c.alpha; return `<button class="plm${c.measured ? ' on' : ''}" data-a="pl-ang" data-v="${r.id}|${c.key}"><small>${lab}</small><b>${c.measured ? '🔒 ' : ''}${fmtDeg(v)}°</b><small>${c.measured ? 'relevé' : 'plan · toucher pour saisir'}</small></button>`; };
+  function measureRow(pc, x) {
+    if (!x) return ''; const tr = pc.tr, L = x.res.cornerList, r = x.r, out = [];
+    if (pc === tr.pieces[0]) { const c = L.find((y) => y.B === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
+    out.push(`<button class="plm${tr.lenM ? ' on' : ''}" data-a="pl-len" data-v="${r.id}|${tr.mkey}"><small>longueur du mur</small><b>${tr.lenM ? '🔒 ' : ''}${mm(tr.lenM || tr.len)}</b><small>${tr.lenM ? 'relevée' : 'plan · toucher pour saisir'}</small></button>`);
+    if (pc === tr.pieces[tr.pieces.length - 1]) { const c = L.find((y) => y.A === tr); if (c) out.push(angBtn(c, r, `angle n° ${c.nA}/${c.nB}`)); }
+    return `<div class="plms">${out.join('')}</div>`;
   }
   function roomCard(r, x, D) {
     if (!x) return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b></div><p>Pas de plinthes dans cette pièce.</p><button class="btn sm" data-a="pl-roomon" data-v="${r.id}">Ajouter des plinthes ici</button></div>`;
     const bars = new Set(x.res.pieces.map((pc) => pc.bar));
     return `<div class="plcard"><div class="plh"><b>${esc(r.name || 'Pièce')}</b><span style="background:var(--ink)">${fmt(x.res.total / 1000, 2)} m</span></div>
       <p style="margin:4px 0">${x.res.pieces.length} morceaux, ${x.res.corners.in} angles rentrants, ${x.res.corners.out} sortants${D.scope === 'piece' ? `, ${bars.size} barres` : ` — dans ${bars.size} barres (chutes partagées)`}.</p>
+      <p style="margin:10px 0 0"><b>Relevé des angles</b> — ${x.res.cornerList.filter((c) => c.measured).length} sur ${x.res.cornerList.length}</p>
+      <div class="plms">${x.res.cornerList.map((c) => angBtn(c, r, `n° ${c.nA}/${c.nB} · ${c.inner ? 'rentrant' : 'sortant'}`)).join('')}</div>
+      <p style="margin:10px 0 0"><b>Morceaux</b></p>
       <div class="plist">${x.res.pieces.map((pc) => `<button data-a="pl-sel" data-v="${r.id}|${pc.n}"><i style="background:${pc.bar ? pc.bar.col : '#999'}">${pc.n}</i>${mm(pc.raw)}<small>${esc(short(pc.e0))} · ${esc(short(pc.e1))}</small></button>`).join('')}</div></div>`;
   }
   function barRow(b, D) {
@@ -208,7 +241,8 @@
   }
   function tips(D) {
     const P = D.P, pq = S.p.parquet || {}, out = [], cal = App.calepinage(), gap = (cal && cal.P && cal.P.gap) || pq.gap || 0;
-    out.push('Mesurez chaque mur avant de couper : les longueurs du plan sont un point de départ, un mur réel varie de quelques millimètres. Coupez les onglets 1 à 2 mm trop longs, puis ajustez.');
+    out.push('Relevez les angles sur place : touchez un rond « ∠ » sur le plan (zoomez sur la pièce) et tapez la valeur lue sur votre rapporteur. Les longueurs se relèvent dans la fiche d\'une plinthe. Chaque relevé est verrouillé : il ne bouge plus, ni avec les autres saisies, ni avec le plan.');
+    out.push('Coupez les onglets 1 à 2 mm trop longs, puis ajustez.');
     if (gap) out.push(gap <= P.t ? `Le jeu de dilatation du parquet (${gap} mm) est bien caché par la plinthe de ${P.t} mm.` : `<b>Attention :</b> le jeu de dilatation (${gap} mm) dépasse l'épaisseur de la plinthe (${P.t} mm). Prévoyez un quart-de-rond ou une plinthe plus épaisse.`);
     if (pq.lay === 'flottante') out.push('Parquet flottant : fixez les plinthes au mur (colle ou clous), jamais au parquet, et sans appuyer dessus, pour qu\'il puisse bouger.');
     out.push('Collez les onglets sortants entre eux ; un trait de mastic acrylique blanc en haut, le long du mur, cache les petits jours.');
@@ -231,6 +265,8 @@
       case 'pl-sel': { const [id, n] = v.split('|'); const r = App.byId(id); if (r && r.floor !== S.p.floorId && App.ui.switchFloor) App.ui.switchFloor(r.floor); K.state.sel = { id, n: +n }; S.sel = null; App.ui.refresh(); App.render(); const pn = document.getElementById('panel'); if (pn) pn.scrollTop = 0; break; }
       case 'pl-step': { const s = K.state.sel; if (!s) break; const x = D.rooms.find((y) => y.r.id === s.id); if (!x) break; const n = Math.max(1, Math.min(x.res.pieces.length, s.n + +v)); K.state.sel = { id: s.id, n }; App.ui.refresh(); App.render(); break; }
       case 'pl-off': case 'pl-on': { const [id, key] = v.split('|'); K.state.sel = null; App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === id); if (!r) return; const off = new Set(r.plinthOff || []); if (a === 'pl-off') off.add(key); else off.delete(key); r.plinthOff = [...off]; }); break; }
+      case 'pl-ang': { const [id, k] = v.split('|'); K.editAngle(id, k); break; }
+      case 'pl-len': { const [id, k] = v.split('|'); K.editLen(id, k); break; }
       case 'pl-roomon': App.mutate((Q) => { const r = Q.shapes.find((x) => x.id === v); if (r) r.plinth = true; }); break;
       case 'pl-copy': try { await navigator.clipboard.writeText(K.text()); App.toast('Liste de coupe copiée'); } catch (e) { App.toast('Copie refusée par le navigateur'); } break;
       case 'pl-dl': App.download(`plinthes-${D.scope === 'maison' ? 'maison' : App.floor().name}.txt`, K.text(), 'text/plain'); break;
@@ -247,5 +283,62 @@
       if (!lim || !(v >= lim[0] && v <= lim[1])) { App.toast(`Valeur entre ${lim ? lim[0] : 0} et ${lim ? lim[1] : 0}`); App.ui.refresh(true); return; }
       setP({ [f]: v });
     }
+  };
+})();
+
+/* Saisie des relevés sur place : une fenêtre simple, gros chiffres, + / − pour ajuster, clavier numérique du téléphone. */
+(function () {
+  const PL = globalThis.PL, App = globalThis.App, S = App.state, K = App.plinth;
+  const fmt = (v, d) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const num = (s) => parseFloat(String(s).replace(',', '.').replace(/[^\d.]/g, ''));
+  const find = (id) => { const D = K.data(); return D.rooms.find((y) => y.r.id === id); };
+  /* fenêtre : html du contenu, pas des boutons + / −, aperçu ; resolve(valeur | null = revenir au plan | undefined = annuler, suivant) */
+  function sheet({ title, sub, value, unit, steps, help, preview, canReset, next, min, max, dec }) {
+    return new Promise((res) => {
+      const m = document.getElementById('modal'), box = document.getElementById('modalBox');
+      const show = (v) => (dec ? fmt(v, dec) : String(Math.round(v)));
+      box.innerHTML = `<h4>${title}</h4><p style="margin:0 0 12px">${sub}</p>
+        <div class="plin"><input id="plv" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${show(value)}"><span>${unit}</span></div>
+        <div class="plst">${steps.map((s) => `<button class="btn" data-s="${s}">${s > 0 ? '+' : '−'} ${fmt(Math.abs(s), dec && Math.abs(s) < 1 ? 1 : 0)}</button>`).join('')}</div>
+        <p id="plpv" class="plpv"></p><p style="font-size:13px">${help}</p>
+        <div class="row" style="justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:8px">${canReset ? '<button class="btn ghost" data-k="reset">Revenir au plan</button>' : '<span></span>'}<span class="row" style="gap:8px"><button class="btn ghost" data-k="cancel">Annuler</button>${next ? '<button class="btn" data-k="next">Enregistrer, suivant ›</button>' : ''}<button class="btn red" data-k="ok">Enregistrer</button></span></div>`;
+      m.hidden = false;
+      const inp = box.querySelector('#plv'), pv = box.querySelector('#plpv');
+      const upd = () => { const v = num(inp.value); pv.innerHTML = v >= min && v <= max ? preview(v) : `Entrez une valeur entre ${show(min)} et ${show(max)} ${unit}.`; };
+      upd(); setTimeout(() => { inp.focus(); inp.select(); }, 40);
+      inp.oninput = upd;
+      const done = (k) => { const v = num(inp.value); if ((k === 'ok' || k === 'next') && !(v >= min && v <= max)) { inp.focus(); return; } m.hidden = true; box.onclick = null; m.onclick = null; box.onkeydown = null; res(k === 'ok' || k === 'next' ? { v, next: k === 'next' } : k === 'reset' ? { v: null } : undefined); };
+      const t0 = performance.now(), ghost = () => performance.now() - t0 < 450; /* le clic fantôme qui suit un toucher ne doit rien valider */
+      box.onclick = (e) => { if (ghost()) return; const s = e.target.closest('[data-s]'); if (s) { const v = (num(inp.value) || value) + +s.dataset.s; inp.value = show(Math.max(min, Math.min(max, Math.round(v * 10) / 10))); upd(); return; } const b = e.target.closest('[data-k]'); if (b) done(b.dataset.k); };
+      m.onclick = (e) => { if (!ghost() && e.target === m) done('cancel'); };
+      box.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); done('ok'); } else if (e.key === 'Escape') done('cancel'); };
+    });
+  }
+  K.editAngle = async (id, key) => {
+    const x = find(id); if (!x) return; const L = x.res.cornerList, i = L.findIndex((c) => c.key === key); const c = L[i]; if (!c) return;
+    const P = K.P(), plan = c.inner ? c.plan : 360 - c.plan, cur = c.inner ? c.alpha : 360 - c.alpha;
+    const r = await sheet({
+      title: `Angle ${c.inner ? 'rentrant' : 'sortant'} · ${x.r.name}`, sub: `Entre les plinthes n° ${c.nA} et n° ${c.nB}. Plan : ${fmt(plan, Math.abs(plan - Math.round(plan)) < 0.05 ? 0 : 1)}°${c.measured ? ' · relevé actuel verrouillé' : ''}.`,
+      value: cur, unit: '°', steps: [-1, -0.1, 0.1, 1], dec: 1, min: 30, max: 179.9, canReset: c.measured, next: i < L.length - 1,
+      help: c.inner ? 'Mesurez l\'angle entre les deux murs, dans la pièce, au ras du sol (rapporteur numérique ou fausse équerre).' : 'Mesurez l\'angle du coin qui avance dans la pièce, autour du mur, au ras du sol.',
+      preview: (v) => { const saw = Math.abs(90 - v / 2); return `Coupe : <b>onglet ${fmt(Math.round(saw * 10) / 10, 1)}°</b> sur chacune des deux plinthes${Math.abs(v - 90) >= 3 && P.inner === 'droit' && c.inner ? ' (en onglet : l\'angle n\'est pas droit)' : ''}.`; },
+    });
+    if (r === undefined) return;
+    App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return; const a = Object.assign({}, rm.plinthAng || {}); if (r.v == null) delete a[key]; else a[key] = Math.round((c.inner ? r.v : 360 - r.v) * 10) / 10; rm.plinthAng = a; });
+    App.toast(r.v == null ? 'Angle remis comme sur le plan' : `Angle relevé : ${fmt(r.v, 1)}° (verrouillé)`);
+    if (r.next) { const nx = L[i + 1]; if (nx) setTimeout(() => K.editAngle(id, nx.key), 60); }
+  };
+  K.editLen = async (id, mkey) => {
+    const x = find(id); if (!x) return; const tr = x.res.walls.find((t) => t.mkey === mkey); if (!tr) return;
+    const nA = tr.pieces[0].n, nB = tr.pieces[tr.pieces.length - 1].n;
+    const r = await sheet({
+      title: `Longueur du mur · ${x.r.name}`, sub: `Plinthe${nA === nB ? ' n° ' + nA : 's n° ' + nA + ' à ' + nB}. Plan : ${Math.round(tr.len)} mm${tr.lenM ? ' · relevé actuel verrouillé' : ''}.`,
+      value: tr.lenM || tr.len, unit: 'mm', steps: [-10, -1, 1, 10], dec: 0, min: 20, max: 20000, canReset: !!tr.lenM, next: false,
+      help: 'Mesurez au ras du sol, d\'un angle à l\'autre (ou jusqu\'au chambranle, à la baie, à l\'escalier).',
+      preview: (v) => { const d = v - tr.len; return Math.abs(d) < 0.5 ? 'Identique au plan.' : `${d > 0 ? '+' : '−'} ${Math.round(Math.abs(d))} mm par rapport au plan : les coupes de ce mur sont recalculées, le plan ne bouge pas.`; },
+    });
+    if (r === undefined) return;
+    App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (!rm) return; const a = Object.assign({}, rm.plinthLen || {}); if (r.v == null) delete a[mkey]; else a[mkey] = Math.round(r.v); rm.plinthLen = a; });
+    App.toast(r.v == null ? 'Longueur remise comme sur le plan' : `Longueur relevée : ${Math.round(r.v)} mm (verrouillée)`);
   };
 })();

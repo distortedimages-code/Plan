@@ -7,7 +7,8 @@
   const cot = (a) => Math.cos(a) / Math.sin(a);
   const deg = (r) => (r * 180) / Math.PI;
   const turn = (d1, d2) => Math.atan2(G.cross(d1, d2), G.dot(d1, d2));
-  const key = (tr) => { const m = G.lerp(tr.a, tr.b, 0.5); return Math.round(m.x / 5) * 5 + ',' + Math.round(m.y / 5) * 5; };
+  const ptKey = (p) => Math.round(p.x / 5) * 5 + ',' + Math.round(p.y / 5) * 5;
+  const key = (tr) => ptKey(G.lerp(tr.a, tr.b, 0.5));
 
   /* ---------- tracé : segments de plinthe d'une pièce, le sol à gauche (perp(d)) ----------
      ctx : { room:{pts}, obstacles:[pts] (murets, poteaux), holes:[pts] (escaliers, trémies), neighbors:[pts] (autres pièces),
@@ -114,7 +115,7 @@
   function cornerEnds(alpha, P) {
     const t = P.t, inner = alpha < Math.PI - 1e-3, saw = Math.round(Math.abs(180 - deg(alpha)) * 5) / 10;
     if (inner && P.inner === 'droit' && isRight(alpha)) return { end: { shift: 0, delta: 0, e: { k: 'droit' } }, start: { shift: t, k0: 1, delta: 0, e: { k: 'about' } } };
-    const dlt = t * cot(alpha / 2), e = { k: 'onglet', inner, saw, alpha: Math.round(deg(alpha)) };
+    const dlt = t * cot(alpha / 2), e = { k: 'onglet', inner, saw, alpha: Math.round(deg(alpha) * 10) / 10 };
     return { end: { shift: 0, delta: dlt, e }, start: { shift: 0, delta: dlt, e } };
   }
   function split(len, s0, s1, P) {
@@ -132,25 +133,36 @@
     for (const pc of out) { pc.back = pc.x1 - pc.x0; pc.front = pc.x1 + pc.fe - (pc.x0 + pc.fs); pc.raw = Math.max(pc.x1, pc.x1 + pc.fe) - Math.min(pc.x0, pc.x0 + pc.fs); }
     return out;
   }
-  /* une pièce : tronçons, coupes, morceaux numérotés dans l'ordre de pose */
+  /* une pièce : tronçons, coupes, morceaux numérotés dans l'ordre de pose.
+     ctx.angles {clé du coin: angle côté pièce en °} et ctx.lengths {clé du mur: mm} : relevés sur place, qui remplacent
+     ceux du plan pour les coupes seulement (le plan ne bouge pas). */
   function room(ctx, P) {
     P = Object.assign({}, DEFAULTS, P);
-    const { runs: R, excluded } = runs(ctx, P), pieces = [];
+    const { runs: R, excluded } = runs(ctx, P), pieces = [], cornerList = [], angOv = ctx.angles || {}, lenOv = ctx.lengths || {};
+    const o0 = ctx.room.pts[0], rel = (p) => ptKey({ x: p.x - o0.x, y: p.y - o0.y });
     let nIn = 0, nOut = 0, total = 0;
     for (const run of R) {
       const T = run.tr, m = T.length;
-      const corner = (k) => { const a = T[k], b = T[(k + 1) % m]; return Math.PI - turn(a.d, b.d); };
+      const plan = (k) => Math.PI - turn(T[k].d, T[(k + 1) % m].d);
+      const corner = (k) => { const ov = angOv[rel(T[k].b)]; return ov > 0 && ov < 360 ? (ov * Math.PI) / 180 : plan(k); };
       T.forEach((tr, k) => {
+        tr.mkey = rel(G.lerp(tr.a, tr.b, 0.5)); if (lenOv[tr.mkey] > 0) tr.lenM = +lenOv[tr.mkey];
+        const len = tr.lenM || tr.len; tr.sc = tr.len / len;
         const bout = (type) => ({ shift: 0, delta: 0, e: { k: 'bout', type } });
         let s0, s1;
         if (k > 0 || run.closed) { const al = corner((k - 1 + m) % m); s0 = cornerEnds(al, P).start; tr.a0 = al; } else s0 = bout(run.start);
         if (k < m - 1 || run.closed) { const al = corner(k); s1 = cornerEnds(al, P).end; tr.a1 = al; if (al < Math.PI - 1e-3) nIn++; else nOut++; } else s1 = bout(run.end);
-        tr.pieces = split(tr.len, s0, s1, P).map((pc) => Object.assign(pc, { tr, run }));
-        total += tr.len; pieces.push(...tr.pieces);
+        tr.pieces = split(len, s0, s1, P).map((pc) => Object.assign(pc, { tr, run }));
+        total += len; pieces.push(...tr.pieces);
       });
+      for (let k = 0; k < (run.closed ? m : m - 1); k++) {
+        const ck = rel(T[k].b), pl = deg(plan(k)), al = deg(corner(k));
+        cornerList.push({ key: ck, p: T[k].b, A: T[k], B: T[(k + 1) % m], plan: pl, alpha: al, measured: angOv[ck] > 0, inner: pl < 180 - 0.05 });
+      }
     }
     pieces.forEach((pc, i) => { pc.n = i + 1; pc.cuts = pc.raw >= P.L - 0.5 && pc.e0.k === 'bout' && pc.e1.k === 'bout' ? 0 : 2; });
-    return { runs: R, excluded, pieces, total, corners: { in: nIn, out: nOut } };
+    cornerList.forEach((c) => { c.nA = c.A.pieces[c.A.pieces.length - 1].n; c.nB = c.B.pieces[0].n; });
+    return { runs: R, excluded, pieces, total, corners: { in: nIn, out: nOut }, cornerList, walls: R.flatMap((r) => r.tr) };
   }
 
   /* ---------- plan de débit : moins de barres possible, puis chutes les plus longues (réutilisables) ---------- */
@@ -179,12 +191,12 @@
   const BOUT = { porte: 'coupe droite contre le chambranle', baie: 'coupe droite contre la menuiserie', passage: 'coupe droite au milieu du passage', escalier: 'coupe droite, bout visible côté escalier', meuble: 'coupe droite contre le meuble', ouvert: 'coupe droite', exclu: 'coupe droite', libre: 'coupe droite' };
   function endText(e, P) {
     if (!e) return '';
-    if (e.k === 'onglet') return `onglet ${String(e.saw).replace('.', ',')}° — angle ${e.inner ? 'rentrant' : 'sortant'}${e.alpha !== 90 && e.alpha !== 270 ? ' de ' + e.alpha + '°' : ''}, pointe longue côté ${e.inner ? 'mur' : 'pièce'}`;
+    if (e.k === 'onglet') { const a = e.inner ? e.alpha : Math.round((360 - e.alpha) * 10) / 10; return `onglet ${String(e.saw).replace('.', ',')}° — angle ${e.inner ? 'rentrant' : 'sortant'}${a !== 90 ? ' de ' + String(a).replace('.', ',') + '°' : ''}, pointe longue côté ${e.inner ? 'mur' : 'pièce'}`; }
     if (e.k === 'droit') return 'coupe droite, enfoncée dans l\'angle';
     if (e.k === 'about') return `coupe droite, aboutée contre la plinthe du mur voisin (${P.t} mm en retrait)`;
     if (e.k === 'raccord') return e.biais ? `biais 45° dans l'épaisseur (raccord), pointe longue côté ${e.after ? 'mur' : 'pièce'}` : 'coupe droite (raccord)';
     return BOUT[e.type] || 'coupe droite';
   }
 
-  PL.plinth = { DEFAULTS, trace, runs, room, split, pack, endText, cornerEnds };
+  PL.plinth = { DEFAULTS, trace, runs, room, split, pack, endText, cornerEnds, ptKey };
 })();
