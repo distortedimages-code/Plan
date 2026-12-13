@@ -9012,43 +9012,82 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 
   K.sketchHTML = (pc) => sketch(pc, K.P());
 
-  /* ---------- vue 3D fixe de chaque bout, comme posé sur la scie : à plat, décor dessus ----------
-     Un onglet de coin (ou un biais de raccord) devient une coupe inclinée : plateau à 0°, lame inclinée.
-     Schéma non à l'échelle (épaisseur exagérée) : décor gris clair, chant gris, dos foncé, coupe hachurée. */
+  /* ---------- vue 3D fixe de chaque bout, vue depuis sa place devant la scie : guide derrière, décor dessus ----------
+     Un onglet de coin (ou un biais de raccord) devient une coupe inclinée : plateau à 0°, lame inclinée vers la gauche.
+     Avec une lame qui penche à gauche, la pointe longue est dessous pour le morceau à gauche de la lame, dessus pour
+     celui de droite. Le bout de départ et le bout d'arrivée d'une même plinthe ne tombent donc pas toujours du même
+     côté : l'arrondi du haut de la plinthe passe alors côté vous ou côté guide (plinthe retournée bout pour bout).
+     Repère : sur le mur, face au décor, la pose avance de droite à gauche (bout de départ à droite) ; à plat décor
+     dessus, arrondi vers soi, le bout de départ est donc à gauche. */
   const cutOf = (e) => {
     if (e.k === 'onglet') return { bevel: e.saw, long: e.inner ? 'dos' : 'decor' };
     if (e.k === 'retour') return { bevel: 45, long: 'decor', retour: true };
     if (e.k === 'raccord' && e.biais) return { bevel: 45, long: e.after ? 'dos' : 'decor' };
     return { bevel: 0, long: null };
   };
+  /* comment poser la plinthe pour couper ce bout (end 0 = départ, 1 = arrivée) */
+  const sawPose = (e, end) => {
+    const c = cutOf(e), dir = c.bevel ? (c.long === 'dos' ? 1 : -1) : end === 1 ? 1 : -1;
+    const near = (end === 1 ? dir : -dir) === 1;
+    return { c, dir, near, side: dir === 1 ? 'gauche' : 'droite', txt: `plinthe à ${dir === 1 ? 'gauche' : 'droite'} de la lame, arrondi ${near ? 'vers vous' : 'contre le guide'}` };
+  };
+  K.sawPose = sawPose;
   let evId = 0;
   function endView(e, side) {
-    const c = cutOf(e), id = 'plh' + ++evId, W = 170, H = 104, T = 22, D = 58, kz = [0.42, -0.36], L0 = 112;
-    const off = c.bevel ? T * Math.tan((c.bevel * Math.PI) / 180) : 0;
-    const xb = c.long === 'decor' ? L0 - off : L0, xt = c.long === 'dos' ? xb - off : c.long === 'decor' ? xb + off : xb;
-    const O = [12, 80], P = (x, y, z) => [O[0] + x + kz[0] * z, O[1] - y + kz[1] * z], p = (x, y, z) => P(x, y, z).map((v) => v.toFixed(1)).join(',');
-    const poly = (pts, fill) => `<polygon points="${pts.join(' ')}" fill="${fill}" stroke="#222" stroke-width="1" stroke-linejoin="round"/>`;
+    const end = side === 'left' ? 0 : 1, pose = sawPose(e, end), c = pose.c, dir = pose.dir, near = pose.near, id = 'plh' + ++evId;
+    const W = 200, H = 118, T = 14, D = 60, r = 6, Lp = 104, tb = c.bevel ? Math.tan((c.bevel * Math.PI) / 180) : 0;
+    const kx = 0.36 * dir, kz = 0.62, xc = dir === 1 ? 136 : 64, ox = dir === 1 ? 8 : 22, oy = 86;
+    const P = (x, y, z) => [ox + x + kx * z, oy - y - kz * z], p = (x, y, z) => P(x, y, z).map((v) => v.toFixed(1)).join(',');
+    const cx = (y) => xc - y * tb, far = xc - dir * Lp; /* plan de coupe : x = xc − y·tan(inclinaison), lame penchée à gauche */
+    const poly = (pts, fill, st = 'stroke="#222" stroke-width="1"') => `<polygon points="${pts.join(' ')}" fill="${fill}" ${st} stroke-linejoin="round"/>`;
     const ln = (a, b, st) => `<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" ${st}/>`;
-    let g = `<defs><pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fbe3dc"/><line x1="0" y1="0" x2="0" y2="4" stroke="#e2401c" stroke-width="1.4"/></pattern></defs>`;
-    g += poly([p(xb, 0, 0), p(xt, T, 0), p(xt, T, D), p(xb, 0, D)], `url(#${id})`); /* face coupée */
-    g += poly([p(0, 0, 0), p(xb, 0, 0), p(xt, T, 0), p(0, T, 0)], '#bdb8ae'); /* chant */
-    g += poly([p(0, T, 0), p(xt, T, 0), p(xt, T, D), p(0, T, D)], '#efeeea'); /* décor (dessus) */
-    g += ln(P(0, 0, 0), P(xb, 0, 0), 'stroke="#35322d" stroke-width="5"'); /* dos (dessous) */
-    /* la lame : le long de la coupe, et l'angle avec la verticale */
-    const a = P(xb, 0, 0), b = P(xt, T, 0), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l;
-    g += ln([a[0] - ux * 9, a[1] - uy * 9], [b[0] + ux * 11, b[1] + uy * 11], 'stroke="#e2401c" stroke-width="2.4" stroke-dasharray="5 3"');
-    if (c.bevel) { const top = [a[0], a[1] - T - 11]; g += ln(a, top, 'stroke="#222" stroke-width="1" stroke-dasharray="2 2"'); }
-    const lp = c.long === 'dos' ? a : c.long === 'decor' ? b : null;
+    /* section de la plinthe (y, z) avec l'arrondi en haut, côté vous ou côté guide */
+    const arc = (cy, cz, a0, a1) => { const o = []; for (let k = 0; k <= 6; k++) { const a = a0 + ((a1 - a0) * k) / 6; o.push([cy + r * Math.sin(a), cz + r * Math.cos(a)]); } return o; };
+    const sec = near ? [[0, 0], [0, D], [T, D], [T, r], ...arc(T - r, r, 0, -Math.PI / 2).slice(1, -1), [T - r, 0]]
+      : [[0, 0], [0, D], [T - r, D], ...arc(T - r, D - r, Math.PI / 2, 0).slice(1, -1), [T, D - r], [T, 0]];
+    let g = `<defs><pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fbe3dc"/><line x1="0" y1="0" x2="0" y2="4" stroke="#e2401c" stroke-width="1.4"/></pattern>
+      <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f5f2"/><stop offset="1" stop-color="#9d978b"/></linearGradient></defs>`;
+    /* table et guide (derrière la plinthe) */
+    g += poly([p(-40, 0, -8), p(240, 0, -8), p(240, 0, D), p(-40, 0, D)], '#f4f2ee', 'stroke="none"');
+    g += poly([p(-40, 0, D), p(240, 0, D), p(240, T + 16, D), p(-40, T + 16, D)], '#a9a499', 'stroke="#6b675f" stroke-width="1"');
+    const gl = P(dir === 1 ? -6 : 176, T + 4, D); g += `<text x="${gl[0].toFixed(1)}" y="${gl[1].toFixed(1)}" font-size="9" fill="#fff" text-anchor="middle">guide</text>`;
+    /* décor (dessus) : la partie plate, puis la bande de l'arrondi */
+    const z0 = near ? r : 0, z1 = near ? D : D - r;
+    g += poly([p(far, T, z0), p(cx(T), T, z0), p(cx(T), T, z1), p(far, T, z1)], '#efeeea');
+    if (near) g += poly([p(far, T - r, 0), p(cx(T - r), T - r, 0), p(cx(T), T, r), p(far, T, r)], `url(#${id}r)`, 'stroke="#222" stroke-width="0.8"');
+    else g += poly([p(far, T, D - r), p(cx(T), T, D - r), p(cx(T - r), T - r, D), p(far, T - r, D)], `url(#${id}r)`, 'stroke="#222" stroke-width="0.8"');
+    /* l'arrondi, souligné en vert sur toute la longueur */
+    const ra = near ? [T - r * 0.3, r * 0.3] : [T - r * 0.3, D - r * 0.3];
+    g += ln(P(far, ra[0], ra[1]), P(cx(ra[0]), ra[0], ra[1]), 'stroke="#2f6f3e" stroke-width="3" stroke-opacity=".6" stroke-linecap="round"');
+    /* chant côté vous */
+    const yTop = near ? T - r : T;
+    g += poly([p(far, 0, 0), p(cx(0), 0, 0), p(cx(yTop), yTop, 0), p(far, yTop, 0)], '#d4d0c7');
+    /* bout coupé : la section hachurée, sur le plan de la lame */
+    g += poly(sec.map(([y, z]) => p(cx(y), y, z)), `url(#${id})`);
+    /* dos (dessous, sur la table) */
+    g += ln(P(far, 0, 0), P(cx(0), 0, 0), 'stroke="#35322d" stroke-width="4"');
+    /* la lame, penchée vers la gauche, et la verticale pour l'angle */
+    const a = P(cx(-7), -7, 0), b = P(cx(T + 28), T + 28, 0);
+    g += ln(a, b, 'stroke="#e2401c" stroke-width="2.4" stroke-dasharray="5 3"');
+    if (c.bevel) { const q0 = P(xc, 0, 0); g += ln(q0, [q0[0], q0[1] - T - 28], 'stroke="#222" stroke-width="1" stroke-dasharray="2 2"'); }
+    g += `<text x="${(a[0] + (dir === 1 ? 4 : -4)).toFixed(1)}" y="${(a[1] + 6).toFixed(1)}" font-size="9" font-weight="600" fill="#e2401c" text-anchor="${dir === 1 ? 'start' : 'end'}">lame${c.bevel ? ' ' + String(c.bevel).replace('.', ',') + '°' : ''}</text>`;
+    /* pointe longue */
+    const lp = c.long === 'dos' ? P(cx(0), 0, 0) : c.long === 'decor' ? P(cx(T), T, near ? r : 0) : null;
     if (lp) g += `<circle cx="${lp[0].toFixed(1)}" cy="${lp[1].toFixed(1)}" r="3.6" fill="#e2401c" stroke="#fff" stroke-width="1.2"/>`;
-    const shape = side === 'left' ? `<g transform="translate(${W},0) scale(-1,1)">${g}</g>` : g;
-    const X = (x) => (side === 'left' ? W - x : x);
-    const labs = `<text x="${X(46)}" y="${O[1] + 16}" font-size="10" fill="#35322d" text-anchor="middle">dos</text><text x="${X(58)}" y="${O[1] - T - 8}" font-size="10" fill="#6b675f" text-anchor="middle">décor</text>`;
-    const title = side === 'left' ? 'Bout de départ' : 'Bout d\'arrivée';
+    /* repères : arrondi, décor, dos, et votre place */
+    const ar = near ? P(far + dir * 22, T - r / 2, r / 2) : P(far + dir * 22, T - r / 2, D - r / 2);
+    const at = near ? [ar[0], oy + 18] : [ar[0], ar[1] - 16];
+    g += ln(ar, at, 'stroke="#2f6f3e" stroke-width="1"') + `<circle cx="${ar[0].toFixed(1)}" cy="${ar[1].toFixed(1)}" r="2" fill="#2f6f3e"/>`;
+    g += `<text x="${at[0].toFixed(1)}" y="${(near ? at[1] + 10 : at[1] - 2).toFixed(1)}" font-size="10" font-weight="600" fill="#2f6f3e" text-anchor="middle">arrondi</text>`;
+    const dl = P((far + cx(T)) / 2, T, D / 2); g += `<text x="${dl[0].toFixed(1)}" y="${(dl[1] + 3).toFixed(1)}" font-size="10" fill="#6b675f" text-anchor="middle">décor</text>`;
+    const ol = P(far + dir * 66, 0, 0); g += `<text x="${ol[0].toFixed(1)}" y="${(ol[1] + 12).toFixed(1)}" font-size="9" fill="#35322d" text-anchor="middle">dos dessous</text>`;
+    g += `<text x="${dir === 1 ? 150 : 50}" y="${H - 2}" font-size="9" fill="#6b675f" text-anchor="middle">▲ vous</text>`;
+    const title = end === 0 ? 'Bout de départ' : 'Bout d\'arrivée';
     const set = c.bevel ? `Lame inclinée <b>${String(c.bevel).replace('.', ',')}°</b>, plateau 0° · pointe longue <b>${c.long === 'dos' ? 'dessous (dos)' : 'dessus (décor)'}</b>${c.retour ? ' + petit retour' : ''}` : '<b>Coupe droite</b> : lame et plateau à 0°';
-    return `<figure class="plev"><figcaption><b>${title}</b></figcaption><svg viewBox="0 0 ${W} ${H}" width="100%">${shape}${labs}</svg><p>${set}</p></figure>`;
+    return `<figure class="plev"><figcaption><b>${title}</b> · <span style="color:#2f6f3e">arrondi ${near ? 'vers vous' : 'contre le guide'}</span></figcaption><svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg><p>${set} · plinthe à <b>${pose.side}</b> de la lame</p></figure>`;
   }
   K.cutOf = cutOf; K.endView = endView;
-  K.endViews = (pc) => `<div class="plevs">${endView(pc.e0, 'left')}${endView(pc.e1, 'right')}</div><p class="hint2" style="margin-top:2px">Plinthe à plat sur la scie, décor dessus. Point rouge : la pointe longue, celle qu'on mesure. Avec une scie qui s'incline vers la gauche, gardez la plinthe à gauche de la lame quand la pointe longue est dessous, à droite quand elle est dessus.</p>`;
+  K.endViews = (pc) => `<div class="plevs">${endView(pc.e0, 'left')}${endView(pc.e1, 'right')}</div><p class="hint2" style="margin-top:2px">Vu depuis votre place devant la scie : plinthe à plat, décor dessus, guide derrière. En vert, l'arrondi du haut de la plinthe : selon le bout, il va vers vous ou contre le guide (vous retournez la plinthe bout pour bout). Point rouge : la pointe longue, celle qu'on mesure. Scie qui s'incline vers la gauche.</p>`;
   /* ---------- panneau ---------- */
   const seg = (a, cur, opts) => `<div class="seg sm">${opts.map(([v, t]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
   const det = (k, title, body) => `<details data-pd="${k}" ${K.state.open[k] ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
@@ -9437,7 +9476,10 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
       else {
         const changed = prev && Math.abs(prev.bevel - st.bevel) > 0.01;
         banner = !prev ? `<div class="plset chg"><small>Réglez la lame</small><b>${A(st.bevel)}</b></div>` : changed ? `<div class="plset chg"><small>Changez le réglage</small><b>${A(prev.bevel)} → ${A(st.bevel)}</b></div>` : `<div class="plset same"><small>Même réglage</small><b>${A(st.bevel)}</b></div>`;
-        const where = st.bevel ? ` Pointe longue ${st.long === 'dos' ? 'dessous (dos)' : 'dessus (décor)'} : avec une scie qui s'incline à gauche, plinthe à ${st.long === 'dos' ? 'gauche' : 'droite'} de la lame.` : '';
+        /* posée comme sur le dessin : décor dessus ; l'arrondi passe côté guide quand il faut retourner la plinthe */
+        const pose = K.sawPose(e, st.end), pp = prev && prev.n === st.n ? K.sawPose(prev.end ? pc.e1 : pc.e0, prev.end) : null;
+        const flip = pp && pp.near !== pose.near ? `<b>Retournez la plinthe bout pour bout</b> (décor toujours dessus). ` : '';
+        const where = ` Décor dessus, <b>arrondi ${pose.near ? 'vers vous' : 'contre le guide'}</b>, plinthe à ${pose.side} de la lame${st.bevel ? ` : la pointe longue tombe ${st.long === 'dos' ? 'dessous (dos)' : 'dessus (décor)'}` : ''}.`;
         /* barre partagée : entamée par une plinthe déjà coupée, ou encore neuve si les autres pièces ne sont pas faites */
         const before = b ? b.items.slice(0, b.items.indexOf(pc)) : [], started = before.some((o) => (o.room.plinthDone || []).includes(o.n));
         const who = (L) => L.map((o) => (o.room === r ? '' : o.room.name + ' ') + 'n° ' + o.n).join(', ');
@@ -9450,12 +9492,12 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
         const nb = st.end === 1 ? (ri + 1 < m ? runP[ri + 1] : pc.run.closed ? runP[0] : null) : ri > 0 ? runP[ri - 1] : pc.run.closed ? runP[m - 1] : null;
         const pair = e && e.k === 'onglet' && !e.inner && nb && nb !== pc ? ` Angle sortant : présentez-la à blanc avec la n° ${nb.n} avant de fixer, les pointes doivent se rejoindre pile.` : '';
         how = st.first && !st.single ? `${take} et coupez ${endName} de la plinthe n° ${pc.n} au bout de ${what}${ch && !started ? ' (cette coupe recoupe son vieux bout)' : ''}.${where}${keep}${pair}`
-          : `Mesurez <b>${mm(pc.raw)} mm</b> pointe à pointe${st.single ? ' depuis le bout d\'usine de la barre' : ' depuis la première coupe'}, puis coupez ${endName}.${where}${pair}${st.last ? ` Écrivez « ${pc.n} » au dos.` : ''}`;
+          : `${flip}Mesurez <b>${mm(pc.raw)} mm</b> pointe à pointe${st.single ? ' depuis le bout d\'usine de la barre' : ' depuis la première coupe'}, puis coupez ${endName}.${where}${pair}${st.last ? ` Écrivez « ${pc.n} » au dos.` : ''}`;
       }
       body = `<h3>Plinthe n° ${pc.n} · ${st.none ? 'barre entière' : st.end === 0 ? 'bout de départ' : 'bout d\'arrivée'}</h3>
         <p class="lead">${mm(pc.raw)} mm pointe à pointe · ${b ? (b.chute ? 'chute ' : 'barre ') + b.tag : 'barre ?'}${isDone ? ' · déjà coupée' : ''}</p>
-        ${banner}<p style="margin:6px 0">${how}</p>
-        ${st.none ? '' : `<div class="plev1">${K.endView(e, st.end === 0 ? 'left' : 'right')}</div>`}
+        ${banner}${st.none ? '' : `<div class="plev1">${K.endView(e, st.end === 0 ? 'left' : 'right')}</div>`}
+        <p style="margin:6px 0">${how}</p>
         ${nextCuts.length ? `<p class="plnext">Ensuite : ${nextCuts.map((s) => `<span>${A(s.bevel).replace(' inclinée', '')}<small>n° ${s.n}</small></span>`).join('')}</p>` : ''}`;
       nav = `<button class="btn ghost" data-w="prev">‹</button><button class="btn red" data-w="cut">${st.last ? (st.none ? 'Suivante ›' : 'Coupée, plinthe suivante ›') : 'Coupé, bout suivant ›'}</button>`;
     } else if (st.t === 'cut') {
