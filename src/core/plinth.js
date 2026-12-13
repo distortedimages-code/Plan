@@ -2,7 +2,7 @@
    plan de débit des barres (moins de barres possible, chutes regroupées). Longueurs en mm. */
 (function () {
   const PL = (globalThis.PL = globalThis.PL || {}), G = PL.geom;
-  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, doorEnd: 'droit', freeEnd: 'droit', scope: 'etage', show3d: true };
+  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, doorEnd: 'droit', freeEnd: 'droit', scope: 'piece', show3d: true };
   const inAny = (p, polys) => polys.some((Q) => G.pointInPoly(p, Q));
   const cot = (a) => Math.cos(a) / Math.sin(a);
   const deg = (r) => (r * 180) / Math.PI;
@@ -213,24 +213,40 @@
 
   /* ---------- plan de débit : moins de barres possible, puis chutes les plus longues (réutilisables) ---------- */
   function rng(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); }
-  function pack(items, P) {
-    const L = P.L, k = P.kerf || 0, need = (it) => (it.raw >= L - 0.5 ? L : Math.min(L, it.raw + k));
+  /* stock : chutes réutilisables [{id, len}] — utilisées d'abord ; leur bout déjà coupé est recoupé (on retire une épaisseur) */
+  const needIn = (it, b, P) => (!b.chute && it.raw >= P.L - 0.5 ? P.L : Math.min(P.L, it.raw + (P.kerf || 0)));
+  const chuteRoom = (c, P) => Math.max(0, (+c.len || 0) - P.t);
+  function pack(items, P, stock) {
+    const L = P.L, need = (it) => needIn(it, {}, P), st = (stock || []).filter((c) => chuteRoom(c, P) > 0);
     if (!items.length) return [];
-    let best = null, bestScore = Infinity; const rnd = rng(7919 + items.length);
+    let best = null, bestScore = Infinity; const rnd = rng(7919 + items.length + 31 * st.length);
     for (let a = 0; a < 120; a++) {
       const ord = items.map((it) => ({ it, w: need(it) * (a ? 1 + (rnd() - 0.5) * 0.35 : 1) })).sort((x, y) => y.w - x.w).map((x) => x.it);
-      const bins = [];
+      const bins = st.map((c) => ({ items: [], left: chuteRoom(c, P), chute: c }));
+      let fresh = 0;
       for (const it of ord) {
-        const nd = need(it); let bi = -1, br = Infinity;
-        for (let i = 0; i < bins.length; i++) { const r = bins[i].left - nd; if (r > -0.01 && r < br) { br = r; bi = i; } }
-        if (bi < 0) { bins.push({ items: [], left: L }); bi = bins.length - 1; }
-        bins[bi].items.push(it); bins[bi].left -= nd;
+        let bi = -1, br = Infinity;
+        for (let i = 0; i < bins.length; i++) { const r = bins[i].left - needIn(it, bins[i], P); if (r > -0.01 && r < br) { br = r; bi = i; } }
+        if (bi < 0) { bins.push({ items: [], left: L }); bi = bins.length - 1; fresh++; }
+        bins[bi].left -= needIn(it, bins[bi], P); bins[bi].items.push(it);
       }
-      const score = bins.length * 1e12 - bins.reduce((s, b) => s + b.left * b.left, 0);
+      const score = fresh * 1e12 - bins.reduce((s, b) => s + b.left * b.left, 0);
       if (score < bestScore) { bestScore = score; best = bins; }
     }
+    best = best.filter((b) => b.items.length);
     for (const b of best) { b.items.sort((x, y) => y.raw - x.raw); b.left = Math.max(0, b.left); }
     return best;
+  }
+  /* même découpe qu'au moment où l'on a commencé à couper la pièce (plan figé) */
+  function rebuild(plan, items, P, chutes) {
+    const byN = new Map(items.map((it) => [it.n, it])), out = [];
+    for (const pb of plan) {
+      const c = pb.c ? chutes.find((z) => z.id === pb.c) : null; if (pb.c && !c) return null;
+      const its = pb.n.map((n) => byN.get(n)); if (its.some((it) => !it)) return null;
+      const b = { items: its, chute: c || undefined }; b.left = (c ? chuteRoom(c, P) : P.L) - its.reduce((s, it) => s + needIn(it, b, P), 0);
+      if (b.left < -0.5) return null; b.left = Math.max(0, b.left); out.push(b);
+    }
+    return out.reduce((s, b) => s + b.items.length, 0) === items.length ? out : null;
   }
 
   /* textes des coupes */
@@ -245,5 +261,5 @@
     return BOUT[e.type] || 'coupe droite';
   }
 
-  PL.plinth = { DEFAULTS, trace, runs, room, split, pack, endText, cornerEnds, ptKey };
+  PL.plinth = { DEFAULTS, trace, runs, room, split, pack, rebuild, endText, cornerEnds, ptKey };
 })();
