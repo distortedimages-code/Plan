@@ -49,7 +49,9 @@
         if (fl === fr) { if (!fl && (inAny(pl, holes) || inAny(pr, holes))) { mark(a, 'escalier'); mark(b, 'escalier'); } continue; }
         const other = fl ? pr : pl;
         if (inAny(other, holes)) { mark(a, 'escalier'); mark(b, 'escalier'); continue; }
-        if (!inRoom(other) && inAny(other, nbrs)) { mark(a, 'ouvert'); mark(b, 'ouvert'); continue; }
+        /* contre une autre pièce sans épaisseur de mur : pièce ouverte (pas de plinthe)… sauf s'il y a une porte
+           dans ce mur — alors c'est une cloison dessinée sans épaisseur, et la plinthe la longe */
+        if (!inRoom(other) && inAny(other, nbrs) && !(c.src === 'mur' && ops.some((o) => o.wall === c.wall && o.kind === 'porte'))) { mark(a, 'ouvert'); mark(b, 'ouvert'); continue; }
         if (covers.length && inAny(G.add(m, G.mul(fl ? n : G.mul(n, -1), 35)), covers)) { mark(a, 'meuble'); mark(b, 'meuble'); continue; }
         segs.push(fl ? { a, b, src: c.src, wall: c.wall, obs: c.obs } : { a: b, b: a, src: c.src, wall: c.wall, obs: c.obs });
       }
@@ -67,6 +69,8 @@
   }
 
   /* ---------- tronçons enchaînés : suites de murs entre deux bouts (porte, escalier…) ou en boucle ---------- */
+  const sameRun = (x, y) => x.src === y.src || x.src === 'retour' || y.src === 'retour';
+  const adopt = (t, s) => { if (t.src === 'retour' && s.src !== 'retour') { t.src = s.src; t.wall = s.wall; t.obs = s.obs; } };
   function runs(ctx, P) {
     const { segs, marks } = trace(ctx, P);
     const used = segs.map(() => false), N = segs.length;
@@ -82,16 +86,20 @@
       let tr = [];
       for (const s of ch.segs) {
         const last = tr[tr.length - 1], ds = G.norm(G.sub(s.b, s.a));
-        if (last && G.dist(last.b, s.a) < 3 && Math.abs(turn(last.d, ds)) < 0.01 && last.src === s.src) { last.b = s.b; continue; }
+        /* dans le prolongement : un seul morceau (un retour d'embrasure aligné sur le mur le prolonge) */
+        if (last && G.dist(last.b, s.a) < 3 && Math.abs(turn(last.d, ds)) < 0.01 && sameRun(last, s)) { last.b = s.b; adopt(last, s); continue; }
         tr.push({ a: s.a, b: s.b, d: ds, src: s.src, wall: s.wall, obs: s.obs });
       }
-      if (ch.closed && tr.length > 1) { const f = tr[0], l = tr[tr.length - 1]; if (Math.abs(turn(l.d, f.d)) < 0.01 && l.src === f.src) { f.a = l.a; tr.pop(); } }
+      if (ch.closed && tr.length > 1) { const f = tr[0], l = tr[tr.length - 1]; if (Math.abs(turn(l.d, f.d)) < 0.01 && sameRun(l, f)) { f.a = l.a; adopt(f, l); tr.pop(); } }
       tr.forEach((t) => { t.len = G.dist(t.a, t.b); t.d = G.norm(G.sub(t.b, t.a)); t.n = G.perp(t.d); t.key = key(t); });
       let closed = ch.closed && tr.length > 1;
       if (!closed) { while (tr.length > 1 && tr[0].len < 15) tr.shift(); while (tr.length > 1 && tr[tr.length - 1].len < 15) tr.pop(); }
       if (!tr.length || tr.reduce((s, t) => s + t.len, 0) < 100) continue;
       /* tronçons écartés à la main (derrière un meuble…) : la suite est coupée là */
       let startT = closed ? null : endType(tr[0].a), endT = closed ? null : endType(tr[tr.length - 1].b);
+      /* bout libre (escalier, pièce ouverte…) précédé d'un bout de mur de quelques centimètres : la plinthe s'arrête à l'angle */
+      const loose = ['escalier', 'ouvert', 'libre', 'meuble'];
+      if (!closed) { while (tr.length > 1 && loose.includes(startT) && tr[0].len < 60) tr.shift(); while (tr.length > 1 && loose.includes(endT) && tr[tr.length - 1].len < 60) tr.pop(); }
       if (tr.some((t) => off.has(t.key))) {
         if (closed) { const k = tr.findIndex((t) => off.has(t.key)); tr = tr.slice(k).concat(tr.slice(0, k)); closed = false; startT = 'exclu'; endT = 'exclu'; }
         let cur = [], st = startT;
@@ -176,6 +184,8 @@
       const wallAng = (k) => { const ov = angOv[rel(T[k].b)]; return ov > 0 && ov < 360 ? (ov * Math.PI) / 180 : plan(k); };
       /* angle entre les deux plinthes : celui des murs, corrigé de l'inclinaison des plinthes calées en biais */
       const corner = (k) => wallAng(k) + T[k].r1 - T[(k + 1) % m].r0;
+      /* deux murs dans le prolongement (mur et poteau alignés…) : simple raccord droit, pas un angle */
+      const flat = (k) => Math.abs(plan(k) - Math.PI) < 0.009 && !(angOv[rel(T[k].b)] > 0);
       T.forEach((tr, k) => {
         const len = tr.lenM || tr.len; tr.sc = tr.len / len;
         /* bout : coupe droite, ou retour d'onglet (aux chambranles, aux bouts visibles) : la face va jusqu'au bout,
@@ -183,12 +193,15 @@
         const bout = (type) => ((type === 'porte' && P.doorEnd === 'retour') || ((type === 'escalier' || type === 'libre') && P.freeEnd === 'retour')
           ? { shift: P.t, k0: 1, k1: 1, delta: -P.t, e: { k: 'retour', type } } : { shift: 0, delta: 0, e: { k: 'bout', type } });
         let s0, s1;
-        if (k > 0 || run.closed) { const al = corner((k - 1 + m) % m); s0 = cornerEnds(al, P).start; tr.a0 = al; const pv = T[(k - 1 + m) % m]; if (pv.f1 || tr.f0) s0.shift += shimShift(pv, tr).startB; } else s0 = bout(run.start);
-        if (k < m - 1 || run.closed) { const al = corner(k); s1 = cornerEnds(al, P).end; tr.a1 = al; if (al < Math.PI - 1e-3) nIn++; else nOut++; const nx = T[(k + 1) % m]; if (nx.f0 || tr.f1) s1.shift += shimShift(tr, nx).endA; } else s1 = bout(run.end);
+        if ((k > 0 || run.closed) && flat((k - 1 + m) % m)) { s0 = { shift: 0, delta: 0, e: { k: 'raccord', biais: false, after: true } }; tr.a0 = Math.PI; }
+        else if (k > 0 || run.closed) { const al = corner((k - 1 + m) % m); s0 = cornerEnds(al, P).start; tr.a0 = al; const pv = T[(k - 1 + m) % m]; if (pv.f1 || tr.f0) s0.shift += shimShift(pv, tr).startB; } else s0 = bout(run.start);
+        if ((k < m - 1 || run.closed) && flat(k)) { s1 = { shift: 0, delta: 0, e: { k: 'raccord', biais: false } }; tr.a1 = Math.PI; }
+        else if (k < m - 1 || run.closed) { const al = corner(k); s1 = cornerEnds(al, P).end; tr.a1 = al; if (al < Math.PI - 1e-3) nIn++; else nOut++; const nx = T[(k + 1) % m]; if (nx.f0 || tr.f1) s1.shift += shimShift(tr, nx).endA; } else s1 = bout(run.end);
         tr.pieces = split(len, s0, s1, P).map((pc) => Object.assign(pc, { tr, run }));
         total += len; pieces.push(...tr.pieces);
       });
       for (let k = 0; k < (run.closed ? m : m - 1); k++) {
+        if (flat(k)) continue;
         const ck = rel(T[k].b), pl = deg(plan(k)), al = deg(wallAng(k)), cut = deg(corner(k));
         cornerList.push({ key: ck, p: T[k].b, A: T[k], B: T[(k + 1) % m], plan: pl, alpha: al, cut, measured: angOv[ck] > 0, inner: pl < 180 - 0.05 });
       }

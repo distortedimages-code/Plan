@@ -237,7 +237,7 @@
     const scopeTxt = { piece: 'chutes gardées dans chaque pièce', etage: 'chutes partagées sur tout l\'étage', maison: 'chutes partagées dans toute la maison' }[D.scope];
     const sr = !sel && S.sel && S.sel.id ? App.byId(S.sel.id) : null, selRoom = sr && sr.kind === 'piece' ? sr : null;
     let h = `<div class="seg"><button data-a="pl-view" data-v="parquet">Parquet</button><button data-a="pl-view" data-v="plinthes" aria-pressed="true">Plinthes</button></div>${sel ? pieceCard(sel, D) : selRoom ? roomCard(selRoom, D.rooms.find((y) => y.r === selRoom), D) : ''}
-      <h2>Plinthes · ${esc(D.scope === 'maison' ? 'maison' : f.name)}</h2>
+      <h2>Plinthes · ${esc(D.scope === 'maison' ? 'toute la maison' : f.name)}</h2>
       <p class="lead">${esc(P.name)} — ${P.t} × ${P.h} × ${P.L} mm${P.perBox ? ', cartons de ' + P.perBox : ''}</p>
       <div class="kpis"><div><b>${fmt(T.ml, 1)}</b><span>m de plinthe</span></div><div><b>${T.bars}</b><span>barres de ${fmt(P.L / 1000, 2)} m</span></div><div><b>${T.boxes}</b><span>carton${T.boxes > 1 ? 's' : ''} de ${P.perBox}</span></div></div>
       <p>${T.pieces} morceaux, ${T.cin} angles rentrants, ${T.cout} sortants, ${T.miters} coupes d'onglet${T.returns ? `, ${T.returns} retours d'onglet (petits morceaux de ${P.t} mm à couper dans les chutes)` : ''}. Chutes : ${fmt(T.left / 1000, 1)} m (${T.bars ? Math.round((100 * T.left) / (T.bars * P.L)) : 0} %)${T.keep.length ? `, dont ${T.keep.length} de plus de ${fmt(P.minOff / 10)} cm à garder` : ''} — ${scopeTxt}.</p>
@@ -483,7 +483,7 @@
   const W = (K.wz = { id: null, mode: 'releve', i: 0, stack: [] });
   const data = () => { const D = K.data(); return { D, x: D.rooms.find((y) => y.r.id === W.id) }; };
   const nums = (tr) => { const a = tr.pieces[0].n, b = tr.pieces[tr.pieces.length - 1].n; return a === b ? 'n° ' + a : 'n° ' + a + '–' + b; };
-  const relSteps = (x) => { const out = [{ t: 'intro' }]; for (const run of x.res.runs) for (const tr of run.tr) { out.push({ t: 'len', key: tr.mkey }); const c = x.res.cornerList.find((y) => y.A === tr); if (c) out.push({ t: 'ang', key: c.key }); } out.push({ t: 'finrel' }); return out; };
+  const relSteps = (x) => { const out = [{ t: 'intro' }]; for (const run of x.res.runs) for (const tr of run.tr) { out.push({ t: 'len', key: tr.mkey }); const c = x.res.cornerList.find((y) => y.A === tr); if (c && Math.abs(c.plan - 180) > 0.5) out.push({ t: 'ang', key: c.key }); } out.push({ t: 'finrel' }); return out; };
   const cutOrder = (x) => x.res.pieces.slice().sort((a, b) => (a.bar ? a.bar.no : 0) - (b.bar ? b.bar.no : 0) || (a.bar ? a.bar.items.indexOf(a) - a.bar.items.indexOf(b) : 0) || a.n - b.n);
   /* séquence des coupes de la pièce : barre par barre, un bout après l'autre. Dans une barre, on enchaîne
      les plinthes et on choisit le bout à couper en premier pour garder le réglage de la lame le plus longtemps possible. */
@@ -558,7 +558,7 @@
     } else if (st.t === 'len') {
       const tr = x.res.walls.find((t) => t.mkey === st.key); if (!tr) { W.i++; return render(focus); }
       const from = { porte: 'du chambranle', baie: 'de la menuiserie', passage: 'du milieu du passage', escalier: 'du bord de l\'escalier', meuble: 'du meuble', exclu: 'de la fin de la plinthe' };
-      const run = tr.pieces[0].run, k = run.tr.indexOf(tr), a0 = k > 0 || run.closed ? (tr.a0 < Math.PI ? 'de l\'angle' : 'de l\'arête du coin') : from[run.start] || 'du bout', a1 = k < run.tr.length - 1 || run.closed ? (tr.a1 < Math.PI ? 'à l\'angle' : 'à l\'arête du coin') : (from[run.end] || 'du bout').replace(/^du /, 'au ').replace(/^de la /, 'à la ').replace(/^de l'/, 'à l\'');
+      const run = tr.pieces[0].run, k = run.tr.indexOf(tr), a0 = k > 0 || run.closed ? (Math.abs(tr.a0 - Math.PI) < 0.01 ? 'de la jonction' : tr.a0 < Math.PI ? 'de l\'angle' : 'de l\'arête du coin') : from[run.start] || 'du bout', a1 = k < run.tr.length - 1 || run.closed ? (Math.abs(tr.a1 - Math.PI) < 0.01 ? 'à la jonction' : tr.a1 < Math.PI ? 'à l\'angle' : 'à l\'arête du coin') : (from[run.end] || 'du bout').replace(/^du /, 'au ').replace(/^de la /, 'à la ').replace(/^de l'/, 'à l\'');
       if (W.stackKey !== st.key) { W.stack = []; W.stackKey = st.key; }
       const cur = tr.shim || 0, keepV = W.keep && W.keep.key === st.key ? W.keep.v : null;
       const cA = x.res.cornerList.find((y) => y.B === tr), cB = x.res.cornerList.find((y) => y.A === tr), saw = (c) => fmt(Math.round(Math.abs(90 - (c.inner ? c.cut : 360 - c.cut) / 2) * 10) / 10, 1);
@@ -583,7 +583,7 @@
       curPrev = (val) => (val >= 30 && val < 180 ? `Coupe : <b>onglet ${fmt(Math.round(Math.abs(90 - val / 2) * 10) / 10, 1)}°</b> sur les deux plinthes.` : 'Entre 30 et 179,9°.');
       nav = `<button class="btn ghost" data-w="prev">‹</button><button class="btn ghost" data-w="skip">Passer</button><button class="btn red" data-w="ok">Valider ›</button>`;
     } else if (st.t === 'finrel') {
-      body = `<h3>Relevé terminé</h3><p>${mdone} relevé${mdone > 1 ? 's' : ''} sur ${meas.length}${mdone < meas.length ? ' (les autres gardent la valeur du plan)' : ''}. Les coupes de ${esc(r.name)} sont recalculées : ${N} plinthes, ${fmt(x.res.total / 1000, 2)} m.</p><p>Conseil : écrivez au crayon, au dos de chaque plinthe coupée, son numéro. Vous les poserez ensuite dans l'ordre, en partant de la porte.</p>`;
+      body = `<h3>Relevé terminé</h3><p>${mdone} relevé${mdone > 1 ? 's' : ''} sur ${meas.length}${mdone < meas.length ? ' (les autres gardent la valeur du plan)' : ''}. Les coupes de ${esc(r.name)} sont recalculées : ${N} plinthes, ${fmt(x.res.total / 1000, 2)} m.</p><p>Conseil : écrivez au crayon, au dos de chaque plinthe coupée, son numéro. Vous les poserez ensuite dans l'ordre, en partant de la porte.</p>${K.data().scope !== 'piece' ? `<p class="note">Les chutes sont partagées entre les pièces ${K.data().scope === 'maison' ? 'de la maison' : 'de l\'étage'} : relevez-les toutes avant de commencer à couper, sinon la répartition des barres peut encore changer.</p>` : ''}`;
       nav = `<button class="btn ghost" data-w="prev">‹</button><button class="btn red" data-w="tocut">Voir les coupes une par une ›</button>`;
     } else if (st.t === 'cut' && W.mode === 'coupe') {
       const pc = x.res.pieces.find((p) => p.n === st.n); if (!pc) { W.i++; return render(focus); }
@@ -597,7 +597,12 @@
         const changed = prev && Math.abs(prev.bevel - st.bevel) > 0.01;
         banner = !prev ? `<div class="plset chg"><small>Réglez la lame</small><b>${A(st.bevel)}</b></div>` : changed ? `<div class="plset chg"><small>Changez le réglage</small><b>${A(prev.bevel)} → ${A(st.bevel)}</b></div>` : `<div class="plset same"><small>Même réglage</small><b>${A(st.bevel)}</b></div>`;
         const where = st.bevel ? ` Pointe longue ${st.long === 'dos' ? 'dessous (dos)' : 'dessus (décor)'} : avec une scie qui s'incline à gauche, plinthe à ${st.long === 'dos' ? 'gauche' : 'droite'} de la lame.` : '';
-        how = st.first && !st.single ? `${st.newBar ? `Prenez une barre neuve (B${b ? b.no : '?'})` : `Reprenez la barre B${b ? b.no : '?'}`} et coupez ${endName} de la plinthe n° ${pc.n} au bout de la barre.${where}`
+        /* barre partagée : entamée par une plinthe déjà coupée, ou encore neuve si les autres pièces ne sont pas faites */
+        const before = b ? b.items.slice(0, b.items.indexOf(pc)) : [], started = before.some((o) => (o.room.plinthDone || []).includes(o.n));
+        const who = (L) => L.map((o) => (o.room === r ? '' : o.room.name + ' ') + 'n° ' + o.n).join(', ');
+        const take = st.newBar || !before.length ? `Prenez une barre neuve (B${b ? b.no : '?'})` : started ? `Reprenez la barre B${b.no}, déjà entamée (${esc(who(before))})` : `Prenez une barre neuve (B${b.no})`;
+        const keep = !st.newBar && before.length && !started ? ` Gardez le reste de la barre : il servira à ${esc(who(before))}.` : '';
+        how = st.first && !st.single ? `${take} et coupez ${endName} de la plinthe n° ${pc.n} au bout de la barre.${where}${keep}`
           : `Mesurez <b>${mm(pc.raw)} mm</b> pointe à pointe${st.single ? ' depuis le bout d\'usine de la barre' : ' depuis la première coupe'}, puis coupez ${endName}.${where}${st.last ? ` Écrivez « ${pc.n} » au dos.` : ''}`;
       }
       body = `<h3>Plinthe n° ${pc.n} · ${st.none ? 'barre entière' : st.end === 0 ? 'bout de départ' : 'bout d\'arrivée'}</h3>
@@ -631,7 +636,7 @@
     const inp = o.querySelector('#plwv'); if (inp && focus) setTimeout(() => { inp.focus(); inp.select(); }, 30);
   }
   function preview() { const p = document.getElementById('plwp'), i = document.getElementById('plwv'); if (p && i && curPrev) p.innerHTML = curPrev(num(i.value)); }
-  function close() { const o = document.getElementById('plw'); if (o) { o.hidden = true; o.innerHTML = ''; } W.id = null; App.ui.refresh(); App.render(); }
+  function close() { const o = document.getElementById('plw'); if (o) { o.hidden = true; o.innerHTML = ''; } if (W.id && W.mode !== 'coupe') { W.pos = W.pos || {}; W.pos[W.id] = curStep && curStep.t === 'finrel' ? 0 : W.i; } W.id = null; App.ui.refresh(); App.render(); }
   function save(st, v) {
     const { x } = data(); if (!x) return false; const id = x.r.id;
     if (st.t === 'len') { if (!(v >= 20 && v <= 20000)) return false; W.keep = null; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) rm.plinthLen = Object.assign({}, rm.plinthLen || {}, { [st.key]: Math.round(v) }); }); return true; }
@@ -645,7 +650,7 @@
     if (k === 'tocut') { W.mode = 'coupe'; W.i = firstUncut(); return render(); }
     if (k === 'prev') { W.i--; return render(); }
     if (k === 'next' || k === 'skip') { W.i++; return render(); }
-    if (k === 'ok') { const i = document.getElementById('plwv'); if (!save(st, num(i && i.value))) { i && i.focus(); return; } W.i++; return render(); }
+    if (k === 'ok') { const i = document.getElementById('plwv'); if (!save(st, num(i && i.value))) { App.toast(st.t === 'ang' ? 'Angle entre 30 et 179,9°' : 'Longueur entre 2 cm et 20 m'); i && i.focus(); return; } W.i++; return render(); }
     if (k === 'addloc') { const xx = num((document.getElementById('plwx') || {}).value) * 10, stk = W.stack.slice(), ss = stk.reduce((a, b) => a + b, 0); const { x } = data(); const tr = x && x.res.walls.find((t) => t.mkey === st.key); const len = tr ? tr.lenM || tr.len : 0; if (!(xx >= 0 && xx <= len) || !(ss > 0)) { App.toast(ss > 0 ? `Position entre 0 et ${fmt(len / 10, 0)} cm du départ` : 'Choisissez d\'abord une cale'); return; } W.stack = []; shimEdit(null, (L) => L.push({ x: Math.round(xx), s: ss, st: stk })); return; }
     if (k === 'shimall') { const ss = W.stack.reduce((a, b) => a + b, 0); if (!ss) return; W.stack = []; shimEdit((a) => { a[st.key] = ss; }); return; }
     if (k === 'cut') { if (st.last !== false) { const id = W.id; App.mutate((Q) => { const rm = Q.shapes.find((s) => s.id === id); if (rm) { const d = new Set(rm.plinthDone || []); d.add(st.n); rm.plinthDone = [...d]; } }); } W.i++; return render(false); }
@@ -670,5 +675,6 @@
     const s = e.target.closest('[data-ws]'); if (s) { const i = document.getElementById('plwv'); const v = (num(i.value) || 0) + +s.dataset.ws; i.value = curStep.t === 'ang' ? deg(Math.max(30, Math.min(179.9, Math.round(v * 10) / 10))) : String(Math.max(20, Math.round(v))); preview(); return; }
     const b = e.target.closest('[data-w]'); if (b) act(b.dataset.w, b.dataset.v);
   }
-  K.wizard = (id, mode = 'releve') => { W.id = id; W.mode = mode; W.i = mode === 'coupe' ? firstUncut() : 0; render(mode !== 'coupe'); };
+  /* rouvert sur la même pièce : on reprend le relevé là où on l'avait laissé */
+  K.wizard = (id, mode = 'releve') => { W.id = id; W.mode = mode; W.i = mode === 'coupe' ? firstUncut() : (W.pos && W.pos[id]) || 0; render(mode !== 'coupe'); };
 })();
