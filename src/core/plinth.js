@@ -2,7 +2,7 @@
    plan de débit des barres (moins de barres possible, chutes regroupées). Longueurs en mm. */
 (function () {
   const PL = (globalThis.PL = globalThis.PL || {}), G = PL.geom;
-  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, doorEnd: 'droit', freeEnd: 'droit', scope: 'piece', show3d: true };
+  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, trim: 10, chamb: 0, doorEnd: 'droit', freeEnd: 'droit', scope: 'piece', show3d: true };
   const inAny = (p, polys) => polys.some((Q) => G.pointInPoly(p, Q));
   const cot = (a) => Math.cos(a) / Math.sin(a);
   const deg = (r) => (r * 180) / Math.PI;
@@ -126,14 +126,19 @@
     const dlt = t * cot(alpha / 2), e = { k: 'onglet', inner, saw, alpha: Math.round(deg(alpha) * 10) / 10 };
     return { end: { shift: 0, delta: dlt, e }, start: { shift: 0, delta: dlt, e } };
   }
+  /* bout qui se coupe (pas un bout d'usine possible) */
+  const isCut = (e) => !!e && ((e.k === 'onglet' && (e.saw || 0) > 0.05) || e.k === 'retour' || (e.k === 'raccord' && e.biais));
   function split(len, s0, s1, P) {
-    const L = P.L, je = P.joint === 'biais' ? P.t : 0, out = [];
+    const L = P.L, je = P.joint === 'biais' ? P.t : 0, out = [], jEnd = { k: 'raccord', biais: !!je };
+    /* coupée aux deux bouts, une plinthe ne peut pas faire toute la barre : on garde une marge pour recouper */
+    const Lmax = (a, b, m = P.trim || 0) => L - (isCut(a) && isCut(b) ? m : 0);
     let x0 = s0.shift, fs = s0.delta, e0 = s0.e, k0 = s0.k0 || 0;
     const xE = len - s1.shift, fE = -s1.delta;
     for (let guard = 0; guard < 60; guard++) {
       const raw = Math.max(xE, xE + fE) - Math.min(x0, x0 + fs);
-      if (raw <= L + 0.01) { out.push({ x0, x1: xE, fs, fe: fE, e0, e1: s1.e, k0, k1: s1.k1 || 0 }); break; }
-      let xj = L + Math.min(x0, x0 + fs) - je;
+      /* le dernier morceau passe s'il laisse au moins 4 mm ; là où l'on choisit le raccord, on garde la marge entière */
+      if (raw <= Lmax(e0, s1.e, Math.min(4, P.trim || 0)) + 0.01) { out.push({ x0, x1: xE, fs, fe: fE, e0, e1: s1.e, k0, k1: s1.k1 || 0 }); break; }
+      let xj = Lmax(e0, jEnd) + Math.min(x0, x0 + fs) - je;
       if (xE - xj < P.minPiece && xE - P.minPiece > x0 + 50) xj = xE - P.minPiece;
       out.push({ x0, x1: xj, fs, fe: je, e0, e1: { k: 'raccord', biais: !!je }, k0 });
       x0 = xj; fs = je; e0 = { k: 'raccord', biais: !!je, after: true }; k0 = 0;

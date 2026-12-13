@@ -1363,7 +1363,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
    plan de débit des barres (moins de barres possible, chutes regroupées). Longueurs en mm. */
 (function () {
   const PL = (globalThis.PL = globalThis.PL || {}), G = PL.geom;
-  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, chamb: 0, doorEnd: 'droit', freeEnd: 'droit', scope: 'piece', show3d: true };
+  const DEFAULTS = { name: 'Plinthe MDF blanc', L: 2200, h: 58, t: 12, perBox: 5, inner: 'onglet', joint: 'biais', kerf: 3, minPiece: 250, minOff: 300, trim: 10, chamb: 0, doorEnd: 'droit', freeEnd: 'droit', scope: 'piece', show3d: true };
   const inAny = (p, polys) => polys.some((Q) => G.pointInPoly(p, Q));
   const cot = (a) => Math.cos(a) / Math.sin(a);
   const deg = (r) => (r * 180) / Math.PI;
@@ -1487,14 +1487,19 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
     const dlt = t * cot(alpha / 2), e = { k: 'onglet', inner, saw, alpha: Math.round(deg(alpha) * 10) / 10 };
     return { end: { shift: 0, delta: dlt, e }, start: { shift: 0, delta: dlt, e } };
   }
+  /* bout qui se coupe (pas un bout d'usine possible) */
+  const isCut = (e) => !!e && ((e.k === 'onglet' && (e.saw || 0) > 0.05) || e.k === 'retour' || (e.k === 'raccord' && e.biais));
   function split(len, s0, s1, P) {
-    const L = P.L, je = P.joint === 'biais' ? P.t : 0, out = [];
+    const L = P.L, je = P.joint === 'biais' ? P.t : 0, out = [], jEnd = { k: 'raccord', biais: !!je };
+    /* coupée aux deux bouts, une plinthe ne peut pas faire toute la barre : on garde une marge pour recouper */
+    const Lmax = (a, b, m = P.trim || 0) => L - (isCut(a) && isCut(b) ? m : 0);
     let x0 = s0.shift, fs = s0.delta, e0 = s0.e, k0 = s0.k0 || 0;
     const xE = len - s1.shift, fE = -s1.delta;
     for (let guard = 0; guard < 60; guard++) {
       const raw = Math.max(xE, xE + fE) - Math.min(x0, x0 + fs);
-      if (raw <= L + 0.01) { out.push({ x0, x1: xE, fs, fe: fE, e0, e1: s1.e, k0, k1: s1.k1 || 0 }); break; }
-      let xj = L + Math.min(x0, x0 + fs) - je;
+      /* le dernier morceau passe s'il laisse au moins 4 mm ; là où l'on choisit le raccord, on garde la marge entière */
+      if (raw <= Lmax(e0, s1.e, Math.min(4, P.trim || 0)) + 0.01) { out.push({ x0, x1: xE, fs, fe: fE, e0, e1: s1.e, k0, k1: s1.k1 || 0 }); break; }
+      let xj = Lmax(e0, jEnd) + Math.min(x0, x0 + fs) - je;
       if (xE - xj < P.minPiece && xE - P.minPiece > x0 + 50) xj = xE - P.minPiece;
       out.push({ x0, x1: xj, fs, fe: je, e0, e1: { k: 'raccord', biais: !!je }, k0 });
       x0 = xj; fs = je; e0 = { k: 'raccord', biais: !!je, after: true }; k0 = 0;
@@ -9351,7 +9356,7 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
 })();
 
 /* Assistant pas à pas d'une pièce : relevé (mur, angle, mur, angle…) sur un schéma où le mur à mesurer est en rouge
-   et passe au vert une fois relevé ; puis les coupes une par une, barre par barre. */
+   et passe au vert une fois relevé ; puis les coupes une par une, dans l'ordre des numéros. */
 (function () {
   const PL = globalThis.PL, G = PL.geom, App = globalThis.App, S = App.state, K = App.plinth;
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -9364,25 +9369,21 @@ label.sub{display:block;font-size:12.5px;color:var(--ink-2);margin:10px 0 2px}
   const data = () => { const D = K.data(); return { D, x: D.rooms.find((y) => y.r.id === W.id) }; };
   const nums = (tr) => { const a = tr.pieces[0].n, b = tr.pieces[tr.pieces.length - 1].n; return a === b ? 'n° ' + a : 'n° ' + a + '–' + b; };
   const relSteps = (x) => { const out = [{ t: 'intro' }]; for (const run of x.res.runs) for (const tr of run.tr) { out.push({ t: 'len', key: tr.mkey }); const c = x.res.cornerList.find((y) => y.A === tr); if (c && Math.abs(c.plan - 180) > 0.5) out.push({ t: 'ang', key: c.key }); } out.push({ t: 'finrel' }); return out; };
-  const cutOrder = (x) => x.res.pieces.slice().sort((a, b) => (a.bar ? a.bar.no : 0) - (b.bar ? b.bar.no : 0) || (a.bar ? a.bar.items.indexOf(a) - a.bar.items.indexOf(b) : 0) || a.n - b.n);
-  /* séquence des coupes de la pièce : barre par barre, un bout après l'autre. Dans une barre, on enchaîne
-     les plinthes et on choisit le bout à couper en premier pour garder le réglage de la lame le plus longtemps possible. */
+  const cutOrder = (x) => x.res.pieces.slice().sort((a, b) => a.n - b.n);
+  /* séquence des coupes de la pièce : dans l'ordre des numéros (l'ordre de pose), un bout après l'autre.
+     Une barre partagée est reprise plus tard pour la plinthe suivante qui en vient. Pour chaque plinthe,
+     on coupe d'abord le bout qui garde le réglage de la lame en cours. */
   const isSquare = (e) => !K.cutOf(e).bevel;
   const cutSteps = (x) => {
-    const P = K.P(), r = x.r, out = [], bars = []; let cur = null;
-    for (const pc of cutOrder(x)) if (!bars.includes(pc.bar)) bars.push(pc.bar);
-    for (const b of bars) {
-      const rest = cutOrder(x).filter((p) => p.bar === b); let firstOfBar = true;
-      while (rest.length) {
-        const ends = (p) => [0, 1].filter((k) => !(p.raw >= P.L - 0.5 && isSquare(k ? p.e1 : p.e0))); /* bout d'usine : rien à couper */
-        const bev = (p, k) => K.cutOf(k ? p.e1 : p.e0).bevel;
-        let pi = rest.findIndex((p) => cur != null && ends(p).some((k) => bev(p, k) === cur)); if (pi < 0) pi = 0;
-        const pc = rest.splice(pi, 1)[0]; let E = ends(pc);
-        if (E.length === 2 && cur != null && bev(pc, 1) === cur && bev(pc, 0) !== cur) E = [1, 0];
-        E.forEach((k, j) => { const c = K.cutOf(k ? pc.e1 : pc.e0); out.push({ t: 'cut', n: pc.n, end: k, first: j === 0, last: j === E.length - 1, single: E.length === 1, bevel: c.bevel, long: c.long, newBar: firstOfBar && j === 0 && b && b.items[0] === pc, bar: b }); cur = c.bevel; });
-        if (!E.length) out.push({ t: 'cut', n: pc.n, end: -1, first: true, last: true, none: true, bevel: cur, bar: b });
-        firstOfBar = false;
-      }
+    const P = K.P(), out = [], begun = new Set(); let cur = null;
+    const ends = (p) => [0, 1].filter((k) => !(p.raw >= P.L - 0.5 && isSquare(k ? p.e1 : p.e0))); /* bout d'usine : rien à couper */
+    const bev = (p, k) => K.cutOf(k ? p.e1 : p.e0).bevel;
+    for (const pc of cutOrder(x)) {
+      const b = pc.bar, fresh = !!b && !begun.has(b) && b.items[0] === pc; let E = ends(pc);
+      if (E.length === 2 && cur != null && bev(pc, 1) === cur && bev(pc, 0) !== cur) E = [1, 0];
+      E.forEach((k, j) => { const c = K.cutOf(k ? pc.e1 : pc.e0); out.push({ t: 'cut', n: pc.n, end: k, first: j === 0, last: j === E.length - 1, single: E.length === 1, bevel: c.bevel, long: c.long, newBar: fresh && j === 0, bar: b }); cur = c.bevel; });
+      if (!E.length) out.push({ t: 'cut', n: pc.n, end: -1, first: true, last: true, none: true, bevel: cur, bar: b });
+      if (b) begun.add(b);
     }
     out.push({ t: 'fincut' }); return out;
   };
