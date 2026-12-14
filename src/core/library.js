@@ -99,6 +99,11 @@
     // plafonnier LED « 5 têtes » en feuilles (Amazon, captures envoyées) : Ø 58 × H 8, fer forgé blanc et acrylique, 3000/4000/6000 K ; chaque tête = deux feuilles ajourées
     F('fleur5', 'Luminaires', 'Plafonnier LED feuilles, 5 têtes, blanc (Ø 58)', 58, 58, { short: 'Plafonnier', m: 'fleur5', ceil: true, lum: { lm: 4500, k: 4000 }, ref: 'Ø 58 × H 8 · fer forgé blanc et acrylique · LED 3000, 4000 ou 6000 K' }),
     F('rondo-beige', 'Luminaires', 'Plafonnier Rondo beige Ø 45 (TK Lighting)', 45, 45, { short: 'Plafonnier', m: 'rondo', rc: { fab: '#dbc8a6', trim: '#ad8155', dif: '#f6f2ea' }, ceil: true, lum: { lm: 1880 }, ref: 'H 13 · tissu beige, liseré caramel, diffuseur blanc · 4 × E27 · Ø 45, 60 ou 80 dans la fiche' }),
+    /* spots génériques (pas de marque) : cotes et perçages courants ; lumière dirigée vers le bas dans la visite 3D */
+    F('spot-enc', 'Luminaires', 'Spot LED encastré orientable Ø 8,5, blanc', 8.5, 8.5, { short: 'Spot', m: 'spotlum', ceil: true, lum: { lm: 500, k: 3000 }, ref: 'GU10 LED 5 à 6 W · faisceau 36°, orientable · perçage Ø 68 à 75 mm · environ 7 cm de vide au-dessus du plafond' }),
+    F('spot-enc-noir', 'Luminaires', 'Spot LED encastré orientable Ø 8,5, noir', 8.5, 8.5, { short: 'Spot', m: 'spotlum', so: { col: '#262626' }, ceil: true, lum: { lm: 500, k: 3000 }, ref: 'GU10 LED 5 à 6 W · faisceau 36°, orientable · perçage Ø 68 à 75 mm · environ 7 cm de vide au-dessus du plafond' }),
+    F('spot-plat', 'Luminaires', 'Spot LED encastré extra-plat Ø 9, blanc', 9, 9, { short: 'Spot plat', m: 'spotlum', so: { a: 0.85 }, ceil: true, lum: { lm: 600, k: 3000 }, ref: 'LED intégrée 6 à 7 W · faisceau large 100° · perçage Ø 75 mm · 3 cm de vide suffisent (sous rampant isolé)' }),
+    F('spot-saillie', 'Luminaires', 'Spot LED en saillie, cylindre Ø 8, blanc', 8, 8, { short: 'Spot saillie', m: 'spotlum', so: { sail: 100 }, ceil: true, lum: { lm: 500, k: 3000 }, ref: 'GU10 LED 5 à 6 W · H 10 · vissé sous le plafond, sans perçage' }),
     F('rondo', 'Luminaires', 'Plafonnier Rondo blanc Ø 50 (TK Lighting)', 50, 50, { short: 'Plafonnier', m: 'rondo', ceil: true, lum: { lm: 1600 }, ref: 'H 13 · tissu blanc, diffuseur · E27 · Ø 30 à 80 dans la fiche' }),
     F('table4', 'Tables', 'Table 4 pers. 140 × 78', 140, 78), F('table6', 'Tables', 'Table 6 pers. 180 × 90', 180, 90), F('table8', 'Tables', 'Table 8 pers. 235 × 100', 235, 100),
     // Sklum Treveris : 220 × 95 × 76 cm, 2 rallonges (270 puis 320 cm), plateau 3 cm
@@ -583,6 +588,7 @@
     },
     boho: (w, d, M, it, sh, env) => boho(w, d, M, env),
     rondo: (w, d, M, it, sh, env) => rondo(w, d, M, env, it),
+    spotlum: (w, d, M, it, sh, env) => spotLum(w, d, M, env, it),
     fleur5: (w, d, M, it, sh, env) => fleur5(w, d, M, env),
     plante: (w, d, M, it, sh) => plante(w, d, M, it, sh),
     stefania: (w, d, M, it, sh, env) => stefania(w, d, M, env),
@@ -1470,6 +1476,15 @@
     M.solids.push({ pts: ell(cu, cv, r - 6, r - 6, 36), z0: C - 8, z1: C, round: true, col: '#ecebe8' });
     M.glow = [{ pts: ell(cu, cv, r, r, 40), z0: C - H, z1: C - 8, round: true, col: '#f3f2ef', k: 0.55 }, { pts: ell(cu, cv, r - 15, r - 15, 36), z0: C - H - 3, z1: C - H, round: true, col: '#f7f6f3', k: 1.6 }];
     M.lamps = [{ u: cu, v: cv, z: C - H - 40, kind: 'point', part: 1, ns: true }];
+  }
+  /* spot : collerette plaquée au plafond et lentille qui brille (encastré), ou cylindre vissé dessous (saillie) ; cône de lumière vers le bas */
+  function spotLum(w, d, M, env, it) {
+    const C = (env && env.ceil) || 2500, o = (it && it.so) || {}, cu = w / 2, cv = d / 2, r = Math.min(w, d) / 2, col = o.col || '#efeeeb', H = o.sail || 0;
+    M.h = 0; M.fill = false; M.dash = true; M.outline = ell(cu, cv, r, r, 28);
+    M.plan.push({ pts: ell(cu, cv, r, r, 28) }, { pts: ell(cu, cv, r * 0.6, r * 0.6, 20), dash: true }); lumCross(M, cu, cv, r);
+    M.solids.push({ pts: ell(cu, cv, r, r, 28), z0: C - (H || 4), z1: C, round: true, col });
+    M.glow = [{ pts: ell(cu, cv, r * 0.62, r * 0.62, 20), z0: C - (H || 4) - 2, z1: C - (H || 4), round: true, col: '#fff7ea', k: 1.8 }];
+    M.lamps = [{ u: cu, v: cv, z: C - (H || 4) - 25, kind: 'spot', dir: -1, angle: o.a || 0.55, part: 1, gain: 1.6, ns: true }];
   }
   // symétrie gauche-droite d'un modèle (u → w − u), contours remis dans le même sens
   /* aspirateur balai debout (Dyson V15, Dreame Z30) : brosse au sol, tube droit, collecteur transparent, cyclones, moteur couché, poignée et batterie côté mur ;
